@@ -1,5 +1,5 @@
 // The website: slide through the cats and each one repaints the page, with a meow;
-// buttons make a soft little tap. The cats are drawn by the app's own code.
+// every click makes a tiny mew. The cats are drawn by the app's own code.
 import { Mascot, CATS, catGroup } from './js/mascot.js';
 import { paletteVars, applyVars } from './js/theme.js';
 
@@ -23,20 +23,14 @@ const showMute = () => { muteBtn.textContent = muted ? '🔇' : '🔊'; muteBtn.
 showMute();
 muteBtn.onclick = () => { muted = !muted; try { localStorage.setItem('ck.site.mute', muted ? '1' : '0'); } catch { /* fine */ } showMute(); if (!muted) tap(); };
 
-let ctx = null;
+// A click is a tiny mew (the app's own key sounds).
+const MEWS = ['01', '04', '07', '12'];
 function tap() {
   if (muted) return;
-  try {
-    ctx ||= new AudioContext();
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(880, ctx.currentTime);
-    o.frequency.exponentialRampToValueAtTime(420, ctx.currentTime + 0.07);
-    g.gain.setValueAtTime(0.12, ctx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
-    o.connect(g).connect(ctx.destination);
-    o.start(); o.stop(ctx.currentTime + 0.1);
-  } catch { /* no audio */ }
+  const a = new Audio(`sounds/mew${MEWS[Math.floor(Math.random() * MEWS.length)]}.mp3`);
+  a.volume = 0.35;
+  a.playbackRate = 0.9 + Math.random() * 0.25;
+  a.play().catch(() => {});
 }
 function meow() {
   if (muted) return;
@@ -44,7 +38,7 @@ function meow() {
   a.volume = 0.5;
   a.play().catch(() => {});
 }
-document.addEventListener('click', (e) => { if (e.target.closest('[data-snd], .btn, nav a')) tap(); });
+document.addEventListener('click', (e) => { if (e.target.closest('a, button:not(.pick)')) tap(); });
 
 const look = (c) => ({ skin: c.skin, colors: c.colors, ears: c.ears, gear: c.gear || [], face: c.face, patches: c.patches, pose: c.pose });
 const big = document.getElementById('bigcat');

@@ -1153,6 +1153,28 @@ pub fn ci_test() {
         crate::log(&format!("catgpt: switcher after close shown {}", a.get_webview_window("switch").and_then(|w| w.is_visible().ok()).unwrap_or(false)));
     }
     ci_picture("after");
+    // 1.12: the retro screen, the cat bow and an animated pointer.
+    let mut fx = catkey_core::config::EffectsSettings { on: true, color: "amber".into(), grain_on: true, portal: true, ..Default::default() };
+    crate::effects::set_settings(&fx);
+    std::thread::sleep(Duration::from_secs(4));
+    crate::log(&format!("catgpt: effects shown {} portal {}", vis("fx-0"), vis("portal")));
+    ci_picture("fx");
+    fx.on = false;
+    crate::effects::set_settings(&fx);
+    std::thread::sleep(Duration::from_millis(1500));
+    crate::log(&format!("catgpt: effects after off shown {}", vis("fx-0")));
+    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top".into(), delay_ms: 150, bow: true });
+    std::thread::sleep(Duration::from_secs(3));
+    crate::log(&format!("catgpt: bow shown {}", vis("bow")));
+    ci_picture("bow");
+    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings::default());
+    #[cfg(windows)]
+    {
+        crate::cursors::set_style(9, false);
+        std::thread::sleep(Duration::from_secs(2));
+        crate::cursors::set_style(0, false);
+        std::thread::sleep(Duration::from_millis(500));
+    }
     let apps = detect_apps();
     crate::log(&format!("catgpt: apps {}", apps.iter().map(|a| format!("{}={}", a.id, a.installed)).collect::<Vec<_>>().join(" ")));
 }

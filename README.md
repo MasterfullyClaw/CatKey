@@ -4,9 +4,9 @@
 
 # Cat Key
 
-### The all-in-one shortcut manager. With a cat.
+### The app that makes you use shortcuts. With a cat.
 
-Like a password manager, but for shortcuts: every shortcut of every app, on Windows and Mac, in one place. Keep them, change them, share them, borrow other people's, and train until your hands know them by heart. When you do something the long way, the cat tells you the shortcut.
+A shortcut **manager and trainer**. Like a password manager, but for shortcuts: every shortcut of every app, on Windows and Mac, in one place. Keep them, change them, share them, borrow other people's. Then Cat Key gets them into your hands: a game trains you until you know them by heart, and when you do something the long way, the cat shows you the shortcut. Less mouse, faster work.
 
 <sub>Every cat walks across a keyboard. This one presses the right keys.</sub>
 
