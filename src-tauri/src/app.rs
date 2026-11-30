@@ -599,6 +599,8 @@ pub fn run(args: Vec<String>) {
                     // And CatGPT: the basket, a screenshot, the wheel, the canvas, a short recording.
                     std::thread::sleep(Duration::from_secs(1));
                     crate::catgpt::ci_test();
+                    #[cfg(windows)]
+                    ci_keys(&h);
                     // Opening at login: the checkup must read back what Fix it writes.
                     let s = Settings { launch_at_startup: true, ..Settings::default() };
                     match apply_startup(&s) {
@@ -671,4 +673,45 @@ pub fn run(args: Vec<String>) {
         RunEvent::Reopen { .. } => show_main(app),
         _ => {}
     });
+}
+
+/// The release check only: record a shortcut and fire a starter shortcut with keys typed
+/// the way a keyboard would (the test mode counts them as real), and log what came back.
+#[cfg(windows)]
+fn ci_keys(app: &AppHandle) {
+    use tauri::Listener;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP};
+    let keys = |seq: &[(u16, bool)]| {
+        for &(vk, down) in seq {
+            let input = INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if down { 0 } else { KEYEVENTF_KEYUP }, time: 0, dwExtraInfo: 0 } },
+            };
+            unsafe { SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) };
+            std::thread::sleep(Duration::from_millis(40));
+        }
+    };
+    hook::set_test_keys(true);
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    let t2 = tx.clone();
+    let a = app.listen("ck://record", move |e| {
+        let _ = tx.send(format!("record {}", e.payload()));
+    });
+    let b = app.listen("ck://fired", move |e| {
+        let _ = t2.send(format!("fired {}", e.payload()));
+    });
+    let drain = |what: &str| {
+        std::thread::sleep(Duration::from_millis(1200));
+        let got: Vec<String> = rx.try_iter().collect();
+        crate::log(&format!("dock: keys {what}: {}", if got.is_empty() { "nothing came back".into() } else { got.join(" | ") }));
+    };
+    crate::commands::start_recording();
+    std::thread::sleep(Duration::from_millis(300));
+    keys(&[(0xA2, true), (0xA0, true), (0x4B, true), (0x4B, false), (0xA0, false), (0xA2, false)]);
+    drain("recording Ctrl+Shift+K");
+    keys(&[(0xA4, true), (0x43, true), (0x43, false), (0xA4, false)]);
+    drain("pressing Alt+C");
+    app.unlisten(a);
+    app.unlisten(b);
+    hook::set_test_keys(false);
 }

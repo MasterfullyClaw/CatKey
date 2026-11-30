@@ -1131,6 +1131,7 @@ pub fn ci_test() {
         Ok(()) => {
             std::thread::sleep(Duration::from_secs(4));
             crate::log(&format!("catgpt: recording pill shown {}", vis("rec")));
+            ci_picture("rec-on");
             match record_stop() {
                 Ok(i) => {
                     crate::log(&format!("catgpt: recording {:.1} s, {} KB, {} stills, {}x{}", i.secs, i.bytes / 1000, i.frames.len(), i.w, i.h));
@@ -1141,6 +1142,17 @@ pub fn ci_test() {
         }
         Err(e) => crate::log(&format!("catgpt: recording failed to start: {e}")),
     }
+    // After Stop the pill must be gone; after closing, no switcher may linger.
+    std::thread::sleep(Duration::from_millis(1200));
+    crate::log(&format!("catgpt: recording pill after stop shown {}", vis("rec")));
+    if let Some(a) = app() {
+        crate::switcher::switch_try(a.clone());
+        std::thread::sleep(Duration::from_millis(1500));
+        crate::switcher::ci_close();
+        std::thread::sleep(Duration::from_millis(1200));
+        crate::log(&format!("catgpt: switcher after close shown {}", a.get_webview_window("switch").and_then(|w| w.is_visible().ok()).unwrap_or(false)));
+    }
+    ci_picture("after");
     let apps = detect_apps();
     crate::log(&format!("catgpt: apps {}", apps.iter().map(|a| format!("{}={}", a.id, a.installed)).collect::<Vec<_>>().join(" ")));
 }

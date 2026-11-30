@@ -576,6 +576,11 @@ pub fn switch_try(app: AppHandle) {
     std::thread::spawn(move || open(&app, How::Try));
 }
 
+/// For the release check: put the panel away as a click outside would.
+pub fn ci_close() {
+    hide_panel();
+}
+
 /// For the start-up check: list the windows and open the panel once.
 pub fn self_test(app: &AppHandle) {
     let n = crate::win::switch_windows().len();
