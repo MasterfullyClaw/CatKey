@@ -44,6 +44,8 @@ function kit(o) {
 const M = (id, name, tag, o, pal) => ({ id, name, full: name, tag, meme: true, group: 'meme', theme: o.theme || 'mochi', face: o.face, gear: o.gear || [],
   patches: o.patches || [], pose: o.pose, ears: o.ears, colors: kit(o), pal });
 const MEME_CATS = [
+  M('puddle', 'Puddle', 'Sorry about the bed', { fur: '#A3A7AE', belly: '#FFFFFF', line: '#4B4F57', eye: '#5B4636', eyed: '#1E140C', ear: '#F2B7C6', collar: '#9EC9F5', patch: '#8B9097', patches: ['top'], face: 'sorry', gear: ['wetbed'], ears: 'fold', theme: 'sora' }, { ac: '#9EC9F5', h: 210, s: 16 }),
+  M('wawa', 'Wa Wa Wa', 'The alien kitten', { fur: '#A9D98A', belly: '#C9EDB0', line: '#3E6B2E', eye: '#2F3B22', eyed: '#121A0C', ear: '#D6F2C0', blush: '#8CCB6B', nose: '#6FAE52', collar: '#7CE06B', face: 'wawa', gear: ['antennae'] }, { ac: '#7CE06B', h: 100, s: 26 }),
   M('teary', 'Teary', 'Crying thumbs-up', { fur: '#F6F2EC', line: '#5C4F45', eye: '#C9A066', ear: '#F7B9C6', collar: '#8FD3FF', patch: '#9A8573', patches: ['top', 'ears'], face: 'cry', gear: ['thumbsup'], theme: 'sora' }, { ac: '#8FD3FF', h: 200, s: 24 }),
   M('salad', 'Salad', 'The dinner-table cat', { fur: '#FBFAF6', line: '#6A6258', eye: '#D9B34E', ear: '#F6B8C4', collar: '#A3E635', face: 'smudge', gear: ['plate'] }, { ac: '#A3E635', h: 95, s: 18 }),
   M('ace', 'Ace', 'We’re so back', { fur: '#F2A65E', stripes: true, stripe: '#C86C25', belly: '#FFE5C8', muzzle: true, eye: '#5FA86B', collar: '#FF8A3D', gear: ['pilot'], theme: 'tora' }, { ac: '#FF9A4D', h: 22, s: 26 }),
@@ -136,6 +138,8 @@ export const GEAR = [
   { id: 'tutu', name: 'Tutu', slot: 'body', rank: 1 },
   { id: 'blanket', name: 'Blanket burrito', slot: 'body', rank: 1, paws: false, tail: false },
   { id: 'thumbsup', name: 'Thumbs up', slot: 'hand', rank: 1 },
+  { id: 'antennae', name: 'Alien antennae', slot: 'head', rank: 3 },
+  { id: 'wetbed', name: 'The wet bed', slot: 'front', rank: 3 },
   { id: 'kufi', name: 'Knitted cap', slot: 'head', rank: 2, hat: true },
   { id: 'beanie', name: 'Beanie', slot: 'head', rank: 2, hat: true },
   { id: 'nerd-glasses', name: 'Big black glasses', slot: 'face', rank: 2 },
@@ -224,6 +228,13 @@ function svg({ keyboard = false } = {}) {
   </defs>
   <circle class="aura" data-gear="aura" cx="100" cy="112" r="98" fill="url(#mk-aura-${n})"/>
   <ellipse cx="100" cy="186" rx="58" ry="4.5" fill="#000" opacity=".16"/>
+  <g data-gear="wetbed">
+    <path d="M2 178Q8 150 56 148L150 146Q196 148 198 176Q200 194 100 194Q0 194 2 178Z" fill="#C4DEC6" stroke="#6E8F74" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M14 168Q50 158 96 160M120 158Q160 156 186 164" fill="none" stroke="#E2F1E3" stroke-width="3" stroke-linecap="round"/>
+    <path d="M10 182C6 170 24 164 44 168C60 162 92 166 104 176C112 186 96 192 74 190C52 192 26 192 16 188C12 186 10 184 10 182Z" fill="#6F927B" opacity=".8"/>
+    <path d="M22 182Q46 176 78 180" fill="none" stroke="#97B8A1" stroke-width="2.5" stroke-linecap="round"/>
+    <ellipse cx="160" cy="184" rx="9" ry="3.5" fill="#6F927B" opacity=".7"/>
+  </g>
   <g data-gear="cape"><path d="M58 126C40 150 33 172 29 188L171 188C167 172 160 150 142 126Z" fill="var(--cape, #B71C1C)" stroke="var(--cape-line, #5E0E0E)" stroke-width="2.5" stroke-linejoin="round"/></g>
   <g class="tail">
     <path class="s-line" fill="none" stroke-width="17" stroke-linecap="round" d="M146 168C180 170 191 140 178 120C172 111 161 114 165 123"/>
@@ -310,6 +321,9 @@ function svg({ keyboard = false } = {}) {
       <g class="fx fx-tears"><ellipse cx="70" cy="112" rx="11" ry="3.6" fill="#8FD3FF" opacity=".95"/><ellipse cx="130" cy="112" rx="11" ry="3.6" fill="#8FD3FF" opacity=".95"/>
         <path d="M61 113C58 123 57 133 59 145M139 113C142 123 143 133 141 145" fill="none" stroke="#8FD3FF" stroke-width="6.5" stroke-linecap="round"/>
         <path d="M62 116C60 123 59.5 130 60.5 138M138 116C140 123 140.5 130 139.5 138" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".85"/></g>
+      <g class="fx fx-glossy"><circle cx="63" cy="89" r="6" fill="#fff"/><circle cx="123" cy="89" r="6" fill="#fff"/><circle cx="76" cy="105" r="2.8" fill="#fff"/><circle cx="136" cy="105" r="2.8" fill="#fff"/>
+        <path d="M56 108Q70 116 84 108" fill="none" stroke="#BFE8FF" stroke-width="4" stroke-linecap="round" opacity=".9"/><path d="M116 108Q130 116 144 108" fill="none" stroke="#BFE8FF" stroke-width="4" stroke-linecap="round" opacity=".9"/></g>
+      <path class="fx fx-quiver s-line" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M90 128Q93 124 96 127Q100 123 104 127Q107 124 110 128"/>
       <path class="fx fx-tearline" fill="#8FD3FF" opacity=".9" d="M59 111Q70 116 81 111Q70 113.5 59 111ZM119 111Q130 116 141 111Q130 113.5 119 111Z"/>
       <path class="fx fx-brows-sad s-line" fill="none" stroke-width="3.4" stroke-linecap="round" d="M57 82Q69 74 83 74M143 82Q131 74 117 74"/>
       <path class="fx fx-brows-up s-line" fill="none" stroke-width="3.4" stroke-linecap="round" d="M56 72Q69 63 83 70M144 72Q131 63 117 70"/>
@@ -336,6 +350,15 @@ function svg({ keyboard = false } = {}) {
       <rect x="101" y="163.2" width="4" height="2.4" rx=".8"/><rect x="101" y="166.6" width="3" height="2.2" rx=".8"/>
     </g>
     <circle class="f-fur charm-hole" cx="100" cy="153.5" r="2"/>
+    <g data-gear="antennae" class="antennae">
+      <path d="M84 40C82 26 76 16 70 8" fill="none" stroke="#3E7B33" stroke-width="7" stroke-linecap="round"/>
+      <path d="M84 40C82 26 76 16 70 8" fill="none" stroke="#A6E37E" stroke-width="4" stroke-linecap="round"/>
+      <path d="M116 40C118 26 124 16 130 8" fill="none" stroke="#3E7B33" stroke-width="7" stroke-linecap="round"/>
+      <path d="M116 40C118 26 124 16 130 8" fill="none" stroke="#A6E37E" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="69" cy="7" r="7.5" fill="#B8F08F" stroke="#3E7B33" stroke-width="2.5"/>
+      <circle cx="131" cy="7" r="7.5" fill="#B8F08F" stroke="#3E7B33" stroke-width="2.5"/>
+      <circle cx="66.5" cy="4.5" r="2.2" fill="#fff" opacity=".9"/><circle cx="128.5" cy="4.5" r="2.2" fill="#fff" opacity=".9"/>
+    </g>
     <g data-gear="glasses" fill="none" stroke="#C9A227" stroke-width="3">
       <circle cx="70" cy="98" r="19" fill="#C8E6FF" fill-opacity=".16"/><circle cx="130" cy="98" r="19" fill="#C8E6FF" fill-opacity=".16"/>
       <path d="M89 96Q100 90 111 96M51 93 33 87M149 93 167 87" stroke-linecap="round"/>
@@ -486,7 +509,7 @@ function svg({ keyboard = false } = {}) {
 const MOODS = ['awake', 'happy', 'listen', 'nap', 'serious'];
 const VAR = { fur: 'fur', belly: 'belly', line: 'line', ear: 'ear', eye: 'eye', eyed: 'eyed', blush: 'blush', nose: 'nose', collar: 'collar', gold: 'gold',
   stripe: 'stripe', stripeOp: 'stripe-op', tip: 'tip', whisker: 'whisker', muzzle: 'muzzle', muzzleOp: 'muzzle-op', accent: 'accent', zz: 'zz', patch: 'patch', aura: 'aura' };
-const FACES = ['cry', 'sad', 'scream', 'smudge', 'judge', 'smug', 'shock', 'stare', 'confused', 'grin', 'joy'];
+const FACES = ['cry', 'sad', 'scream', 'smudge', 'judge', 'smug', 'shock', 'stare', 'confused', 'grin', 'joy', 'sorry', 'wawa'];
 
 export class Mascot {
   constructor(host, { skin = 'mochi', size = 148, track = false, name = '', keyboard = false, look = null } = {}) {
