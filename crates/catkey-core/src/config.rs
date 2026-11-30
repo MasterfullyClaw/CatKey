@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 /// 2 = 1.0.2: Alt+T (new tab) joined the starter set; user templates.
 /// 3 = 1.2.0: cat sounds are on by default.
-pub const CONFIG_VERSION: u32 = 4;
+pub const CONFIG_VERSION: u32 = 5;
 
 fn yes() -> bool {
     true
@@ -767,6 +767,13 @@ impl Config {
             self.settings.dock.on = true;
             changed = true;
         }
+        if self.version < 5 {
+            // 1.13.2: the screen effects are drawn a new way; everyone starts with them off,
+            // so nobody opens Cat Key to a screen they can't read.
+            self.settings.effects.on = false;
+            self.settings.effects.portal = false;
+            changed = true;
+        }
         changed
     }
 
@@ -1086,6 +1093,18 @@ mod tests {
     }
 
     #[test]
+    fn screen_effects_start_off_once() {
+        // 1.13.2: whatever an older Cat Key had, the retro screen starts off once.
+        let mut cfg: Config = serde_json::from_str(r#"{"version":4,"settings":{"effects":{"on":true,"portal":true}}}"#).unwrap();
+        assert!(cfg.migrate());
+        assert!(!cfg.settings.effects.on && !cfg.settings.effects.portal);
+        // Switched on after that, it stays on.
+        let mut cfg: Config = serde_json::from_str(r#"{"version":5,"settings":{"effects":{"on":true}}}"#).unwrap();
+        assert!(!cfg.migrate());
+        assert!(cfg.settings.effects.on);
+    }
+
+    #[test]
     fn dock_comes_on_once() {
         // A setup from before 1.10.1 that never switched the Dock on gets it.
         let mut cfg: Config = serde_json::from_str(r#"{"version":3,"settings":{"dock":{"on":false}}}"#).unwrap();
@@ -1093,7 +1112,7 @@ mod tests {
         cfg.normalize();
         assert!(cfg.settings.dock.on);
         // Switched off after that, it stays off.
-        let mut cfg: Config = serde_json::from_str(r#"{"version":4,"settings":{"dock":{"on":false}}}"#).unwrap();
+        let mut cfg: Config = serde_json::from_str(r#"{"version":5,"settings":{"dock":{"on":false}}}"#).unwrap();
         assert!(!cfg.migrate());
         assert!(!cfg.settings.dock.on);
         // A brand-new setup has it on.

@@ -1211,6 +1211,11 @@ function wire() {
   $('#scrim').onclick = () => { if (E) closeEditor(); else if (PK) closePack(); else if (SETTINGS_OPEN) closeSettings(); };
 
   backend.listen('ck://fired', (e) => onFired(e.payload));
+  backend.listen('ck://fx-off', () => {
+    S.config = { ...S.config, settings: { ...S.config.settings, effects: { ...(S.config.settings.effects || {}), on: false, portal: false } } };
+    if (SETTINGS_OPEN) renderSettings();
+    toast('Screen effects are off.');
+  });
   backend.listen('ck://enabled', (e) => { S.config = { ...S.config, enabled: !!e.payload }; renderHero(); renderList(); });
   backend.listen('ck://error', (e) => toast(String(e.payload), { kind: 'err', ms: 7000 }));
   backend.listen('ck://record', (e) => {
@@ -2375,7 +2380,7 @@ function effectsSection() {
     ...[['none', 'Natural'], ['amber', 'Amber'], ['green', 'Green'], ['mono', 'Mono'], ['sepia', 'Sepia'], ['cool', 'Cool'], ['warm', 'Warm']]
       .map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(fx.color === v), text: l, onclick: () => setFx({ color: v }) })));
   return h('section', { style: { gap: '0' } }, h('h2', { text: 'Screen effects', style: { marginBottom: '4px' } }),
-    settingRow('Retro screen', 'Turns your whole screen into an old glowing monitor. Clicks go straight through, and it hides while a game or film fills the screen. Off until you turn it on.',
+    settingRow('Retro screen', 'Turns your whole screen into an old glowing monitor. Clicks go straight through, and it hides while a game or film fills the screen. Off until you turn it on. To switch it off fast from anywhere: press Esc three times, or use Turn off screen effects in the tray menu.',
       switchEl(fx.on, 'Retro screen', () => setFx({ on: !fx.on }))),
     h('div', { class: `fx-more${fx.on ? '' : ' muted'}` },
       settingRow('Strength', 'One slider for everything below.', range('strength', 'Strength')),

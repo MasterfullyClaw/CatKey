@@ -1157,12 +1157,12 @@ pub fn ci_test() {
     let mut fx = catkey_core::config::EffectsSettings { on: true, color: "amber".into(), grain_on: true, portal: true, ..Default::default() };
     crate::effects::set_settings(&fx);
     std::thread::sleep(Duration::from_secs(4));
-    crate::log(&format!("catgpt: effects shown {} portal {}", vis("fx-0"), vis("portal")));
+    crate::log(&format!("catgpt: effects shown {} portal {}", crate::effects::layers() > 0, vis("portal")));
     ci_picture("fx");
     fx.on = false;
     crate::effects::set_settings(&fx);
     std::thread::sleep(Duration::from_millis(1500));
-    crate::log(&format!("catgpt: effects after off shown {}", vis("fx-0")));
+    crate::log(&format!("catgpt: effects after off shown {}", crate::effects::layers() > 0));
     crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top".into(), delay_ms: 150, bow: true });
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: bow shown {}", vis("bow")));

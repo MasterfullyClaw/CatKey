@@ -1,8 +1,11 @@
 //! Screen effects (from Phosphor): a retro screen over the whole desktop.
 //!
 //! - The curved-glass edge, scan lines, the phosphor grille and still film grain are one
-//!   see-through window per screen that clicks go straight through. It's drawn once (it
-//!   doesn't move), so it costs next to nothing while you work.
+//!   see-through layer per screen that clicks go straight through. It's drawn once (it
+//!   doesn't move), so it costs next to nothing while you work. On Windows it's a native
+//!   layered window holding one still picture, the way Phosphor's capture-free glass does
+//!   it (no web page, no copy of the screen, left out of screenshots and recordings).
+//! - Press Esc three times quickly, or use the tray menu, to switch it all off at once.
 //! - The colour presets change the screen's own colours: Windows' colour filter
 //!   (Magnification API) on Windows, the display's colour table on a Mac. Nothing is
 //!   captured or copied.
@@ -24,10 +27,12 @@ static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static NOW: Mutex<Option<EffectsSettings>> = Mutex::new(None);
 static PORTAL_RUNNING: AtomicBool = AtomicBool::new(false);
 static COLOR_SET: AtomicBool = AtomicBool::new(false);
+#[cfg(windows)]
+static GAME: AtomicBool = AtomicBool::new(false);
 const PORTAL: f64 = 240.0;
 
 /// What the overlay pages draw (0–1 values, already scaled by the master strength).
-#[derive(Serialize, Clone, Debug, Default)]
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Look {
     on: bool,
@@ -57,7 +62,6 @@ pub fn start(app: &AppHandle, s: &EffectsSettings) {
     // Out of the way of games and films: hide while one fills the screen.
     #[cfg(windows)]
     {
-        let app = app.clone();
         std::thread::Builder::new()
             .name("catkey-fx-watch".into())
             .spawn(move || {
@@ -72,17 +76,10 @@ pub fn start(app: &AppHandle, s: &EffectsSettings) {
                     let game = unsafe { crate::coach::full_screen_app() };
                     if game != hidden {
                         hidden = game;
-                        for (label, w) in app.webview_windows() {
-                            if label.starts_with("fx-") {
-                                if game {
-                                    crate::shape::hide(&w);
-                                } else {
-                                    crate::coach::show_quietly(&w);
-                                }
-                            }
-                        }
+                        GAME.store(game, Ordering::SeqCst);
                         let s = NOW.lock().ok().and_then(|n| n.clone());
                         if let Some(s) = s {
+                            glass::set(&look(&s), game);
                             color(if game { "none" } else { &s.color }, s.strength);
                         }
                     }
@@ -109,7 +106,29 @@ pub fn set_settings(s: &EffectsSettings) {
 
 fn apply(app: &AppHandle, s: &EffectsSettings) {
     let l = look(s);
-    let overlay = s.on && (l.curve > 0.0 || l.crt > 0.0 || l.grain > 0.0);
+    #[cfg(windows)]
+    {
+        glass::set(&l, GAME.load(Ordering::SeqCst));
+        // An older Cat Key drew this with web pages: make sure none are left on the screen.
+        for (label, w) in app.webview_windows() {
+            if label.starts_with("fx-") {
+                let _ = w.destroy();
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    web_layers(app, &l);
+    color(if s.on { &s.color } else { "none" }, s.strength);
+    if l.portal {
+        start_portal(app.clone());
+    }
+    crate::log(&format!("effects: {}", if s.on { "on" } else { "off" }));
+}
+
+/// The Mac: one see-through page per screen.
+#[cfg(not(windows))]
+fn web_layers(app: &AppHandle, l: &Look) {
+    let overlay = l.on && (l.curve > 0.0 || l.crt > 0.0 || l.grain > 0.0);
     // One overlay per screen.
     let mons = app.available_monitors().unwrap_or_default();
     for (i, m) in mons.iter().enumerate() {
@@ -143,20 +162,12 @@ fn apply(app: &AppHandle, s: &EffectsSettings) {
             let _ = w.set_position(*m.position());
             let _ = w.set_size(*m.size());
             let _ = w.set_ignore_cursor_events(true);
-            let _ = w.emit("ck://fx", &l);
-            #[cfg(windows)]
-            crate::coach::show_quietly(&w);
-            #[cfg(not(windows))]
+            let _ = w.emit("ck://fx", l);
             let _ = w.show();
         } else if let Some(w) = app.get_webview_window(&label) {
             crate::shape::hide(&w);
         }
     }
-    color(if s.on { &s.color } else { "none" }, s.strength);
-    if l.portal {
-        start_portal(app.clone());
-    }
-    crate::log(&format!("effects: {}", if s.on { "on" } else { "off" }));
 }
 
 /// The overlay page asks what to draw.
@@ -345,9 +356,342 @@ fn set_color(m: Option<[[f32; 3]; 3]>) {
     }
 }
 
-/// Quitting: the screen's own colours again.
+/// Quitting: the screen's own colours again, and no layer left behind.
 pub fn stop() {
     set_color(None);
+    #[cfg(windows)]
+    glass::set(&Look::default(), false);
+}
+
+/// Are the effects (or the portal) on right now?
+pub fn is_on() -> bool {
+    NOW.lock().ok().and_then(|n| n.as_ref().map(|s| s.on)).unwrap_or(false)
+}
+
+/// Esc pressed (a real key press). Three times within a second and a half switches the
+/// screen effects off, so a screen you can't read is never more than three taps away.
+pub fn esc_tap() {
+    static TAPS: Mutex<[u64; 3]> = Mutex::new([0; 3]);
+    if !is_on() {
+        return;
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    let three = {
+        let Ok(mut t) = TAPS.lock() else { return };
+        t.rotate_left(1);
+        t[2] = now;
+        t[0] != 0 && now - t[0] <= 1500
+    };
+    if three {
+        if let Ok(mut t) = TAPS.lock() {
+            *t = [0; 3];
+        }
+        std::thread::spawn(switch_off);
+    }
+}
+
+/// Switch the screen effects off now and save it (Esc ×3, the tray menu).
+pub fn switch_off() {
+    let Some(app) = APP.lock().ok().and_then(|a| a.clone()) else { return };
+    let mut cfg = app.state::<crate::app::AppState>().config.lock().unwrap().clone();
+    if !cfg.settings.effects.on && !cfg.settings.effects.portal {
+        return;
+    }
+    cfg.settings.effects.on = false;
+    cfg.settings.effects.portal = false;
+    if crate::app::apply_config(&app, cfg).is_ok() {
+        crate::log("effects: switched off (quick off)");
+        let _ = app.emit("ck://fx-off", ());
+    }
+}
+
+/// How many screen-effect layers are on the screen (the self-test).
+pub fn layers() -> u32 {
+    #[cfg(windows)]
+    return glass::count();
+    #[cfg(not(windows))]
+    0
+}
+
+/// The retro screen as one still picture, premultiplied BGRA (Phosphor's glass recipe:
+/// scan lines, a faint phosphor triad, a vignette with rounded glass corners) plus
+/// still film grain. A look with nothing on is fully see-through.
+pub fn paint(px: &mut [u8], width: usize, height: usize, l: &Look) {
+    fn smooth(lo: f32, hi: f32, v: f32) -> f32 {
+        let t = ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    }
+    let on = l.on;
+    let scan = if on { (l.crt as f32).clamp(0.0, 1.0) } else { 0.0 };
+    let mask = scan * 0.065;
+    let vignette = if on { (l.curve as f32).clamp(0.0, 1.0) } else { 0.0 };
+    let grain = if on { (l.grain as f32).clamp(0.0, 1.0) * 0.14 } else { 0.0 };
+    let spacing = 3.0f32;
+    let hw = width as f32 * 0.5;
+    let hh = height as f32 * 0.5;
+    let radius = (width.min(height) as f32 * 0.035).clamp(12.0, 80.0) * (vignette * 2.0).min(1.0);
+    let cols: Vec<(f32, f32)> = (0..width)
+        .map(|x| {
+            let nx = (x as f32 + 0.5 - hw) / hw.max(1.0);
+            (nx * nx, (x as f32 + 0.5 - hw).abs() - (hw - radius))
+        })
+        .collect();
+    let triad = [[0.12f32, 0.15, 0.65], [0.14, 0.58, 0.17], [0.63, 0.16, 0.12]]; // B, G, R
+    for y in 0..height {
+        let ny = (y as f32 + 0.5 - hh) / hh.max(1.0);
+        let ny2 = ny * ny;
+        let line = (0.5 + 0.5 * (std::f32::consts::TAU * (y as f32 + 0.5) / spacing).cos()).powi(6) * scan * 0.5;
+        let cy = (y as f32 + 0.5 - hh).abs() - (hh - radius);
+        let row = &mut px[y * width * 4..(y + 1) * width * 4];
+        for (x, out) in row.chunks_exact_mut(4).enumerate() {
+            let (nx2, cx) = cols[x];
+            let shade = smooth(0.25, 1.85, nx2 + ny2) * vignette * 0.52;
+            let corner = if radius > 0.0 && cx > 0.0 && cy > 0.0 { smooth(-1.0, 1.0, (cx * cx + cy * cy).sqrt() - radius) * 0.94 } else { 0.0 };
+            let base = 1.0 - (1.0 - line) * (1.0 - shade) * (1.0 - corner);
+            let mut a = mask + (1.0 - mask) * base;
+            let t = triad[x % 3];
+            let mut c = [t[0] * mask, t[1] * mask, t[2] * mask];
+            if grain > 0.0 {
+                // A fixed speckle per pixel (still, so it costs nothing after the first draw).
+                let mut hsh = (x as u32).wrapping_mul(0x9E37_79B1) ^ (y as u32).wrapping_mul(0x85EB_CA77);
+                hsh ^= hsh >> 15;
+                hsh = hsh.wrapping_mul(0x2C1B_3C6D);
+                hsh ^= hsh >> 12;
+                let g = ((hsh & 0xFFFF) as f32 / 65535.0 - 0.5) * 2.0 * grain;
+                let ag = g.abs();
+                let lit = if g > 0.0 { ag } else { 0.0 };
+                for ch in &mut c {
+                    *ch = lit + *ch * (1.0 - ag);
+                }
+                a = ag + a * (1.0 - ag);
+            }
+            for ch in 0..3 {
+                out[ch] = (c[ch].min(a) * 255.0).round().clamp(0.0, 255.0) as u8;
+            }
+            out[3] = (a * 255.0).round().clamp(0.0, 255.0) as u8;
+        }
+    }
+}
+
+/// Windows: the native glass, one layered window per screen on its own thread.
+#[cfg(windows)]
+mod glass {
+    use super::{paint, Look};
+    use std::mem::{size_of, zeroed};
+    use std::ptr::{null, null_mut};
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Mutex, Once};
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
+    use windows_sys::Win32::Graphics::Gdi::{
+        CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, EnumDisplayMonitors, SelectObject, AC_SRC_ALPHA, AC_SRC_OVER, BITMAPINFO,
+        BITMAPINFOHEADER, BI_RGB, BLENDFUNCTION, DIB_RGB_COLORS, HDC, HGDIOBJ, HMONITOR,
+    };
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, PeekMessageW, PostThreadMessageW, RegisterClassW,
+        SetWindowDisplayAffinity, SetWindowPos, ShowWindow, UpdateLayeredWindow, HTTRANSPARENT, HWND_TOPMOST, MA_NOACTIVATE, MSG, PM_NOREMOVE,
+        PM_REMOVE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, SW_SHOWNOACTIVATE, ULW_ALPHA, WDA_EXCLUDEFROMCAPTURE, WM_APP, WM_CLOSE,
+        WM_DISPLAYCHANGE, WM_MOUSEACTIVATE, WM_NCHITTEST, WM_USER, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+        WS_EX_TRANSPARENT, WS_POPUP,
+    };
+
+    const WM_GLASS: u32 = WM_APP + 41;
+    static TID: AtomicU32 = AtomicU32::new(0);
+    static COUNT: AtomicU32 = AtomicU32::new(0);
+    static WANT: Mutex<Option<(Look, bool)>> = Mutex::new(None);
+    static START: Once = Once::new();
+
+    struct Layer {
+        hwnd: HWND,
+        dc: HDC,
+        bmp: HGDIOBJ,
+        old: HGDIOBJ,
+        rect: RECT,
+    }
+
+    /// Show this look (or nothing), or hide it while a game fills the screen.
+    pub fn set(l: &Look, hidden: bool) {
+        if let Ok(mut w) = WANT.lock() {
+            *w = Some((l.clone(), hidden));
+        }
+        START.call_once(|| {
+            let _ = std::thread::Builder::new().name("catkey-fx-glass".into()).spawn(|| unsafe { run() });
+        });
+        wake();
+    }
+
+    pub fn count() -> u32 {
+        COUNT.load(Ordering::SeqCst)
+    }
+
+    fn wake() {
+        let tid = TID.load(Ordering::SeqCst);
+        if tid != 0 {
+            unsafe { PostThreadMessageW(tid, WM_GLASS, 0, 0) };
+        }
+    }
+
+    unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+        match msg {
+            WM_NCHITTEST => HTTRANSPARENT as LRESULT,
+            WM_MOUSEACTIVATE => MA_NOACTIVATE as LRESULT,
+            // Screens changed: draw again for the new layout.
+            WM_DISPLAYCHANGE => {
+                wake();
+                0
+            }
+            WM_CLOSE => 0,
+            _ => DefWindowProcW(hwnd, msg, wp, lp),
+        }
+    }
+
+    unsafe fn run() {
+        let mut msg: MSG = zeroed();
+        PeekMessageW(&mut msg, null_mut(), WM_USER, WM_USER, PM_NOREMOVE);
+        TID.store(GetCurrentThreadId(), Ordering::SeqCst);
+        let hinst = GetModuleHandleW(null());
+        let class = crate::win::wide("CatKeyGlass");
+        let mut wc: WNDCLASSW = zeroed();
+        wc.lpfnWndProc = Some(proc_);
+        wc.hInstance = hinst;
+        wc.lpszClassName = class.as_ptr();
+        RegisterClassW(&wc);
+        let mut layers: Vec<Layer> = Vec::new();
+        let mut drawn: Option<(Look, Vec<(i32, i32, i32, i32)>)> = None;
+        refresh(&mut layers, &mut drawn, hinst, &class);
+        loop {
+            let r = GetMessageW(&mut msg, null_mut(), 0, 0);
+            if r == 0 || r == -1 {
+                break;
+            }
+            if msg.hwnd.is_null() && msg.message == WM_GLASS {
+                // Only the newest wish counts (a dragged slider sends many).
+                while PeekMessageW(&mut msg, null_mut(), WM_GLASS, WM_GLASS, PM_REMOVE) != 0 {}
+                refresh(&mut layers, &mut drawn, hinst, &class);
+                continue;
+            }
+            DispatchMessageW(&msg);
+        }
+    }
+
+    unsafe extern "system" fn visit(_m: HMONITOR, _dc: HDC, r: *mut RECT, data: LPARAM) -> i32 {
+        let list = &mut *(data as *mut Vec<(i32, i32, i32, i32)>);
+        if !r.is_null() {
+            let r = &*r;
+            list.push((r.left, r.top, r.right, r.bottom));
+        }
+        1
+    }
+
+    fn screens() -> Vec<(i32, i32, i32, i32)> {
+        let mut list: Vec<(i32, i32, i32, i32)> = Vec::new();
+        unsafe { EnumDisplayMonitors(null_mut(), null(), Some(visit), &mut list as *mut _ as LPARAM) };
+        list
+    }
+
+    unsafe fn clear(layers: &mut Vec<Layer>) {
+        for l in layers.drain(..) {
+            ShowWindow(l.hwnd, SW_HIDE);
+            DestroyWindow(l.hwnd);
+            SelectObject(l.dc, l.old);
+            DeleteObject(l.bmp);
+            DeleteDC(l.dc);
+        }
+        COUNT.store(0, Ordering::SeqCst);
+    }
+
+    unsafe fn refresh(layers: &mut Vec<Layer>, drawn: &mut Option<(Look, Vec<(i32, i32, i32, i32)>)>, hinst: *mut core::ffi::c_void, class: &[u16]) {
+        let Some((look, hidden)) = WANT.lock().ok().and_then(|w| w.clone()) else { return };
+        let wanted = look.on && (look.curve > 0.0 || look.crt > 0.0 || look.grain > 0.0);
+        if !wanted {
+            clear(layers);
+            *drawn = None;
+            return;
+        }
+        let mons = screens();
+        let same = drawn.as_ref().is_some_and(|(l, m)| *l == look && *m == mons) && !layers.is_empty();
+        if !same {
+            clear(layers);
+            for &(l, t, r, b) in &mons {
+                if let Some(layer) = make(RECT { left: l, top: t, right: r, bottom: b }, hinst, class, &look) {
+                    layers.push(layer);
+                }
+            }
+            COUNT.store(layers.len() as u32, Ordering::SeqCst);
+            *drawn = Some((look, mons));
+        }
+        for l in layers.iter() {
+            if hidden {
+                ShowWindow(l.hwnd, SW_HIDE);
+            } else {
+                let r = l.rect;
+                ShowWindow(l.hwnd, SW_SHOWNOACTIVATE);
+                SetWindowPos(l.hwnd, HWND_TOPMOST, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+        }
+    }
+
+    unsafe fn make(rect: RECT, hinst: *mut core::ffi::c_void, class: &[u16], look: &Look) -> Option<Layer> {
+        let w = rect.right - rect.left;
+        let h = rect.bottom - rect.top;
+        if w <= 0 || h <= 0 || (w as u64 * h as u64) > 40_000_000 {
+            return None;
+        }
+        let title = crate::win::wide("Cat Key screen effects");
+        let hwnd = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
+            class.as_ptr(),
+            title.as_ptr(),
+            WS_POPUP,
+            rect.left,
+            rect.top,
+            w,
+            h,
+            null_mut(),
+            null_mut(),
+            hinst,
+            null(),
+        );
+        if hwnd.is_null() {
+            crate::log("effects: couldn't make the screen layer");
+            return None;
+        }
+        let dc = CreateCompatibleDC(null_mut());
+        let mut bmi: BITMAPINFO = zeroed();
+        bmi.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+        bmi.bmiHeader.biWidth = w;
+        bmi.bmiHeader.biHeight = -h; // top-down
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB as u32;
+        let mut bits: *mut core::ffi::c_void = null_mut();
+        let bmp = CreateDIBSection(dc, &bmi, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
+        if bmp.is_null() || bits.is_null() || dc.is_null() {
+            if !bmp.is_null() {
+                DeleteObject(bmp);
+            }
+            if !dc.is_null() {
+                DeleteDC(dc);
+            }
+            DestroyWindow(hwnd);
+            crate::log("effects: no memory for the screen layer");
+            return None;
+        }
+        let old = SelectObject(dc, bmp);
+        let px = std::slice::from_raw_parts_mut(bits as *mut u8, w as usize * h as usize * 4);
+        paint(px, w as usize, h as usize, look);
+        let dst = POINT { x: rect.left, y: rect.top };
+        let src = POINT { x: 0, y: 0 };
+        let size = SIZE { cx: w, cy: h };
+        let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
+        if UpdateLayeredWindow(hwnd, null_mut(), &dst, &size, dc, &src, 0, &blend, ULW_ALPHA) == 0 {
+            crate::log("effects: Windows wouldn't show the screen layer");
+        }
+        // Screenshots, recordings and screen sharing see your screen, not the effect.
+        SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE);
+        Some(Layer { hwnd, dc, bmp, old, rect })
+    }
 }
 
 #[cfg(test)]
@@ -359,5 +703,30 @@ mod tests {
             assert!(preset(p).is_some());
         }
         assert!(preset("none").is_none());
+    }
+
+    #[test]
+    fn nothing_on_is_fully_see_through() {
+        let mut px = vec![255u8; 64 * 32 * 4];
+        paint(&mut px, 64, 32, &Look::default());
+        assert!(px.iter().all(|&v| v == 0));
+        let mut px = vec![255u8; 64 * 32 * 4];
+        paint(&mut px, 64, 32, &Look { on: true, ..Default::default() });
+        assert!(px.iter().all(|&v| v == 0));
+    }
+
+    #[test]
+    fn full_look_is_premultiplied_and_mostly_clear() {
+        let l = Look { on: true, curve: 1.0, crt: 1.0, grain: 1.0, ..Default::default() };
+        let (w, h) = (160, 90);
+        let mut px = vec![0u8; w * h * 4];
+        paint(&mut px, w, h, &l);
+        let mut alpha = 0u64;
+        for p in px.chunks_exact(4) {
+            assert!(p[..3].iter().all(|&c| c <= p[3]));
+            alpha += p[3] as u64;
+        }
+        // The screen stays readable: on average well under half covered.
+        assert!(alpha / ((w * h) as u64) < 110, "average alpha {}", alpha / ((w * h) as u64));
     }
 }
