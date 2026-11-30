@@ -727,6 +727,28 @@ fn ci_keys(app: &AppHandle) {
         let got: Vec<String> = rx.try_iter().collect();
         crate::log(&format!("dock: keys {what}: {}", if got.is_empty() { "nothing came back".into() } else { got.join(" | ") }));
     };
+    // A second, bare hook on its own thread: if it hears the keys and Cat Key's doesn't,
+    // Cat Key's hook is at fault; if neither does, the keys never reached this desktop.
+    static BARE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    unsafe extern "system" fn bare(code: i32, w: usize, l: isize) -> isize {
+        BARE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        windows_sys::Win32::UI::WindowsAndMessaging::CallNextHookEx(std::ptr::null_mut(), code, w, l)
+    }
+    let (bare_tx, bare_rx) = std::sync::mpsc::channel::<u32>();
+    std::thread::spawn(move || unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+        let h = SetWindowsHookExW(WH_KEYBOARD_LL, Some(bare), windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()), 0);
+        let _ = bare_tx.send(windows_sys::Win32::System::Threading::GetCurrentThreadId());
+        let mut msg: MSG = std::mem::zeroed();
+        while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+            DispatchMessageW(&msg);
+        }
+        if !h.is_null() {
+            UnhookWindowsHookEx(h);
+        }
+    });
+    let bare_thread = bare_rx.recv().unwrap_or(0);
+    std::thread::sleep(Duration::from_millis(200));
     hook::diag_set(true);
     crate::commands::start_recording();
     std::thread::sleep(Duration::from_millis(300));
@@ -736,7 +758,8 @@ fn ci_keys(app: &AppHandle) {
     drain("pressing Alt+C");
     let (_, lines) = hook::diag_take();
     hook::diag_set(false);
-    crate::log(&format!("dock: keys thread {}", hook::pulse()));
+    crate::log(&format!("dock: keys thread {}; a bare test hook heard {} key events", hook::pulse(), BARE.load(std::sync::atomic::Ordering::Relaxed)));
+    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::PostThreadMessageW(bare_thread, windows_sys::Win32::UI::WindowsAndMessaging::WM_QUIT, 0, 0) };
     crate::log(&format!("dock: keys sent {} of 10, hook installed {}, front window ours {}", sent.load(std::sync::atomic::Ordering::Relaxed), hook::hook_ok(), crate::hook::own_front()));
     crate::log(&format!("dock: keys seen by the hook: {}", if lines.is_empty() { "none".into() } else { lines.join(" / ") }));
     app.unlisten(a);
