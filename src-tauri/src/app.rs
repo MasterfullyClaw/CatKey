@@ -736,6 +736,7 @@ fn ci_keys(app: &AppHandle) {
     drain("pressing Alt+C");
     let (_, lines) = hook::diag_take();
     hook::diag_set(false);
+    crate::log(&format!("dock: keys thread {}", hook::pulse()));
     crate::log(&format!("dock: keys sent {} of 10, hook installed {}, front window ours {}", sent.load(std::sync::atomic::Ordering::Relaxed), hook::hook_ok(), crate::hook::own_front()));
     crate::log(&format!("dock: keys seen by the hook: {}", if lines.is_empty() { "none".into() } else { lines.join(" / ") }));
     app.unlisten(a);

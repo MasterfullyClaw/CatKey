@@ -98,6 +98,24 @@ fn own_window_in_front() -> bool {
 }
 static HOOK_OK: AtomicBool = AtomicBool::new(false);
 
+/// The keyboard thread's pulse: when it last woke, where it is, which message, hook calls.
+static BEAT: AtomicU32 = AtomicU32::new(0);
+static WHERE: AtomicU32 = AtomicU32::new(0);
+static LAST_MSG: AtomicU32 = AtomicU32::new(0);
+static HOOK_CALLS: AtomicU32 = AtomicU32::new(0);
+
+/// For the release check: how the keyboard thread is doing.
+pub fn pulse() -> String {
+    let age = unsafe { GetTickCount() }.wrapping_sub(BEAT.load(Ordering::Relaxed));
+    format!(
+        "last woke {} ms ago, at step {}, message {:#x}, hook called {} times",
+        age,
+        WHERE.load(Ordering::Relaxed),
+        LAST_MSG.load(Ordering::Relaxed),
+        HOOK_CALLS.load(Ordering::Relaxed)
+    )
+}
+
 /// For the release check: the hook is installed, and whether Cat Key's own window is in front.
 pub fn hook_ok() -> bool {
     HOOK_OK.load(Ordering::SeqCst)
@@ -653,15 +671,21 @@ unsafe fn run(compiled: Arc<Compiled>, enabled: bool, effects: Sender<Effect>) {
     drain_commands();
 
     loop {
+        WHERE.store(0, Ordering::Relaxed);
         let r = GetMessageW(&mut msg, null_mut(), 0, 0);
+        BEAT.store(GetTickCount(), Ordering::Relaxed);
+        LAST_MSG.store(msg.message, Ordering::Relaxed);
         if r == 0 || r == -1 {
             break;
         }
         if msg.message == WM_CATKEY {
+            WHERE.store(2, Ordering::Relaxed);
             drain_commands();
         } else if msg.message == WM_TIMER && msg.hwnd.is_null() {
+            WHERE.store(3, Ordering::Relaxed);
             refresh_hook();
         } else {
+            WHERE.store(4, Ordering::Relaxed);
             DispatchMessageW(&msg);
         }
     }
@@ -749,6 +773,7 @@ unsafe extern "system" fn on_desktop_switch(
 }
 
 unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    HOOK_CALLS.fetch_add(1, Ordering::Relaxed);
     if code == HC_ACTION as i32 && lparam != 0 {
         let kb = &*(lparam as *const KBDLLHOOKSTRUCT);
         if kb.dwExtraInfo == MARK && diag_on() {
