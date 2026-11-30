@@ -133,6 +133,61 @@ pub struct Settings {
     /// Look for a new version once a day and install it while the computer is quiet.
     #[serde(default = "yes")]
     pub auto_update: bool,
+    /// Retro screen effects over the whole desktop (off until chosen).
+    #[serde(default)]
+    pub effects: EffectsSettings,
+}
+
+/// Retro screen effects (from Phosphor): one master switch and strength, and a switch
+/// (and at most one slider) for each part. Everything is off until chosen.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct EffectsSettings {
+    #[serde(default)]
+    pub on: bool,
+    /// 0–100: scales every part at once.
+    #[serde(default = "fx_strength")]
+    pub strength: u32,
+    /// The curved-glass edge (always centred).
+    #[serde(default = "yes")]
+    pub curve_on: bool,
+    #[serde(default = "fx_mid")]
+    pub curve: u32,
+    /// Scan lines and the phosphor grille.
+    #[serde(default = "yes")]
+    pub crt_on: bool,
+    #[serde(default = "fx_mid")]
+    pub crt: u32,
+    /// "none", "amber", "green", "sepia", "cool", "warm" or "mono".
+    #[serde(default = "fx_none")]
+    pub color: String,
+    /// Still film grain.
+    #[serde(default)]
+    pub grain_on: bool,
+    #[serde(default = "fx_grain")]
+    pub grain: u32,
+    /// A glowing lens that follows the pointer.
+    #[serde(default)]
+    pub portal: bool,
+}
+
+fn fx_strength() -> u32 {
+    60
+}
+fn fx_mid() -> u32 {
+    50
+}
+fn fx_grain() -> u32 {
+    30
+}
+fn fx_none() -> String {
+    "none".into()
+}
+
+impl Default for EffectsSettings {
+    fn default() -> Self {
+        Self { on: false, strength: fx_strength(), curve_on: true, curve: fx_mid(), crt_on: true, crt: fx_mid(), color: fx_none(), grain_on: false, grain: fx_grain(), portal: false }
+    }
 }
 
 /// Cat keyboard sounds: each key mews in its own voice; copy, paste, cut, undo, save and
@@ -210,6 +265,9 @@ pub struct PawSettings {
     /// The pointer becomes a cat paw (Windows).
     #[serde(default)]
     pub cursor: bool,
+    /// An animated pointer (Windows): 4…13, see `cursor_art::STYLES`. 0 = none.
+    #[serde(default)]
+    pub style: u32,
     /// The paws' colours, from the cat you picked: fur, outline, toe beans (CSS colours).
     #[serde(default)]
     pub colors: Vec<String>,
@@ -385,6 +443,7 @@ impl Default for Settings {
             sound_parts: Default::default(),
             key_sounds: Default::default(),
             auto_update: true,
+            effects: Default::default(),
             dock: DockSettings::default(),
             paws: PawSettings::default(),
             switcher: SwitcherSettings::default(),

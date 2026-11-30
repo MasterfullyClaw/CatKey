@@ -438,19 +438,51 @@ function renderAll() {
 
 // ------------------------------------------------------------------ tabs: your shortcuts | templates
 
+// The sidebar: a few sections, each with its pages (shown as tabs above the page).
+const SECTIONS = [
+  { id: 'shortcuts', label: 'Shortcuts', ic: 'keyboard', pages: [['shortcuts', 'Your shortcuts', 'keyboard'], ['templates', 'Templates', 'layers']] },
+  { id: 'train', label: 'Train', ic: 'target', pages: [['train', 'Train', 'target'], ['warrior', 'Cat Warrior', 'star'], ['coach', 'Coach', 'sparkle']] },
+  { id: 'features', label: 'Features', ic: 'app', pages: [['features', 'Features', 'app'], ['catgpt', 'CatGPT', 'chat']] },
+  { id: 'styling', label: 'Styling', ic: 'wand', pages: [['styling', 'Styling', 'wand']] },
+  { id: 'library', label: 'Library', ic: 'book', pages: [['library', 'Library', 'book'], ['ai', 'Cat Builder', 'wand']] },
+];
+const SECTIONS_FOOT = [
+  { id: 'support', label: 'Support', ic: 'coffee', pages: [['about', 'Support & about', 'coffee'], ['soon', 'Coming soon', 'sparkle']] },
+  { id: 'settings', label: 'Settings', ic: 'gear', pages: [['settings', 'Settings', 'gear']] },
+];
+const PREFS = ['settings', 'features', 'styling'];
+const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || SECTIONS[0];
+
+function renderSide() {
+  const box = $('#side');
+  if (!box) return;
+  box.textContent = '';
+  const cur = sectionOf(S.view).id;
+  const item = (sec) => h('button', { class: 'side-item', type: 'button', 'aria-current': cur === sec.id ? 'page' : null,
+    onclick: () => setView(sec.pages[0][0]) }, h('span', { class: 'ic', html: icon(sec.ic) }), h('span', { text: sec.label }));
+  const on = S.config.enabled;
+  box.append(...SECTIONS.map(item), h('div', { class: 'side-gap' }), ...SECTIONS_FOOT.map(item),
+    h('button', { class: `side-sleep${on ? '' : ' asleep'}`, type: 'button', role: 'switch', 'aria-checked': String(on), onclick: () => setMaster(!S.config.enabled) },
+      h('span', { text: on ? `${cat()} is awake` : `${cat()} is asleep` }),
+      h('span', { class: 'switch', 'aria-checked': String(on) }, h('span', { class: 'knob' }))));
+}
+
 function renderTabs() {
   const box = $('#tabs');
   box.textContent = '';
+  renderSide();
+  const sec = sectionOf(S.view);
+  box.hidden = sec.pages.length < 2;
   const libN = L.data ? libPacks().filter((p) => p._origin !== 'community').length : null;
-  for (const [id, label, n, ic] of [['shortcuts', 'Your shortcuts', rules().length, 'keyboard'], ['library', 'Library', libN, 'book'],
-    ['templates', 'Templates', allTemplates().length, 'layers'], ['train', 'Train', null, 'target'], ['warrior', 'Cat Warrior', null, 'star'],
-    ['coach', 'Coach', null, 'sparkle'], ['ai', 'Cat Builder', null, 'wand'], ['catgpt', 'CatGPT', null, 'chat']]) {
+  const counts = { shortcuts: rules().length, templates: allTemplates().length, library: libN };
+  for (const [id, label, ic] of sec.pages) {
+    const n = counts[id];
     box.append(h('button', { class: 'tab', type: 'button', role: 'tab', 'aria-selected': String(S.view === id), onclick: () => setView(id) },
       h('span', { class: 'ic', html: icon(ic) }), h('span', { text: label }), n == null ? null : h('span', { class: 'count', text: String(n) })));
   }
 }
 
-const VIEW_BOX = { shortcuts: '#list', library: '#library', templates: '#templates', ai: '#aihelp', train: '#train', warrior: '#warrior', coach: '#coach-page', catgpt: '#catgpt-page', about: '#about-page', soon: '#soon-page' };
+const VIEW_BOX = { shortcuts: '#list', library: '#library', templates: '#templates', ai: '#aihelp', train: '#train', warrior: '#warrior', coach: '#coach-page', catgpt: '#catgpt-page', about: '#about-page', soon: '#soon-page', settings: '#prefs-page', features: '#prefs-page', styling: '#prefs-page' };
 function applyView() {
   for (const v of Object.keys(VIEW_BOX)) $('#app').classList.toggle(`view-${v}`, S.view === v);
   if (S.view !== 'shortcuts' && SEL.on) setSelecting(false);
@@ -465,6 +497,11 @@ function applyView() {
   $('#btn-about')?.setAttribute('aria-pressed', String(S.view === 'about'));
   $('#btn-soon')?.setAttribute('aria-pressed', String(S.view === 'soon'));
   if (S.view === 'soon') renderSoon();
+  const wasPrefs = SETTINGS_OPEN;
+  SETTINGS_OPEN = PREFS.includes(S.view);
+  for (const sec of [...SECTIONS, ...SECTIONS_FOOT]) $('#app').classList.toggle(`sec-${sec.id}`, sectionOf(S.view).id === sec.id);
+  if (SETTINGS_OPEN) renderSettings();
+  else if (wasPrefs) { if (REC?.kind === 'pause') stopRecording(); settingMinis.forEach((m) => m.destroy()); settingMinis = []; $('#prefs-page').textContent = ''; }
 }
 
 function setView(v) {
@@ -2046,24 +2083,14 @@ async function importPowerToys() {
 let SETTINGS_OPEN = false;
 let settingMinis = [];
 
-function openSettings() {
+function openSettings(page = 'settings') {
   if (E) closeEditor();
-  SETTINGS_OPEN = true;
-  const d = $('#settings');
-  d.hidden = false;
-  renderSettings();
-  $('#scrim').classList.add('on');
-  requestAnimationFrame(() => d.classList.add('on'));
+  setView(PREFS.includes(page) ? page : 'settings');
 }
 
+/** Settings are pages now: nothing slides away. Finishes a pause-hotkey recording. */
 async function closeSettings() {
-  if (!SETTINGS_OPEN) return;
   if (REC?.kind === 'pause') await stopRecording();
-  SETTINGS_OPEN = false;
-  const d = $('#settings');
-  d.classList.remove('on');
-  $('#scrim').classList.remove('on');
-  setTimeout(() => { if (!SETTINGS_OPEN) { settingMinis.forEach((m) => m.destroy()); settingMinis = []; d.hidden = true; d.textContent = ''; } }, 420);
 }
 
 // ---- cat keyboard sounds: every key mews in its own voice, shortcuts get soft clicks
@@ -2125,8 +2152,9 @@ function switchEl(on, label, fn) {
 let pauseListening = false;
 
 function renderSettings() {
-  const d = $('#settings');
-  const scrollTop = $('.drawer-body', d)?.scrollTop || 0;
+  const d = $('#prefs-page');
+  if (!d) return;
+  const page = PREFS.includes(S.view) ? S.view : 'settings';
   settingMinis.forEach((m) => m.destroy());
   settingMinis = [];
   d.textContent = '';
@@ -2213,7 +2241,7 @@ function renderSettings() {
         settingRow('Paw prints where I click', `A little paw print in ${cat()}’s colours appears beside the pointer when you click, steps along when you drag, and fades at once. Clicks go straight through it, and it stays out of games and films.`,
           switchEl(!!s.paws?.on, 'Paw prints where I click', () => setPaws({ on: !s.paws?.on }).then(() => { if (!s.paws?.on) invoke('paws_try').catch(() => {}); }))),
         mac ? null : settingRow('Cat-paw pointer', `Your pointer becomes an arrow in ${cat()}’s fur with a paw print. Your own pointer comes back the moment you turn it off or quit Cat Key.`,
-          switchEl(!!s.paws?.cursor, 'Cat-paw pointer', () => setPaws({ cursor: !s.paws?.cursor }))),
+          switchEl(!!s.paws?.cursor && !(s.paws?.style >= 4), 'Cat-paw pointer', () => setPaws({ cursor: !(s.paws?.cursor && !(s.paws?.style >= 4)), style: 0 }))),
         h('div', { class: 'row-between', style: { paddingTop: '10px' } },
           h('button', { class: 'btn small', type: 'button', html: `${icon('paw')}<span>Try the paws</span>`, onclick: () => invoke('paws_try').catch((e) => toast(String(e), { kind: 'warn' })) }),
           h('span', { class: 'hint', text: 'A print appears next to your pointer.' }))),
@@ -2261,8 +2289,87 @@ function renderSettings() {
       h('button', { class: 'btn small', type: 'button', text: 'Quit Cat Key', onclick: async () => {
         if (await confirmBox('Quit Cat Key?', 'Your shortcuts stop working until Cat Key starts again.', 'Quit', true)) invoke('quit_app');
       } })));
+  // One page each: Settings keeps the basics, Features the cat's tools, Styling the looks and sounds.
+  const KEEP = {
+    settings: ['Quick settings', 'Checkup', 'Try a shortcut', 'How it behaves', 'Nap zones', 'Your shortcuts', 'Your data and backups'],
+    features: ['Cat Dock', 'App switcher', 'Shortcut coach'],
+    styling: ['Your cat', 'Sounds', 'Paws'],
+  }[page];
   const body = $('.drawer-body', d);
-  if (body) body.scrollTop = scrollTop;
+  for (const sec of [...body.children]) {
+    const title = $('h2', sec)?.textContent || '';
+    if (!KEEP.includes(title)) sec.remove();
+  }
+  $('#st-title', d).textContent = { settings: 'Settings', features: 'Features', styling: 'Styling' }[page];
+  $('.drawer-head .tbtn', d)?.remove();
+  $('.drawer-head', d).append(h('p', { class: 'hint', text: {
+    settings: 'Only the basics live here. Looks and sounds are in Styling, the cat’s tools in Features.',
+    features: 'Everything the cat can do outside this window. Switch each one on or off here.',
+    styling: 'Your cat, your colours, your sounds and your pointer.',
+  }[page] }));
+  if (page === 'settings') body.append(updatesBlock());
+  else $('.drawer-foot', d)?.remove();
+  if (page === 'features') body.append(...featureExtras());
+  if (page === 'styling') body.append(...stylingExtras());
+  d.classList.toggle('grid', page === 'features');
+}
+
+// ---- Features: the cat's tools that aren't settings of their own
+function featureCard(title, desc, actions) {
+  return h('section', { class: 'feat-card' }, h('h2', { text: title }), h('p', { class: 'hint', text: desc }), h('div', { class: 'row' }, ...actions));
+}
+function featureExtras() {
+  return [
+    featureCard('CatGPT wheel', `Ask about anything on your screen from any app: screenshots, drawings, recordings and notes go to Claude or ChatGPT in one go.`,
+      [h('button', { class: 'btn small', type: 'button', html: `${icon('chat')}<span>Open CatGPT</span>`, onclick: () => setView('catgpt') })]),
+    featureCard('Screenshots & recordings', 'Take them from the CatGPT wheel. Then press Edit on one in the basket to draw on it, trim a video, or draw on a video while it plays.',
+      [h('button', { class: 'btn small', type: 'button', html: `${icon('edit')}<span>Open the basket</span>`, onclick: () => setView('catgpt') })]),
+  ];
+}
+
+// ---- Styling: the pointer and the retro screen
+let CURSOR_STYLES = null;
+function pointerSection() {
+  const s = S.config.settings;
+  const paws = s.paws || {};
+  const mac = PLAT() === 'mac';
+  const cur = paws.style >= 4 ? paws.style : paws.cursor ? 'paw' : 'normal';
+  const grid = h('div', { class: 'cur-grid', role: 'radiogroup', 'aria-label': 'Pointer' });
+  const pick = (v) => setPaws(v === 'normal' ? { cursor: false, style: 0 } : v === 'paw' ? { cursor: true, style: 0 } : { cursor: false, style: v });
+  const tile = (v, name, note, img) => h('button', { class: 'cur-tile', type: 'button', role: 'radio', 'aria-checked': String(cur === v), disabled: mac && v !== 'normal',
+    onclick: () => pick(v) }, img || h('span', { class: 'cur-ic', html: icon(v === 'paw' ? 'paw' : 'select') }), h('b', { text: name }), h('span', { class: 'hint', text: note }));
+  grid.append(tile('normal', 'Normal', 'Your own'), tile('paw', 'Paw arrow', `${cat()}’s colours`));
+  for (const c of CURSOR_STYLES || []) grid.append(tile(c.style, c.name, 'Moves when you click', h('img', { src: c.png, alt: '', width: 48, height: 48, class: 'cur-img' })));
+  if (!CURSOR_STYLES) invoke('cursor_styles').then((list) => { CURSOR_STYLES = list || []; if (S.view === 'styling') renderSettings(); }).catch(() => { CURSOR_STYLES = []; });
+  return h('section', {}, h('h2', { text: 'Pointer' }),
+    h('p', { class: 'hint', text: mac ? 'macOS doesn’t let apps change the pointer everywhere, so these are for Windows.' : 'Every pointer has its own little animation when you left-click, right-click and let go. Your own pointer comes back when you pick Normal or quit Cat Key.' }),
+    grid);
+}
+
+const FX_DEFAULT = { on: false, strength: 60, curveOn: true, curve: 50, crtOn: true, crt: 50, color: 'none', grainOn: false, grain: 30, portal: false };
+const fxNow = () => ({ ...FX_DEFAULT, ...(S.config.settings.effects || {}) });
+const setFx = (p) => commitSettings({ effects: { ...fxNow(), ...p } });
+function effectsSection() {
+  const fx = fxNow();
+  const range = (key, label) => h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(fx[key]), class: 'range', 'aria-label': label, onchange: (e) => setFx({ [key]: Number(e.target.value) }) });
+  const part = (onKey, title, desc, valKey) => settingRow(title, desc,
+    h('div', { class: 'row', style: { gap: '10px' } }, valKey ? range(valKey, title) : null, switchEl(!!fx[onKey], title, () => setFx({ [onKey]: !fx[onKey] }))));
+  const colors = h('div', { class: 'seg soft', role: 'group', 'aria-label': 'Colour' },
+    ...[['none', 'Natural'], ['amber', 'Amber'], ['green', 'Green'], ['mono', 'Mono'], ['sepia', 'Sepia'], ['cool', 'Cool'], ['warm', 'Warm']]
+      .map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(fx.color === v), text: l, onclick: () => setFx({ color: v }) })));
+  return h('section', { style: { gap: '0' } }, h('h2', { text: 'Screen effects', style: { marginBottom: '4px' } }),
+    settingRow('Retro screen', 'Turns your whole screen into an old glowing monitor. Clicks go straight through, and it hides while a game or film fills the screen. Off until you turn it on.',
+      switchEl(fx.on, 'Retro screen', () => setFx({ on: !fx.on }))),
+    h('div', { class: `fx-more${fx.on ? '' : ' muted'}` },
+      settingRow('Strength', 'One slider for everything below.', range('strength', 'Strength')),
+      part('curveOn', 'Curved glass', 'Soft rounded edges, like a tube screen. Always centred.', 'curve'),
+      part('crtOn', 'CRT texture', 'Fine scan lines and the glowing colour grille.', 'crt'),
+      settingRow('Colour', 'The whole screen’s colours.', colors),
+      part('grainOn', 'Film grain', 'A still, fine grain over everything.', 'grain'),
+      part('portal', 'Mouse portal', 'A glowing lens follows your pointer.', null)));
+}
+function stylingExtras() {
+  return [pointerSection(), effectsSection()];
 }
 
 const ME = { name: 'Masterfully', github: 'https://github.com/MasterfullyClaw', x: 'https://x.com/MasterfullyClaw', site: 'https://masterfullyclaw.github.io/CatKey/' };
@@ -4645,6 +4752,7 @@ function cgLoad(force = false) {
 }
 const cgRules = () => rules().filter((r) => r.action?.type === 'launch' && /^catkey:\/\/catgpt\/?$/i.test((r.action.target || '').trim()));
 const cgDefaultKeys = () => (PLAT() === 'mac' ? 'Win+Shift+Space' : 'Ctrl+Shift+Space');
+const editable = (it) => ['shot', 'canvas', 'rec'].includes(it.kind) || (it.kind === 'file' && /\.(png|jpe?g|webp|bmp|mp4|webm|mov)$/i.test(it.name));
 const CG_KIND = { shot: ['📸', 'Screenshot'], canvas: ['✏️', 'Canvas'], rec: ['🎥', 'Recording'], note: ['📝', 'Note'], file: ['📄', 'File'] };
 function cgThumb(it, img) {
   if (CG.thumbs.has(it.id)) { img.src = CG.thumbs.get(it.id); return; }
@@ -4786,6 +4894,7 @@ function renderCatGPT() {
       h('div', { class: 'cg-meta' }, h('b', { text: it.kind === 'note' || it.kind === 'file' ? it.name : `${em} ${kind}` }),
         h('span', { text: [it.kind === 'note' ? null : fmtBytes(it.bytes), agoText(it.added), it.sent ? 'sent' : 'new'].filter(Boolean).join(' · ') })),
       h('div', { class: 'cg-acts' },
+        editable(it) ? h('button', { class: 'tbtn', type: 'button', title: 'Edit: draw on it, trim a video', 'aria-label': 'Edit', html: icon('edit'), onclick: () => invoke('editor_open', { id: it.id }).catch((e) => toast(String(e), { kind: 'warn' })) }) : null,
         it.kind === 'note' ? null : h('button', { class: 'tbtn', type: 'button', title: 'Open', 'aria-label': 'Open', html: icon('launch'), onclick: () => cgDo('catgpt_open_item', { id: it.id, reveal: false }) }),
         it.kind === 'note' ? null : h('button', { class: 'tbtn', type: 'button', title: 'Show in its folder', 'aria-label': 'Show in its folder', html: icon('folder'), onclick: () => cgDo('catgpt_open_item', { id: it.id, reveal: true }) }),
         h('button', { class: 'tbtn', type: 'button', title: 'Remove', 'aria-label': 'Remove', html: icon('trash'), onclick: () => { CG.sel.delete(it.id); cgDo('catgpt_remove', { ids: [it.id] }); } }))));

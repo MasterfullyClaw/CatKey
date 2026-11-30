@@ -936,3 +936,45 @@ pub fn log_tail(lines: Option<usize>) -> String {
     let n = lines.unwrap_or(60).min(200);
     all[all.len().saturating_sub(n)..].join("\n")
 }
+
+// ---------------------------------------------------------------- pointer styles
+
+#[derive(serde::Serialize)]
+pub struct CursorStyle {
+    style: u32,
+    name: &'static str,
+    png: String,
+}
+
+fn b64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut s = String::with_capacity(data.len().div_ceil(3) * 4);
+    for c in data.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        s.push(T[(n >> 18) as usize & 63] as char);
+        s.push(T[(n >> 12) as usize & 63] as char);
+        s.push(if c.len() > 1 { T[(n >> 6) as usize & 63] as char } else { '=' });
+        s.push(if c.len() > 2 { T[n as usize & 63] as char } else { '=' });
+    }
+    s
+}
+
+/// The animated pointers, each with a picture of its idle pose (PNG data URL).
+#[tauri::command]
+pub fn cursor_styles() -> Vec<CursorStyle> {
+    catkey_core::cursor_art::STYLES
+        .iter()
+        .filter_map(|(style, name)| {
+            let rgba = catkey_core::cursor_art::preview(*style);
+            let mut png = Vec::new();
+            {
+                let mut enc = png::Encoder::new(&mut png, 48, 48);
+                enc.set_color(png::ColorType::Rgba);
+                enc.set_depth(png::BitDepth::Eight);
+                let mut w = enc.write_header().ok()?;
+                w.write_image_data(&rgba).ok()?;
+            }
+            Some(CursorStyle { style: *style, name, png: format!("data:image/png;base64,{}", b64(&png)) })
+        })
+        .collect()
+}

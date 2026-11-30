@@ -57,7 +57,11 @@ pub fn set_settings(s: &PawSettings) {
         crate::mac_paws::start();
     }
     #[cfg(windows)]
-    crate::paw_cursor::apply(s.cursor, &s.colors);
+    {
+        let animated = (4..=catkey_core::cursor_art::MAX_STYLE).contains(&s.style);
+        crate::paw_cursor::apply(s.cursor && !animated, &s.colors);
+        crate::cursors::set_style(if animated { s.style } else { 0 }, s.cursor && !animated);
+    }
 }
 
 #[derive(Serialize, Clone)]

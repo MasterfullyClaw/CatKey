@@ -689,6 +689,7 @@ unsafe fn on_input(lparam: LPARAM) {
         return; // 0 = RIM_TYPEMOUSE
     }
     let flags = ri.data.mouse.Anonymous.Anonymous.usButtonFlags;
+    crate::cursors::button(flags);
     // Paw prints (only when they're on): clicks, the wheel, and drags.
     if crate::paws::enabled() {
         use crate::paws::{input, Input};

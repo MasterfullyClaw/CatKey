@@ -166,6 +166,11 @@ pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
     crate::dock::set_settings(&awake.dock);
     crate::paws::set_settings(&awake.paws);
     crate::switcher::set_settings(&awake.switcher);
+    {
+        let mut fx = cfg.settings.effects.clone();
+        fx.on &= cfg.enabled;
+        crate::effects::set_settings(&fx);
+    }
     crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds);
     if old.settings.purr_volume != cfg.settings.purr_volume {
         crate::purr::set_volume_only(cfg.settings.purr_volume);
@@ -424,6 +429,7 @@ pub fn run(args: Vec<String>) {
         coach_settings.dock.on = false;
         coach_settings.paws.on = false;
         coach_settings.switcher.on = false;
+        coach_settings.effects.on = false;
     }
     crate::purr::set_volume_only(cfg.settings.purr_volume);
     crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds);
@@ -496,7 +502,13 @@ pub fn run(args: Vec<String>) {
             crate::commands::key_sound_preview,
             crate::updater::update_check,
             crate::switcher::bow_edge,
+            crate::effects::fx_state,
+            crate::catgpt::editor_open,
+            crate::catgpt::editor_item,
+            crate::catgpt::editor_bytes,
+            crate::catgpt::editor_save,
             crate::commands::log_tail,
+            crate::commands::cursor_styles,
             crate::updater::update_install,
             crate::commands::purr_state,
             crate::commands::data_info,
@@ -590,6 +602,7 @@ pub fn run(args: Vec<String>) {
             crate::dock::start(&handle, handle.state::<AppState>().dir.clone(), &dock_settings);
             crate::paws::start(&handle, &coach_settings.paws);
             crate::switcher::start(&handle, &coach_settings.switcher);
+            crate::effects::start(&handle, &coach_settings.effects);
             if !cfg!(debug_assertions) {
                 crate::updater::start_background(handle.clone());
             }
@@ -602,7 +615,7 @@ pub fn run(args: Vec<String>) {
                     crate::dock::timer_start(h.clone(), 0.1, "Release check".into());
                     crate::log("dock: test walk and timer started");
                     // The paws too: the paw pointer and a print next to the pointer.
-                    crate::paws::set_settings(&catkey_core::config::PawSettings { on: true, cursor: true, colors: Vec::new() });
+                    crate::paws::set_settings(&catkey_core::config::PawSettings { on: true, cursor: true, style: 0, colors: Vec::new() });
                     crate::paws::paws_try();
                     crate::log("dock: test paws tried");
                     // A picture of the walk (and the Dock) for the run's artifacts.
@@ -687,6 +700,7 @@ pub fn run(args: Vec<String>) {
             // The normal pointer back, if it was a paw.
             #[cfg(windows)]
             crate::paw_cursor::apply(false, &[]);
+            crate::effects::stop();
             hook::send(hook::Cmd::Quit);
             save_stats(app);
             crate::coach::flush(true);
@@ -699,3 +713,4 @@ pub fn run(args: Vec<String>) {
         _ => {}
     });
 }
+

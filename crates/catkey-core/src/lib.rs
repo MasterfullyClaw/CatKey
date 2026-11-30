@@ -5,6 +5,7 @@ pub mod appscan;
 pub mod coachtext;
 pub mod dock;
 pub mod config;
+pub mod cursor_art;
 pub mod engine;
 pub mod keys;
 pub mod powertoys;

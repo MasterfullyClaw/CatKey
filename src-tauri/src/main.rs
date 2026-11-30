@@ -10,6 +10,7 @@ mod catgpt;
 mod commands;
 mod dock;
 mod keysound;
+mod effects;
 mod updater;
 #[cfg(windows)]
 mod dock_drop;
@@ -17,6 +18,8 @@ mod dock_drop;
 mod mac_paws;
 #[cfg(windows)]
 mod paw_cursor;
+#[cfg(windows)]
+mod cursors;
 mod mcp;
 mod shape;
 mod paws;

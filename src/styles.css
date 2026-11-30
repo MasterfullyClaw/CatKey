@@ -1212,3 +1212,52 @@ select.field { padding: 0 10px; }
 .report-text { width: 100%; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--tx); padding: 12px; font: inherit; resize: vertical; }
 .report-log { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 700; }
 .report-log input { width: 18px; height: 18px; accent-color: var(--ac); }
+
+/* ---------------------------------------------------------------- the new layout: a sidebar of sections */
+.shell { flex: 1; min-height: 0; display: flex; }
+.shell > .scroll { flex: 1; min-width: 0; }
+.side { flex: none; width: 212px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px; background: var(--s1); border-right: 1px solid var(--line); overflow-y: auto; }
+.side-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--mu); font: 700 14px Nunito, sans-serif; cursor: pointer; text-align: left; transition: background .15s, color .15s; }
+.side-item .ic { display: inline-flex; }
+.side-item .ic svg { width: 18px; height: 18px; }
+.side-item:hover { background: var(--s2); color: var(--tx); }
+.side-item[aria-current="page"] { background: var(--acs); color: var(--act); font-weight: 800; }
+.side-gap { flex: 1; min-height: 12px; }
+.side-sleep { margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--s2); color: var(--tx); font: 800 13px Nunito, sans-serif; cursor: pointer; text-align: left; }
+.side-sleep.asleep { color: var(--mu); }
+@media (max-width: 760px) {
+  .side { width: 64px; padding: 12px 8px; }
+  .side-item { justify-content: center; padding: 0; }
+  .side-item span:not(.ic), .side-sleep span:first-child { display: none; }
+  .side-sleep { justify-content: center; padding: 0; }
+}
+.tabs[hidden] { display: none !important; }
+/* The cat's hero lives on the Shortcuts section only. */
+#app:not(.sec-shortcuts) .hero { display: none; }
+
+/* Settings, Features and Styling are pages now. */
+.prefs-page { display: none; flex-direction: column; gap: 0; }
+.view-settings .prefs-page, .view-features .prefs-page, .view-styling .prefs-page { display: flex; }
+:is(.view-settings, .view-features, .view-styling) :is(.toolbar, .list, .list-head, .suggest) { display: none; }
+.prefs-page .drawer-head { display: block; padding: 6px 0 14px; }
+.prefs-page .drawer-head h1 { margin: 0; font: 600 30px Fredoka, Nunito, sans-serif; }
+.prefs-page .drawer-head .hint { margin: 4px 0 0; }
+.prefs-page .drawer-body { overflow: visible; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.prefs-page .drawer-body > section { padding: 18px 20px; border-radius: 20px; background: var(--s1); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.prefs-page .drawer-body > section h2 { margin: 0; font: 600 19px Fredoka, Nunito, sans-serif; }
+.prefs-page .drawer-foot { margin-top: 16px; border-radius: 16px; border: 1px solid var(--line); }
+.prefs-page.grid .drawer-body { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); align-items: start; }
+.feat-card .row { gap: 8px; flex-wrap: wrap; }
+.fx-more.muted { opacity: .45; pointer-events: none; }
+
+/* Pointer picker */
+.cur-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.cur-tile { min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 6px; border-radius: 16px; border: 2px solid var(--line); background: var(--s2); color: var(--tx); font: inherit; cursor: pointer; }
+.cur-tile[aria-checked="true"] { border-color: var(--ac); background: var(--acs); }
+.cur-tile:disabled { opacity: .45; cursor: default; }
+.cur-tile b { font-size: 13px; }
+.cur-tile .hint { font-size: 11px; }
+.cur-img { width: 48px; height: 48px; image-rendering: pixelated; }
+.cur-ic { width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; }
+.cur-ic svg { width: 26px; height: 26px; }
+.titlebar [hidden] { display: none !important; }

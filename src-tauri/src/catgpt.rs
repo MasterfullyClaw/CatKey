@@ -1307,3 +1307,91 @@ mod tests {
         assert_eq!(p.last().unwrap(), "19");
     }
 }
+
+// ------------------------------------------------------------------ the editor
+
+/// Open the editor on a basket item (a screenshot, drawing, picture or recording).
+#[tauri::command]
+pub fn editor_open(app: AppHandle, id: String) -> Result<(), String> {
+    let it = items().into_iter().find(|i| i.id == id).ok_or("That one isn't in the basket any more.")?;
+    let url = format!("editor.html?id={}", it.id);
+    if let Some(w) = app.get_webview_window("editor") {
+        let _ = w.eval(&format!("location.replace({:?})", url));
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "editor", tauri::WebviewUrl::App(url.into()))
+        .title("Cat Key · Edit")
+        .inner_size(1120.0, 780.0)
+        .min_inner_size(760.0, 520.0)
+        .center()
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct EditorItem {
+    pub id: String,
+    /// "image" or "video".
+    pub kind: &'static str,
+    pub name: String,
+    pub w: u32,
+    pub h: u32,
+    pub secs: f64,
+}
+
+#[tauri::command]
+pub fn editor_item(id: String) -> Option<EditorItem> {
+    let it = items().into_iter().find(|i| i.id == id)?;
+    let video = it.kind == "rec" || [".mp4", ".webm", ".mov"].iter().any(|e| it.path.to_lowercase().ends_with(e));
+    if !video && !(matches!(it.kind.as_str(), "shot" | "canvas") || is_picture(&it.path)) {
+        return None;
+    }
+    Some(EditorItem { id: it.id, kind: if video { "video" } else { "image" }, name: it.name, w: it.w, h: it.h, secs: it.secs })
+}
+
+/// The item's file, as bytes (the page makes a blob of it to play or draw on).
+#[tauri::command]
+pub fn editor_bytes(id: String) -> Result<tauri::ipc::Response, String> {
+    let it = items().into_iter().find(|i| i.id == id).ok_or("Not in the basket.")?;
+    let bytes = std::fs::read(&it.path).map_err(|e| e.to_string())?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Keep the edited copy in the basket, next to the original. The body is the file; the
+/// `x-name` header is the original's name and `x-ext` the new file's type.
+#[tauri::command]
+pub fn editor_save(request: tauri::ipc::Request) -> Result<Item, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else { return Err("Nothing to save.".into()) };
+    let head = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let ext = match head("x-ext").as_str() {
+        "webm" => "webm",
+        "mp4" => "mp4",
+        "png" => "png",
+        _ => "jpg",
+    };
+    let w = head("x-w").parse().unwrap_or(0);
+    let h = head("x-h").parse().unwrap_or(0);
+    let secs = head("x-secs").parse().unwrap_or(0.0);
+    let video = ext == "webm" || ext == "mp4";
+    let path = folder(if video { "recordings" } else { "canvases" }).join(format!("Edited {}.{ext}", stamp()));
+    std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+    let item = add(Item {
+        id: new_id(),
+        kind: if video { "file".into() } else { "canvas".into() },
+        name: path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+        bytes: bytes.len() as u64,
+        path: path.to_string_lossy().to_string(),
+        added: now_ms() / 1000,
+        w,
+        h,
+        secs,
+        ..Default::default()
+    });
+    notify("The edited copy is in the basket.");
+    Ok(item)
+}

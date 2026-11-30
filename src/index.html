@@ -16,15 +16,17 @@
       </div>
       <span id="admin-badge" class="admin-badge" hidden>Admin</span>
       <div class="drag" data-tauri-drag-region></div>
-      <button id="btn-soon" class="tbtn about soon" aria-label="Coming soon" data-tip="Gadgets on the way"></button>
-      <button id="btn-about" class="tbtn about" aria-label="About Cat Key" data-tip="Support, updates and about"></button>
+      <button id="btn-soon" class="tbtn about soon" aria-label="Coming soon" data-tip="Gadgets on the way" hidden></button>
+      <button id="btn-about" class="tbtn about" aria-label="About Cat Key" data-tip="Support, updates and about" hidden></button>
       <button id="btn-dock" class="tbtn dockb" aria-label="Cat Dock" aria-pressed="false" data-tip="Cat Dock"></button>
       <button id="btn-purr" class="tbtn purr" aria-label="Purr in the background" aria-pressed="false" title="Purr in the background"></button>
-      <button id="btn-settings" class="tbtn" aria-label="Settings" title="Settings"></button>
+      <button id="btn-settings" class="tbtn" aria-label="Settings" title="Settings" hidden></button>
       <button id="btn-min" class="tbtn" aria-label="Minimize" title="Minimize"></button>
       <button id="btn-close" class="tbtn close" aria-label="Hide to tray. Cat Key keeps working" title="Hide to tray (Cat Key keeps working)"></button>
     </header>
 
+    <div class="shell">
+    <nav class="side" id="side" aria-label="Main"></nav>
     <div class="scroll" id="scroll">
       <main>
         <section class="hero">
@@ -85,7 +87,10 @@
         <section class="about-page" id="about-page" aria-label="About Cat Key"></section>
 
         <section class="soon-page" id="soon-page" aria-label="Coming soon"></section>
+
+        <section class="prefs-page" id="prefs-page" aria-label="Settings"></section>
       </main>
+    </div>
     </div>
 
     <div class="scrim" id="scrim"></div>

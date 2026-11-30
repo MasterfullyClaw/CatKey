@@ -223,6 +223,8 @@ export function createMock() {
           return null;
         case 'purr_set':
           return !!args.on;
+        case 'cursor_styles':
+          return [[9, 'Cat paw'], [13, 'Cat face'], [10, 'Cat tail'], [11, 'Ball of yarn'], [12, 'Fish']].map(([style, name]) => ({ style, name, png: 'assets/favicon.png' }));
         case 'update_check':
           return { current: '1.11.0', latest: '1.11.0', newer: false };
         case 'log_tail':

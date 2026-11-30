@@ -4,7 +4,10 @@
   "description": "What the Cat Key window may do",
   "windows": [
     "main",
+    "editor",
     "bow",
+    "fx-*",
+    "portal",
     "coach",
     "dock",
     "walk",
