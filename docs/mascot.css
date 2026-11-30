@@ -1,0 +1,108 @@
+.mk { display: block; overflow: visible; }
+.mk .f-fur { fill: var(--mk-fur); } .mk .s-fur { stroke: var(--mk-fur); }
+.mk .f-belly { fill: var(--mk-belly); } .mk .s-line { stroke: var(--mk-line); } .mk .s-tip { stroke: var(--mk-tip); }
+.mk .f-ear { fill: var(--mk-ear); } .mk .f-eye { fill: var(--mk-eye); } .mk .f-eyed { fill: var(--mk-eyed); } .mk .s-eyed { stroke: var(--mk-eyed); }
+.mk .f-blush { fill: var(--mk-blush); } .mk .f-nose { fill: var(--mk-nose); } .mk .s-collar { stroke: var(--mk-collar); }
+.mk .f-gold { fill: var(--mk-gold); } .mk .s-whisker { stroke: var(--mk-whisker); } .mk .f-muzzle { fill: var(--mk-muzzle); }
+.mk .s-stripe { stroke: var(--mk-stripe); } .mk .f-accent { fill: var(--mk-accent); } .mk .f-zz { fill: var(--mk-zz); font-family: Fredoka, Nunito, sans-serif; font-weight: 700; }
+.mk .muzzle { opacity: var(--mk-muzzle-op); } .mk .stripes { opacity: var(--mk-stripe-op); }
+.mk.skin-mochi { --mk-fur:#FFF7F0; --mk-belly:#FFFFFF; --mk-line:#6B4A5E; --mk-ear:#FFB8D2; --mk-eye:#9B6BFF; --mk-eyed:#2E1E47; --mk-blush:#FF9EC4; --mk-nose:#FF7FAF; --mk-collar:#FF6FAE; --mk-gold:#FFC94D; --mk-stripe:#E8D5C8; --mk-stripe-op:0; --mk-tip:#F1DED2; --mk-whisker:#9C8293; --mk-muzzle:#FFFFFF; --mk-muzzle-op:0; --mk-accent:#FF6FAE; --mk-zz:#B79CFF; }
+.mk.skin-kuro { --mk-fur:#2D2638; --mk-belly:#3B3248; --mk-line:#0E0A14; --mk-ear:#FF8FBF; --mk-eye:#FFC94A; --mk-eyed:#3A2400; --mk-blush:#FF7FB3; --mk-nose:#FF8FBF; --mk-collar:#A98BFF; --mk-gold:#FFD666; --mk-stripe:#000; --mk-stripe-op:0; --mk-tip:#3D3449; --mk-whisker:#A99CBD; --mk-muzzle:#3B3248; --mk-muzzle-op:0; --mk-accent:#A98BFF; --mk-zz:#B79CFF; }
+.mk.skin-tora { --mk-fur:#FFB36B; --mk-belly:#FFE6CB; --mk-line:#7A3E12; --mk-ear:#FFC1B0; --mk-eye:#33B886; --mk-eyed:#0D3A2A; --mk-blush:#FF8E86; --mk-nose:#FF7F8A; --mk-collar:#22BFB0; --mk-gold:#FFD24D; --mk-stripe:#DC6F2A; --mk-stripe-op:1; --mk-tip:#DC6F2A; --mk-whisker:#8A4A1C; --mk-muzzle:#FFE6CB; --mk-muzzle-op:1; --mk-accent:#22BFB0; --mk-zz:#FFA963; }
+.mk.skin-sora { --mk-fur:#CFDBF1; --mk-belly:#EEF3FC; --mk-line:#43506E; --mk-ear:#FFC0D9; --mk-eye:#3F9BFF; --mk-eyed:#0E2A4F; --mk-blush:#FFA9C9; --mk-nose:#FF9CC0; --mk-collar:#FFC857; --mk-gold:#F2F5FB; --mk-stripe:#000; --mk-stripe-op:0; --mk-tip:#A9B8D8; --mk-whisker:#6A7898; --mk-muzzle:#EEF3FC; --mk-muzzle-op:.8; --mk-accent:#3F9BFF; --mk-zz:#6EC3FF; }
+.mk .eyes-happy, .mk .eyes-nap, .mk .mouth-smile, .mk .bang, .mk .zz, .mk .spark { display: none; }
+.mk.mood-happy .eyes-open, .mk.mood-nap .eyes-open, .mk.mood-happy .mouth-plain { display: none; }
+.mk.mood-happy .eyes-happy, .mk.mood-happy .mouth-smile, .mk.mood-happy .spark, .mk.mood-nap .eyes-nap, .mk.mood-nap .zz, .mk.mood-listen .bang { display: inline; }
+.mk .tail { transform-box: fill-box; transform-origin: 8% 92%; animation: mk-tail 2.8s ease-in-out infinite; }
+.mk .eyes-open { transform-box: fill-box; transform-origin: center; animation: mk-blink 5.5s infinite; }
+.mk .eye, .mk .ear { transform-box: fill-box; transform-origin: center; transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
+.mk .look { transition: transform .12s linear; }
+.mk .head { animation: mk-bob 3.2s ease-in-out infinite; }
+.mk .ear-r { animation: mk-ear 7s ease-in-out infinite; transform-origin: 30% 90%; }
+.mk.mood-listen .eye { transform: scale(1.1); }
+.mk.mood-listen .ear { transform: scale(1.08); }
+.mk.mood-listen .tail { animation-duration: 1.1s; }
+.mk.mood-nap .tail { animation-duration: 6s; }
+.mk.mood-nap .head { animation: mk-breathe 3.6s ease-in-out infinite; }
+.mk .zz text { animation: mk-z 2.6s ease-in-out infinite; }
+.mk .zz .z2 { animation-delay: .9s; }
+.mk .bang { transform-box: fill-box; transform-origin: center; animation: mk-bang .9s ease-in-out infinite; }
+.mk.tap .paw { animation: mk-tap .5s ease; }
+.mk .paw { transform-box: fill-box; transform-origin: 50% 100%; }
+.mk [data-gear], .mk .ears-fold { display: none; }
+.mk.fold .ear { display: none; } .mk.fold .ears-fold { display: inline; }
+.mk.hat .ear, .mk.hat .ears-fold { display: none; }
+.mk .kb .key { transform-box: fill-box; transform-origin: center; }
+.mk.knead .paw-l { animation: mk-knead .46s ease-in-out infinite; }
+.mk.knead .paw-r { animation: mk-knead .46s ease-in-out .23s infinite; }
+.mk.knead .k3, .mk.knead .k2 { animation: mk-key .46s ease-in-out infinite; }
+.mk.knead .k6, .mk.knead .k5 { animation: mk-key .46s ease-in-out .23s infinite; }
+.mk .aura { transform-box: fill-box; transform-origin: center; animation: mk-aura 3.2s ease-in-out infinite; }
+.mk .plume { transform-box: fill-box; transform-origin: 0% 100%; animation: mk-plume 3s ease-in-out infinite; }
+@keyframes mk-knead { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4.5px) scaleX(1.07); } }
+@keyframes mk-key { 50% { transform: translateY(1.8px); opacity: .45; } }
+@keyframes mk-aura { 0%, 100% { transform: scale(.96); opacity: .8; } 50% { transform: scale(1.03); opacity: 1; } }
+@keyframes mk-plume { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) { .mk.knead .paw, .mk.knead .key, .mk .aura, .mk .plume { animation: none; } }
+.mk .spark { transform-box: fill-box; transform-origin: center; animation: mk-spark .6s ease; }
+@keyframes mk-tail { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(9deg); } }
+@keyframes mk-blink { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+@keyframes mk-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(1.5px); } }
+@keyframes mk-breathe { 0%, 100% { transform: translateY(1px); } 50% { transform: translateY(3px); } }
+@keyframes mk-ear { 0%, 90%, 100% { transform: rotate(0); } 93% { transform: rotate(-9deg); } 96% { transform: rotate(3deg); } }
+@keyframes mk-z { 0% { opacity: 0; transform: translate(0, 6px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(6px, -10px); } }
+@keyframes mk-bang { 50% { transform: translateY(-2px) scale(1.06); } }
+@keyframes mk-tap { 25% { transform: translateY(-5px); } 50% { transform: translateY(0); } 75% { transform: translateY(-3px); } }
+@keyframes mk-spark { from { transform: scale(.3); opacity: 0; } }
+.hidden-doc .mk *, .hidden-doc .mk { animation-play-state: paused !important; }
+.mk .brows, .mk .sweat { display: none; }
+.mk .f-patch { fill: var(--mk-patch, #2A2A30); }
+.mk .pt { display: none; }
+.mk.p-top .pt-top, .mk.p-eye .pt-eye { display: inline; }
+.mk.p-ears .ear > path:first-child { fill: var(--mk-patch, #2A2A30); }
+.mk .fx { display: none; }
+.mk.no-collar .s-collar, .mk.no-collar .charm, .mk.no-collar .charm-hole { display: none; }
+.mk.no-paws .paw, .mk.no-paws .kb { display: none; }
+.mk.no-tail .tail, .mk.no-tail [data-gear="belt"] { display: none; }
+.mk .pupil { transform-box: fill-box; transform-origin: center; transition: transform .3s; }
+.mk:not(.mood-happy):not(.mood-nap).face-cry .fx-tears,
+.mk:not(.mood-happy):not(.mood-nap).face-cry .fx-mouth-sad,
+.mk:not(.mood-happy):not(.mood-nap).face-cry .fx-brows-sad,
+.mk:not(.mood-happy):not(.mood-nap).face-sad .fx-tearline,
+.mk:not(.mood-happy):not(.mood-nap).face-sad .fx-mouth-sad,
+.mk:not(.mood-happy):not(.mood-nap).face-sad .fx-brows-sad,
+.mk:not(.mood-happy):not(.mood-nap).face-scream .fx-squeeze,
+.mk:not(.mood-happy):not(.mood-nap).face-scream .fx-mouth-scream,
+.mk:not(.mood-happy):not(.mood-nap).face-smudge .fx-lid-l,
+.mk:not(.mood-happy):not(.mood-nap).face-smudge .fx-brows-angry,
+.mk:not(.mood-happy):not(.mood-nap).face-smudge .fx-mouth-yell,
+.mk:not(.mood-happy):not(.mood-nap).face-judge .fx-lids,
+.mk:not(.mood-happy):not(.mood-nap).face-judge .fx-mouth-flat,
+.mk:not(.mood-happy):not(.mood-nap).face-smug .fx-lids,
+.mk:not(.mood-happy):not(.mood-nap).face-smug .fx-mouth-smirk,
+.mk:not(.mood-happy):not(.mood-nap).face-shock .fx-mouth-o,
+.mk:not(.mood-happy):not(.mood-nap).face-shock .fx-brows-up,
+.mk:not(.mood-happy):not(.mood-nap).face-confused .fx-mouth-o,
+.mk:not(.mood-happy):not(.mood-nap).face-confused .fx-brows-confused,
+.mk:not(.mood-happy):not(.mood-nap).face-grin .fx-mouth-grin,
+.mk:not(.mood-happy):not(.mood-nap).face-grin .eyes-happy,
+.mk:not(.mood-happy):not(.mood-nap).face-joy .eyes-happy,
+.mk:not(.mood-happy):not(.mood-nap).face-joy .mouth-smile { display: inline; }
+.mk:not(.mood-happy):not(.mood-nap):is(.face-cry, .face-sad, .face-scream, .face-smudge, .face-judge, .face-smug, .face-shock, .face-confused, .face-grin, .face-joy) .mouth-plain,
+.mk:not(.mood-happy):not(.mood-nap):is(.face-scream, .face-grin, .face-joy) .eyes-open { display: none; }
+.mk:not(.mood-happy):not(.mood-nap):is(.face-shock, .face-stare) .pupil { transform: scale(.42); }
+.mk:not(.mood-happy):not(.mood-nap).face-confused .fx-mouth-o { transform: translate(5px, 1px) scale(.8); transform-box: fill-box; transform-origin: center; }
+.mk:not(.mood-happy):not(.mood-nap).face-sad .eye { transform: scale(1.08); }
+.mk:not(.mood-happy):not(.mood-nap).face-cry .fx-tears path:first-of-type { animation: mk-tear 1.6s ease-in-out infinite; }
+@keyframes mk-tear { 0%, 100% { opacity: .95; } 50% { opacity: .7; } }
+.mk.pose-polite .paw-l { transform: translateX(11px); } .mk.pose-polite .paw-r { transform: translateX(-11px); }
+.mk.pose-bounce { animation: mk-bounce 1.1s cubic-bezier(.34,1.56,.64,1) infinite; transform-origin: 50% 100%; }
+@keyframes mk-bounce { 0%, 100% { transform: translateY(0) scale(1, 1); } 30% { transform: translateY(-7px) scale(.97, 1.03); } 55% { transform: translateY(0) scale(1.03, .97); } }
+.mk .mathfx text { animation: mk-float 3.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.mk .mathfx .m2 { animation-delay: .6s; } .mk .mathfx .m3 { animation-delay: 1.2s; } .mk .mathfx .m4 { animation-delay: 1.8s; } .mk .mathfx .m5 { animation-delay: 2.4s; }
+@keyframes mk-float { 0%, 100% { transform: translateY(0) rotate(-4deg); opacity: .9; } 50% { transform: translateY(-6px) rotate(5deg); opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .mk.pose-bounce, .mk .mathfx text, .mk .fx-tears path { animation: none !important; } }
+.mk.mood-serious .brows { display: inline; }
+.mk.mood-serious .eye { transform: scaleY(.84); }
+.mk.hot .sweat { display: inline; transform-box: fill-box; transform-origin: 50% 0; animation: mk-sweat 1.8s ease-in-out infinite; }
+@keyframes mk-sweat { 0%, 100% { transform: translateY(0); opacity: .95; } 60% { transform: translateY(5px); opacity: .7; } }
