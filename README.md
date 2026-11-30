@@ -25,6 +25,18 @@ Like a password manager, but for shortcuts: every shortcut of every app, on Wind
 
 ---
 
+## See it
+
+<p align="center"><img src="docs/screens/shortcuts.jpg" width="820" alt="Cat Key: every shortcut in one place"></p>
+
+| | |
+|---|---|
+| <img src="docs/screens/train.jpg" alt="Train: learn any app's shortcuts"> | <img src="docs/screens/features.jpg" alt="Features: the Cat Dock, app switcher and more"> |
+| <img src="docs/screens/styling.jpg" alt="Styling: moving pointers, cat keyboard, retro screen"> | <img src="docs/screens/catgpt.jpg" alt="CatGPT: ask about your screen"> |
+| <img src="docs/screens/library.jpg" alt="Library: packs for every app"> | <img src="docs/screens/support.jpg" alt="Support: updates and problem reports"> |
+
+<sub>These pictures are made from the app itself with every release.</sub>
+
 ## What it's for
 
 **Your hands already know the shortcuts. The apps just disagree.**
@@ -55,6 +67,11 @@ Each app keeps its own shortcuts. Cat Key only adds yours on top, and you can sw
 | 🐾 **Paws** | Little paw prints in your cat's colours where you click, drag and scroll, fading at once and never in the way. On Windows, a cat-paw pointer too. Both off unless you want them. |
 | 🔮 **Coming soon** | The gadgets on the drawing board: Cat Keycaps (a Bluetooth pad with a screen in every key) and the Cat Desk Companion (a little cat with a screen for a face). |
 | 🔊 **Cat sounds & purring** | Soft paw taps, mews, chirps and trills, with a switch for each part: clicks, the cat's voice, the training game and coach tips. A background purr to work to, from the paw button or the tray. |
+| 🖱️ **Moving pointers** (Windows) | A cat paw, a cat's face, a tail, a ball of yarn, a fish, and five characters from Phosphor. Each plays its own animation when you left-click, right-click and let go. Your own pointer comes back when you pick Normal or quit. |
+| 📺 **Retro screen** | Curved glass edges, scan lines and the colour grille, colour presets (amber, green, mono, sepia, cool, warm), still film grain and a glowing mouse portal, with one strength slider. Off until you turn it on; clicks go straight through; it steps aside for games and films. |
+| ✏️ **Editor** | Press Edit on a screenshot or recording in the basket: draw on pictures, trim videos and draw on them while they play (each drawing appears at its moment). The copy goes next to the original. |
+| 🎹 **Cat keyboard** | Every key mews in its own voice (real public-domain recordings), Enter gets a whole meow, and copy, paste, undo, save and friends get soft clicks. Volume for all keys or each one. |
+| 🔄 **Updates** | Cat Key checks once a day and installs new versions itself while you're away, or press Check for updates. |
 | 🔁 **Swap & templates** | Flip any shortcut (what you press ⇄ what it does) with one click. Save sets as templates; the starter set can't be deleted. A quick setting swaps Alt and Ctrl everywhere, like ⌘ and Control on a Mac (off unless you turn it on). |
 | 🔗 **Share & store** | Post a pack to the store from Cat Key: it shows with your GitHub name, people ❤️ it, and the most loved rise to the top. Or share a pack as one line of text (a `CK1:` code) or a file. Move your whole setup to another PC or Mac; Cat Key translates ⌘ and Ctrl for you. |
 | 🩺 **Checkup** | Finds what gets in the way (PowerToys Keyboard Manager, PowerToys Grab And Move on Alt, missing start-up entry, admin apps) and fixes it, or tells you exactly where to click. |

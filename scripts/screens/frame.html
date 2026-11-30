@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: Fredoka; src: url(fredoka.woff2); font-weight: 300 700; }
+@font-face { font-family: Nunito; src: url(nunito.woff2); font-weight: 200 1000; }
+html,body{margin:0}
+body{width:1600px;height:1080px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;font-family:Nunito,sans-serif;color:#F7F0FB;
+background: radial-gradient(1200px 700px at 20% 0%, var(--a1) , transparent 60%), radial-gradient(900px 600px at 100% 100%, var(--a2), transparent 60%), #120E18;}
+h1{margin:0;font:600 58px Fredoka,sans-serif;letter-spacing:.2px;text-align:center}
+p{margin:-18px 0 0;font-size:24px;color:#CFC3DE;font-weight:600;text-align:center;max-width:1200px}
+.win{width:1280px;height:800px;border-radius:22px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);transform:scale(.9);transform-origin:top center;margin-bottom:-80px}
+.win img{width:1280px;height:800px;display:block}
+</style></head><body>
+<h1 id="t"></h1><p id="s"></p><div class="win"><img id="i"></div>
+<script>const q=new URLSearchParams(location.search);document.getElementById('t').textContent=q.get('t');document.getElementById('s').textContent=q.get('s');document.getElementById('i').src='raw/'+q.get('i')+'.png';document.body.style.setProperty('--a1',q.get('a1')||'#5b2a4a');document.body.style.setProperty('--a2',q.get('a2')||'#2a2a5b');</script>
+</body></html>

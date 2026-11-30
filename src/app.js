@@ -563,7 +563,6 @@ function catQuickPicker(anchor) {
   for (const [g, label] of CAT_GROUPS) {
     const cats = allCats().filter((c) => catGroup(c) === g);
     if (!cats.length) continue;
-    grid.append(h('div', { class: 'qp-shelf', text: label }));
     for (const c of cats) {
       const mini = h('span', { class: 'mini' });
       grid.append(h('button', { class: `qp-cat${c.id === me.id ? ' on' : ''}`, type: 'button', title: c.tag ? `${c.full} · ${c.tag}` : c.full, 'aria-pressed': String(c.id === me.id),
@@ -5234,7 +5233,6 @@ async function renderWarrior() {
   for (const [g, label] of CAT_GROUPS) {
     const cats = allCats().filter((c) => catGroup(c) === g);
     if (!cats.length) continue;
-    picker.append(h('div', { class: 'cat-shelf', text: label }));
     for (const c of cats) {
       const mini = h('span', { class: 'mini' });
       picker.append(h('button', { class: `cat-pick${c.id === me.id ? ' on' : ''}`, type: 'button', 'aria-pressed': String(c.id === me.id), title: c.full, onclick: () => chooseCat(c) },

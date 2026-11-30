@@ -224,7 +224,7 @@ export function createMock() {
         case 'purr_set':
           return !!args.on;
         case 'cursor_styles':
-          return [[9, 'Cat paw'], [13, 'Cat face'], [10, 'Cat tail'], [11, 'Ball of yarn'], [12, 'Fish']].map(([style, name]) => ({ style, name, png: 'assets/favicon.png' }));
+          return [[9, 'Cat paw'], [13, 'Cat face'], [10, 'Cat tail'], [11, 'Ball of yarn'], [12, 'Fish'], [4, 'Cheeky mouth'], [5, 'Snake'], [6, 'Ember dragon'], [7, 'Chess knight'], [8, 'Night hero']].map(([style, name]) => ({ style, name, png: `assets/cursor-previews/${style}.png` }));
         case 'update_check':
           return { current: '1.11.0', latest: '1.11.0', newer: false };
         case 'log_tail':

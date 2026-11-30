@@ -103,7 +103,8 @@ export const CATS = [
 
 /** Which shelf a cat sits on in the pickers. */
 export const catGroup = (c) => (c.custom ? 'yours' : c.group === 'meme' ? 'meme' : c.meme ? 'warrior' : 'house');
-export const CAT_GROUPS = [['house', 'House cats'], ['meme', 'Meme cats'], ['warrior', 'The warriors'], ['yours', 'Your cats']];
+// One list, no shelves: the video cats (the warriors of the meme) first, then the meme cats, the house cats and yours.
+export const CAT_GROUPS = [['warrior', 'The warriors'], ['meme', 'Meme cats'], ['house', 'House cats'], ['yours', 'Your cats']];
 
 /** Outfit pieces. `rank` is the rank (index in RANKS) that unlocks it. */
 export const GEAR = [
