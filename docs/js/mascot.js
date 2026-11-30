@@ -44,36 +44,36 @@ function kit(o) {
 const M = (id, name, tag, o, pal) => ({ id, name, full: name, tag, meme: true, group: 'meme', theme: o.theme || 'mochi', face: o.face, gear: o.gear || [],
   patches: o.patches || [], pose: o.pose, ears: o.ears, colors: kit(o), pal });
 const MEME_CATS = [
-  M('puddle', 'Puddle', 'Sorry about the bed', { fur: '#A3A7AE', belly: '#FFFFFF', line: '#4B4F57', eye: '#5B4636', eyed: '#1E140C', ear: '#F2B7C6', collar: '#9EC9F5', patch: '#8B9097', patches: ['top'], face: 'sorry', gear: ['wetbed'], ears: 'fold', theme: 'sora' }, { ac: '#9EC9F5', h: 210, s: 16 }),
-  M('wawa', 'Wa Wa Wa', 'The alien kitten', { fur: '#A9D98A', belly: '#C9EDB0', line: '#3E6B2E', eye: '#2F3B22', eyed: '#121A0C', ear: '#D6F2C0', blush: '#8CCB6B', nose: '#6FAE52', collar: '#7CE06B', face: 'wawa', gear: ['antennae'] }, { ac: '#7CE06B', h: 100, s: 26 }),
-  M('teary', 'Teary', 'Crying thumbs-up', { fur: '#F6F2EC', line: '#5C4F45', eye: '#C9A066', ear: '#F7B9C6', collar: '#8FD3FF', patch: '#9A8573', patches: ['top', 'ears'], face: 'cry', gear: ['thumbsup'], theme: 'sora' }, { ac: '#8FD3FF', h: 200, s: 24 }),
-  M('salad', 'Salad', 'The dinner-table cat', { fur: '#FBFAF6', line: '#6A6258', eye: '#D9B34E', ear: '#F6B8C4', collar: '#A3E635', face: 'smudge', gear: ['plate'] }, { ac: '#A3E635', h: 95, s: 18 }),
-  M('ace', 'Ace', 'We’re so back', { fur: '#F2A65E', stripes: true, stripe: '#C86C25', belly: '#FFE5C8', muzzle: true, eye: '#5FA86B', collar: '#FF8A3D', gear: ['pilot'], theme: 'tora' }, { ac: '#FF9A4D', h: 22, s: 26 }),
+  M('puddle', 'Puddle', 'Sorry about the bed', { fur: '#A3A7AE', belly: '#FFFFFF', line: '#4B4F57', eye: '#5B4636', eyed: '#1E140C', ear: '#F2B7C6', collar: '#9EC9F5', patch: '#8B9097', patches: ['top'], face: 'sorry', gear: ['wetbed', 'pee'], ears: 'fold', theme: 'sora', pose: 'squat tilt-r' }, { ac: '#9EC9F5', h: 210, s: 16 }),
+  M('wawa', 'Wa Wa Wa', 'The alien kitten', { fur: '#A9D98A', belly: '#C9EDB0', line: '#3E6B2E', eye: '#2F3B22', eyed: '#121A0C', ear: '#D6F2C0', blush: '#8CCB6B', nose: '#6FAE52', collar: '#7CE06B', face: 'wawa', gear: ['antennae'], pose: 'bop' }, { ac: '#7CE06B', h: 100, s: 26 }),
+  M('teary', 'Teary', 'Crying thumbs-up', { fur: '#F6F2EC', line: '#5C4F45', eye: '#C9A066', ear: '#F7B9C6', collar: '#8FD3FF', patch: '#9A8573', patches: ['top', 'ears'], face: 'cry', gear: ['thumbsup'], theme: 'sora', pose: 'tilt-l' }, { ac: '#8FD3FF', h: 200, s: 24 }),
+  M('salad', 'Salad', 'The dinner-table cat', { fur: '#FBFAF6', line: '#6A6258', eye: '#D9B34E', ear: '#F6B8C4', collar: '#A3E635', face: 'smudge', gear: ['table', 'plate'], pose: 'tilt-r' }, { ac: '#A3E635', h: 95, s: 18 }),
+  M('ace', 'Ace', 'We’re so back', { fur: '#F2A65E', stripes: true, stripe: '#C86C25', belly: '#FFE5C8', muzzle: true, eye: '#5FA86B', collar: '#FF8A3D', gear: ['pilot'], theme: 'tora', pose: 'wave' }, { ac: '#FF9A4D', h: 22, s: 26 }),
   M('boss', 'Boss', 'The cat in a suit', { fur: '#F3C690', belly: '#FFF3E3', muzzle: true, eye: '#79A86B', collar: '#E3B341', gear: ['suit'], theme: 'tora' }, { ac: '#E3B341', h: 40, s: 10 }),
-  M('cashmere', 'Cashmere', 'The money cat', { fur: '#B49A80', stripes: true, stripe: '#7A5E45', belly: '#EFE3D6', muzzle: true, eye: '#7BC47F', collar: '#2FBF71', gear: ['shades', 'cash'] }, { ac: '#3DD68C', h: 150, s: 20 }),
-  M('nerd', 'Nerd', 'The glasses kitten', { fur: '#A39C94', stripes: true, stripe: '#5F5850', belly: '#EDE8E2', muzzle: true, eye: '#5C8FD6', collar: '#8C9EFF', gear: ['nerd-glasses'], theme: 'kuro' }, { ac: '#8C9EFF', h: 230, s: 24 }),
-  M('tutu', 'Tutu', 'The ballerina cat', { fur: '#F4CDA2', belly: '#FFF5EA', muzzle: true, eye: '#69AEDB', collar: '#1F1C22', gear: ['tutu'] }, { ac: '#FF7EB6', h: 330, s: 26 }),
-  M('frost', 'Frost', 'The fur-hat cat', { fur: '#A98666', stripes: true, stripe: '#6B4C33', belly: '#EBDCCB', muzzle: true, eye: '#E3B341', collar: '#7CC8F0', gear: ['ushanka'], theme: 'sora' }, { ac: '#7CC8F0', h: 200, s: 26 }),
-  M('duke', 'Duke', 'The top-hat cat', { fur: '#EBA463', stripes: true, stripe: '#B8662A', belly: '#FFE8CF', muzzle: true, eye: '#7FB36A', collar: '#8E2C48', gear: ['tophat', 'monocle'], theme: 'tora' }, { ac: '#E0567A', h: 345, s: 22 }),
+  M('cashmere', 'Cashmere', 'The money cat', { fur: '#B49A80', stripes: true, stripe: '#7A5E45', belly: '#EFE3D6', muzzle: true, eye: '#7BC47F', collar: '#2FBF71', gear: ['shades', 'cash'], pose: 'tilt-r' }, { ac: '#3DD68C', h: 150, s: 20 }),
+  M('nerd', 'Nerd', 'The glasses kitten', { fur: '#A39C94', stripes: true, stripe: '#5F5850', belly: '#EDE8E2', muzzle: true, eye: '#5C8FD6', collar: '#8C9EFF', gear: ['nerd-glasses'], theme: 'kuro', pose: 'nerd' }, { ac: '#8C9EFF', h: 230, s: 24 }),
+  M('tutu', 'Tutu', 'The ballerina cat', { fur: '#F4CDA2', belly: '#FFF5EA', muzzle: true, eye: '#69AEDB', collar: '#1F1C22', gear: ['tutu'], pose: 'ballet tilt-l' }, { ac: '#FF7EB6', h: 330, s: 26 }),
+  M('frost', 'Frost', 'The fur-hat cat', { fur: '#A98666', stripes: true, stripe: '#6B4C33', belly: '#EBDCCB', muzzle: true, eye: '#E3B341', collar: '#7CC8F0', gear: ['snow', 'ushanka'], theme: 'sora' }, { ac: '#7CC8F0', h: 200, s: 26 }),
+  M('duke', 'Duke', 'The top-hat cat', { fur: '#EBA463', stripes: true, stripe: '#B8662A', belly: '#FFE8CF', muzzle: true, eye: '#7FB36A', collar: '#8E2C48', gear: ['tophat', 'monocle'], theme: 'tora', pose: 'tilt-l' }, { ac: '#E0567A', h: 345, s: 22 }),
   M('kufi', 'Kufi', 'Kufi and shades', { fur: '#F7F4EF', eye: '#8BB5DC', ear: '#F5BDC8', collar: '#D9B27C', gear: ['kufi', 'round-shades'] }, { ac: '#D9B27C', h: 36, s: 20 }),
   M('paladin', 'Sir Paws', 'The knight cat', { fur: '#A6A6AD', stripes: true, stripe: '#6E6E76', belly: '#E9E9EE', muzzle: true, eye: '#79B8E8', collar: '#9DB4D6', gear: ['knight', 'armor', 'cape-red'], theme: 'sora' }, { ac: '#9DB4D6', h: 215, s: 16 }),
   M('wrench', 'Wrench', 'The mechanic cat', { fur: '#8F939A', stripes: true, stripe: '#5E6168', belly: '#E3E5E8', muzzle: true, eye: '#E0B040', collar: '#FFCB47', gear: ['cap-mech', 'wrench'], theme: 'tora' }, { ac: '#FFCB47', h: 210, s: 14 }),
-  M('yell', 'Yell', 'The screaming cat', { fur: '#F7F5F2', eye: '#BFA36A', ear: '#F5B5C4', collar: '#FF6B6B', patch: '#8F8983', patches: ['top', 'ears'], face: 'scream' }, { ac: '#FF6B6B', h: 0, s: 22 }),
-  M('math', 'Math', 'The confused math cat', { fur: '#F1EFEA', eye: '#9BC4B4', patch: '#C9C4BD', patches: ['eye'], collar: '#4FD1C5', face: 'confused', gear: ['mathfx'], theme: 'sora' }, { ac: '#4FD1C5', h: 172, s: 22 }),
-  M('getin', 'Get In', 'No time to explain', { fur: '#A9A398', stripes: true, stripe: '#6A6459', belly: '#ECE8E1', muzzle: true, eye: '#D9B44A', collar: '#FFD23F', gear: ['wheel'], theme: 'tora' }, { ac: '#FFD23F', h: 48, s: 18 }),
-  M('typer', 'Typer', 'The cat at the computer', { fur: '#9B9792', stripes: true, stripe: '#5F5B56', belly: '#E8E5E1', muzzle: true, eye: '#69C47A', collar: '#4ADE80', gear: ['laptop'] }, { ac: '#4ADE80', h: 140, s: 16 }),
+  M('yell', 'Yell', 'The screaming cat', { fur: '#F7F5F2', eye: '#BFA36A', ear: '#F5B5C4', collar: '#FF6B6B', patch: '#8F8983', patches: ['top', 'ears'], face: 'scream', pose: 'shout' }, { ac: '#FF6B6B', h: 0, s: 22 }),
+  M('math', 'Math', 'The confused math cat', { fur: '#F1EFEA', eye: '#9BC4B4', patch: '#C9C4BD', patches: ['eye'], collar: '#4FD1C5', face: 'confused', gear: ['mathfx'], theme: 'sora', pose: 'tilt-l' }, { ac: '#4FD1C5', h: 172, s: 22 }),
+  M('getin', 'Get In', 'No time to explain', { fur: '#A9A398', stripes: true, stripe: '#6A6459', belly: '#ECE8E1', muzzle: true, eye: '#D9B44A', collar: '#FFD23F', gear: ['car', 'wheel'], theme: 'tora', pose: 'lean' }, { ac: '#FFD23F', h: 48, s: 18 }),
+  M('typer', 'Typer', 'The cat at the computer', { fur: '#9B9792', stripes: true, stripe: '#5F5B56', belly: '#E8E5E1', muzzle: true, eye: '#69C47A', collar: '#4ADE80', gear: ['desk', 'laptop'], pose: 'type' }, { ac: '#4ADE80', h: 140, s: 16 }),
   M('hood', 'Consequences', 'Pay in treats', { fur: '#A48C6F', stripes: true, stripe: '#6C553C', belly: '#EADFD1', muzzle: true, eye: '#E8C24A', collar: '#B48CFF', face: 'judge', gear: ['hood'], theme: 'kuro' }, { ac: '#B48CFF', h: 268, s: 24 }),
   M('burrito', 'Burrito', 'The blanket kitten', { fur: '#2B2A30', line: '#0E0D12', belly: '#F6F6F6', muzzle: true, eye: '#E9C46A', ear: '#F0A3B8', collar: '#F2A65A', gear: ['blanket'], theme: 'kuro' }, { ac: '#F2A65A', h: 28, s: 24 }),
-  M('bricky', 'Bricky', 'The toy-brick cat', { fur: '#A0A5AB', belly: '#EEF0F2', eye: '#7FA6D6', collar: '#FF5A4F', face: 'shock', gear: ['brick'] }, { ac: '#FF5A4F', h: 4, s: 20 }),
-  M('patch', 'Patch', 'The smug one', { fur: '#FBFBFA', line: '#2A2A30', eye: '#8F9AA6', patch: '#1D1D22', patches: ['top', 'eye', 'ears'], collar: '#D4D4D8', face: 'smug', theme: 'kuro' }, { ac: '#D4D4D8', h: 240, s: 5 }),
+  M('bricky', 'Bricky', 'The toy-brick cat', { fur: '#A0A5AB', belly: '#EEF0F2', eye: '#7FA6D6', collar: '#FF5A4F', face: 'shock', gear: ['brick'], pose: 'shout' }, { ac: '#FF5A4F', h: 4, s: 20 }),
+  M('patch', 'Patch', 'The smug one', { fur: '#FBFBFA', line: '#2A2A30', eye: '#8F9AA6', patch: '#1D1D22', patches: ['top', 'eye', 'ears'], collar: '#D4D4D8', face: 'smug', theme: 'kuro', pose: 'tilt-l sideeye' }, { ac: '#D4D4D8', h: 240, s: 5 }),
   M('polite', 'Polite', 'The polite cat', { fur: '#27232D', belly: '#38323F', line: '#0B090E', eye: '#F2C94C', eyed: '#3A2A00', ear: '#E99AB8', collar: '#A78BFA', face: 'joy', pose: 'polite', theme: 'kuro' }, { ac: '#A78BFA', h: 258, s: 22 }),
-  M('gasp', 'Gasp', 'The shocked cat', { fur: '#BBB6AC', stripes: true, stripe: '#7C766B', belly: '#F0EEE9', muzzle: true, eye: '#9CC16B', collar: '#FFE45C', face: 'shock' }, { ac: '#FFE45C', h: 52, s: 16 }),
-  M('judge', 'Judge', 'He judges you', { fur: '#918B85', stripes: true, stripe: '#5C5650', belly: '#E2DFDB', muzzle: true, eye: '#D5B04C', collar: '#7AA2F7', face: 'judge', theme: 'sora' }, { ac: '#7AA2F7', h: 225, s: 20 }),
-  M('pout', 'Pout', 'The sad kitten', { fur: '#9C7D62', stripes: true, stripe: '#5F4733', belly: '#EADCCD', muzzle: true, eye: '#6E94BC', collar: '#93C5FD', face: 'sad', theme: 'sora' }, { ac: '#93C5FD', h: 212, s: 22 }),
-  M('grin', 'Grin', 'The smiling cat', { fur: '#FCFBF9', eye: '#A7C7E7', ear: '#F7B2C4', collar: '#FBBF24', face: 'grin', theme: 'tora' }, { ac: '#FBBF24', h: 42, s: 22 }),
+  M('gasp', 'Gasp', 'The shocked cat', { fur: '#BBB6AC', stripes: true, stripe: '#7C766B', belly: '#F0EEE9', muzzle: true, eye: '#9CC16B', collar: '#FFE45C', face: 'shock', pose: 'cheeks' }, { ac: '#FFE45C', h: 52, s: 16 }),
+  M('judge', 'Judge', 'He judges you', { fur: '#918B85', stripes: true, stripe: '#5C5650', belly: '#E2DFDB', muzzle: true, eye: '#D5B04C', collar: '#7AA2F7', face: 'judge', theme: 'sora', pose: 'tilt-r sideeye' }, { ac: '#7AA2F7', h: 225, s: 20 }),
+  M('pout', 'Pout', 'The sad kitten', { fur: '#9C7D62', stripes: true, stripe: '#5F4733', belly: '#EADCCD', muzzle: true, eye: '#6E94BC', collar: '#93C5FD', face: 'sad', theme: 'sora', pose: 'down' }, { ac: '#93C5FD', h: 212, s: 22 }),
+  M('grin', 'Grin', 'The smiling cat', { fur: '#FCFBF9', eye: '#A7C7E7', ear: '#F7B2C4', collar: '#FBBF24', face: 'grin', theme: 'tora', pose: 'tilt-r' }, { ac: '#FBBF24', h: 42, s: 22 }),
   M('neon', 'Neon', 'The glowing cat', { fur: '#D63A8E', belly: '#F48BC1', line: '#4A0B2C', eye: '#FFE8F4', eyed: '#5A0A35', ear: '#FF9FD0', blush: '#FF6FB5', nose: '#FFC2E1', collar: '#FF4FD8', aura: '#FF4FD8', gear: ['aura'] }, { ac: '#FF4FD8', h: 312, s: 34 }),
-  M('stare', 'Stare', 'The stare', { fur: '#AC9172', stripes: true, stripe: '#6E5336', belly: '#EEE2D2', muzzle: true, eye: '#C8C24A', collar: '#F59E0B', face: 'stare', theme: 'tora' }, { ac: '#F59E0B', h: 32, s: 20 }),
-  M('happy', 'Happy', 'Happy happy happy', { fur: '#F5E8D8', eye: '#7CC4A4', collar: '#34D399', face: 'joy', pose: 'bounce' }, { ac: '#34D399', h: 158, s: 22 }),
+  M('stare', 'Stare', 'The stare', { fur: '#AC9172', stripes: true, stripe: '#6E5336', belly: '#EEE2D2', muzzle: true, eye: '#C8C24A', collar: '#F59E0B', face: 'stare', theme: 'tora', pose: 'lean' }, { ac: '#F59E0B', h: 32, s: 20 }),
+  M('happy', 'Happy', 'Happy happy happy', { fur: '#F5E8D8', eye: '#7CC4A4', collar: '#34D399', face: 'joy', pose: 'bounce arms' }, { ac: '#34D399', h: 158, s: 22 }),
   M('beanie', 'Beanie', 'The beanie cat', { fur: '#E9A35F', stripes: true, stripe: '#B8682A', belly: '#FFE6CB', muzzle: true, eye: '#5FA86B', collar: '#A3B18A', gear: ['beanie'], theme: 'tora' }, { ac: '#A3B18A', h: 80, s: 14 }),
 ];
 
@@ -96,7 +96,7 @@ export const CATS = [
     colors: C('#FBEFDC', '#FFFFFF', '#6E5640', '#FFC2C9', '#4CAF50', '#10361A', '#FFA9B6', '#FF8FA3', '#B71C1C', '#F4C542', '#EADBC4', 0, '#EFDCC0', '#A08C78', '#FFFFFF', 0, '#B71C1C', '#F4C542') },
   { id: 'usman', name: 'Usman', full: 'Usman Abdul Jalil Sisha', tag: 'UAJS', meme: true, theme: 'tora', gear: ['turban-orange', 'glasses'],
     colors: C('#FFF9F0', '#FFFFFF', '#6B5A4C', '#FFC4CF', '#64B5F6', '#0D2B4A', '#FFB0C4', '#FF9BB5', '#E67E22', '#FFD24D', '#EADFD2', 0, '#F2E6D8', '#A9998B', '#FFFFFF', 0, '#E67E22', '#FFB25B') },
-  { id: 'sonbol', name: 'Sonbol', full: 'Sonbol', tag: 'The helmet', meme: true, theme: 'tora', gear: ['helmet'],
+  { id: 'sonbol', name: 'Sumbul', full: 'Sumbul', tag: 'The helmet', meme: true, theme: 'tora', gear: ['helmet'],
     colors: C('#F39C4A', '#FFE3C4', '#6A3410', '#FFB8A0', '#66BB6A', '#0B3D14', '#FF8E7A', '#F47C6A', '#7B8794', '#C9D1D9', '#C8691C', 1, '#C8691C', '#7A3E12', '#FFE3C4', 1, '#7B8794', '#FFA963') },
   { id: 'jasmine', name: 'Jasmine', full: 'Jasmine', tag: 'The kitten', meme: true, theme: 'mochi', gear: ['flower'], ears: 'fold',
     colors: C('#9EA3AA', '#FFFFFF', '#3D4047', '#F3B3C6', '#D9A441', '#2E2410', '#F7A6BF', '#F18CA9', '#E91E63', '#FFF3B0', '#5D6168', 1, '#5D6168', '#F0F0F3', '#FFFFFF', 1, '#E91E63', '#F7A6BF') },
@@ -139,6 +139,11 @@ export const GEAR = [
   { id: 'blanket', name: 'Blanket burrito', slot: 'body', rank: 1, paws: false, tail: false },
   { id: 'thumbsup', name: 'Thumbs up', slot: 'hand', rank: 1 },
   { id: 'antennae', name: 'Alien antennae', slot: 'head', rank: 3 },
+  { id: 'pee', name: 'Oops', slot: 'scene', rank: 0 },
+  { id: 'table', name: 'Dinner table', slot: 'scene', rank: 0, paws: false },
+  { id: 'desk', name: 'Desk', slot: 'scene', rank: 0 },
+  { id: 'car', name: 'Car', slot: 'scene', rank: 0, paws: false },
+  { id: 'snow', name: 'Snow', slot: 'scene', rank: 0 },
   { id: 'wetbed', name: 'The wet bed', slot: 'front', rank: 3 },
   { id: 'kufi', name: 'Knitted cap', slot: 'head', rank: 2, hat: true },
   { id: 'beanie', name: 'Beanie', slot: 'head', rank: 2, hat: true },
@@ -238,13 +243,13 @@ function svg({ keyboard = false } = {}) {
     <ellipse cx="160" cy="184" rx="9" ry="3.5" fill="#6F927B" opacity=".7"/>
   </g>
   <g data-gear="cape"><path d="M58 126C40 150 33 172 29 188L171 188C167 172 160 150 142 126Z" fill="var(--cape, #B71C1C)" stroke="var(--cape-line, #5E0E0E)" stroke-width="2.5" stroke-linejoin="round"/></g>
-  <g class="tail">
+  <g class="tailpos"><g class="tail">
     <path class="s-line" fill="none" stroke-width="17" stroke-linecap="round" d="M146 168C180 170 191 140 178 120C172 111 161 114 165 123"/>
     <path class="s-fur" fill="none" stroke-width="12" stroke-linecap="round" d="M146 168C180 170 191 140 178 120C172 111 161 114 165 123"/>
     <path class="s-tip" fill="none" stroke-width="12" stroke-linecap="round" d="M176 117C170 111 162 115 165 123"/>
-  </g>
-  <ellipse class="f-fur s-line" stroke-width="2.5" cx="100" cy="152" rx="50" ry="33"/>
-  <path class="f-belly" d="M100 143C116 143 127 151 127 158L133 162L126 166C124 174 114 179 100 179C86 179 76 174 74 166L67 162L73 158C73 151 84 143 100 143Z"/>
+  </g></g>
+  <g class="torso"><ellipse class="f-fur s-line" stroke-width="2.5" cx="100" cy="152" rx="50" ry="33"/>
+  <path class="f-belly" d="M100 143C116 143 127 151 127 158L133 162L126 166C124 174 114 179 100 179C86 179 76 174 74 166L67 162L73 158C73 151 84 143 100 143Z"/></g>
   <g data-gear="armor">
     <path d="M56 138C62 126 80 122 100 122C120 122 138 126 144 138C148 152 146 168 138 180L62 180C54 168 52 152 56 138Z" fill="url(#mk-steel-${n})" stroke="#3E4A56" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M100 148V178M66 162Q100 172 134 162" fill="none" stroke="#3E4A56" stroke-width="2" opacity=".5"/>
@@ -298,6 +303,12 @@ function svg({ keyboard = false } = {}) {
     <path d="M38 137v8M38 175v8M15 160h8M53 160h8" stroke="#C9A227" stroke-width="2.6" stroke-linecap="round"/>
     <circle cx="38" cy="160" r="6" fill="#C9A227" stroke="#7A5C10" stroke-width="2"/>
   </g>
+  <g class="hands hands-back">
+    <g class="hand hand-arms"><path class="s-line" fill="none" stroke-width="17" stroke-linecap="round" d="M66 150C44 136 28 108 22 70"/><path class="s-fur" fill="none" stroke-width="12" stroke-linecap="round" d="M66 150C44 136 28 108 22 70"/><g transform="translate(20 62) rotate(-20)"><ellipse class="f-fur s-line" stroke-width="2.5" rx="12.5" ry="9.5"/><path class="s-line" stroke-width="1.7" stroke-linecap="round" opacity=".5" d="M-4 -3v6M4 -3v6"/></g><path class="s-line" fill="none" stroke-width="17" stroke-linecap="round" d="M134 150C156 136 172 108 178 70"/><path class="s-fur" fill="none" stroke-width="12" stroke-linecap="round" d="M134 150C156 136 172 108 178 70"/><g transform="translate(180 62) rotate(20)"><ellipse class="f-fur s-line" stroke-width="2.5" rx="12.5" ry="9.5"/><path class="s-line" stroke-width="1.7" stroke-linecap="round" opacity=".5" d="M-4 -3v6M4 -3v6"/></g></g>
+    <g class="hand hand-ballet"><path class="s-line" fill="none" stroke-width="17" stroke-linecap="round" d="M136 152C178 136 188 70 150 24"/><path class="s-fur" fill="none" stroke-width="12" stroke-linecap="round" d="M136 152C178 136 188 70 150 24"/><g transform="translate(146 20) rotate(-40)"><ellipse class="f-fur s-line" stroke-width="2.5" rx="12.5" ry="9.5"/><path class="s-line" stroke-width="1.7" stroke-linecap="round" opacity=".5" d="M-4 -3v6M4 -3v6"/></g></g>
+    <g class="hand hand-wave"><g class="waver"><path class="s-line" fill="none" stroke-width="17" stroke-linecap="round" d="M136 152C166 140 182 104 184 66"/><path class="s-fur" fill="none" stroke-width="12" stroke-linecap="round" d="M136 152C166 140 182 104 184 66"/><g transform="translate(184 58) rotate(15)"><ellipse class="f-fur s-line" stroke-width="2.5" rx="12.5" ry="9.5"/><path class="s-line" stroke-width="1.7" stroke-linecap="round" opacity=".5" d="M-4 -3v6M4 -3v6"/></g></g></g>
+  </g>
+  <g class="neck">
   <g class="head">
     <g class="ear ear-l"><path class="f-fur s-line" stroke-width="2.5" stroke-linejoin="round" d="M38 76 44 22Q46 13 54 17L88 42Z"/><path class="f-ear" d="M47 64 50 30Q51 25 56 28L76 44Z"/><path class="tuft" d="M50 62 56 49M55 64 62 50M61 65 66 54"/></g>
     <g class="ear ear-r"><path class="f-fur s-line" stroke-width="2.5" stroke-linejoin="round" d="M162 76 156 22Q154 13 146 17L112 42Z"/><path class="f-ear" d="M153 64 150 30Q149 25 144 28L124 44Z"/><path class="tuft" d="M150 62 144 49M145 64 138 50M139 65 134 54"/></g>
@@ -466,6 +477,36 @@ function svg({ keyboard = false } = {}) {
     </g>
     <g data-gear="flower" transform="translate(60 50)">${petals}<circle r="4" fill="#F7C948"/></g>
   </g>
+  </g>
+  <g data-gear="pee" class="pee">
+    <ellipse class="pee-pool" cx="104" cy="187" rx="34" ry="6" fill="#F3DD6B" stroke="#C9A93A" stroke-width="1.5" opacity=".92"/>
+    <ellipse cx="92" cy="185.5" rx="9" ry="1.6" fill="#FFF7C2" opacity=".9"/>
+    <path class="stream" d="M101 170Q102 178 103 186" fill="none" stroke="#F3DD6B" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="3 3"/>
+    <circle class="drop d1" cx="103" cy="180" r="2.3" fill="#F3DD6B"/><circle class="drop d2" cx="106" cy="180" r="1.9" fill="#F3DD6B"/>
+  </g>
+  <g data-gear="table">
+    <path d="M-4 164Q100 154 204 164L204 194L-4 194Z" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M-4 164Q100 154 204 164" fill="none" stroke="#E6E9EE" stroke-width="5"/>
+    <path d="M30 168V194M70 166V194M130 166V194M170 168V194" stroke="#EEF0F3" stroke-width="3"/>
+    <g transform="translate(166 132)"><path d="M-9 0H9L7 30H-7Z" fill="#DDF1FF" fill-opacity=".75" stroke="#8FB6D3" stroke-width="2" stroke-linejoin="round"/><path d="M-7.6 10H7.6L6.6 28H-6.6Z" fill="#9FD4FF" opacity=".6"/></g>
+  </g>
+  <g data-gear="desk">
+    <rect x="-4" y="176" width="208" height="20" rx="3" fill="#B98552" stroke="#6E4A28" stroke-width="2.5"/>
+    <path d="M-4 181H204" stroke="#D3A574" stroke-width="2.5" opacity=".8"/>
+    <g transform="translate(26 150)"><path d="M-10 0H10V22Q10 27 5 27H-5Q-10 27 -10 22Z" fill="#F7F3EC" stroke="#6E4A28" stroke-width="2"/><path d="M10 6Q18 6 18 13Q18 20 10 20" fill="none" stroke="#6E4A28" stroke-width="2.5"/><path d="M-4 -4Q-1 -9 -4 -14M3 -4Q6 -9 3 -14" fill="none" stroke="#B9B2A8" stroke-width="1.8" stroke-linecap="round"/></g>
+  </g>
+  <g data-gear="car">
+    <path d="M-6 196L-6 160Q0 142 30 140L170 140Q200 142 206 160L206 196Z" fill="#E8453C" stroke="#7E1C17" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M14 150Q100 140 186 150" fill="none" stroke="#FF8A80" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+    <ellipse cx="30" cy="170" rx="15" ry="10" fill="#FFF6C8" stroke="#7E1C17" stroke-width="2.5"/><ellipse cx="170" cy="170" rx="15" ry="10" fill="#FFF6C8" stroke="#7E1C17" stroke-width="2.5"/>
+    <rect x="72" y="168" width="56" height="18" rx="6" fill="#3A1715" stroke="#7E1C17" stroke-width="2"/>
+    <path d="M80 173V181M90 173V181M100 173V181M110 173V181M120 173V181" stroke="#6B2B27" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M2 136L-4 128H10Z M198 136L204 128H190Z" fill="#2A2730"/>
+  </g>
+  <g data-gear="snow" class="snow">
+    <circle class="fl f1" cx="20" cy="10" r="3"/><circle class="fl f2" cx="58" cy="4" r="2.2"/><circle class="fl f3" cx="150" cy="8" r="2.8"/><circle class="fl f4" cx="186" cy="20" r="2.2"/>
+    <circle class="fl f5" cx="8" cy="70" r="2.4"/><circle class="fl f6" cx="194" cy="80" r="3"/><circle class="fl f7" cx="120" cy="2" r="2"/><circle class="fl f8" cx="36" cy="40" r="1.8"/>
+  </g>
   <g data-gear="plate">
     <ellipse cx="100" cy="182" rx="66" ry="12" fill="#FFFFFF" stroke="#B8BCC4" stroke-width="2.5"/>
     <ellipse cx="100" cy="180" rx="46" ry="7" fill="#EEF1F4"/>
@@ -503,6 +544,11 @@ function svg({ keyboard = false } = {}) {
     <text class="f-accent m3" x="0" y="134" font-size="16">x²</text><text class="f-accent m4" x="176" y="130" font-size="19">∑</text>
     <text class="f-accent m5" x="150" y="8" font-size="17">?</text>
   </g>
+  <g class="hands hands-front">
+    <g class="hand hand-cheeks"><g transform="translate(44 128) rotate(30)"><ellipse class="f-fur s-line" stroke-width="2.5" rx="12.5" ry="9.5"/><path class="s-line" stroke-width="1.7" stroke-linecap="round" opacity=".5" d="M-4 -3v6M4 -3v6"/></g><g transform="translate(156 128) rotate(-30)"><ellipse class="f-fur s-line" stroke-width="2.5" rx="12.5" ry="9.5"/><path class="s-line" stroke-width="1.7" stroke-linecap="round" opacity=".5" d="M-4 -3v6M4 -3v6"/></g></g>
+    <g class="hand hand-type"><g class="tap t1"><g transform="translate(80 170) rotate(0)"><ellipse class="f-fur s-line" stroke-width="2.5" rx="12.5" ry="9.5"/><path class="s-line" stroke-width="1.7" stroke-linecap="round" opacity=".5" d="M-4 -3v6M4 -3v6"/></g></g><g class="tap t2"><g transform="translate(120 170) rotate(0)"><ellipse class="f-fur s-line" stroke-width="2.5" rx="12.5" ry="9.5"/><path class="s-line" stroke-width="1.7" stroke-linecap="round" opacity=".5" d="M-4 -3v6M4 -3v6"/></g></g></g>
+    <g class="hand hand-nerd"><path class="s-line" fill="none" stroke-width="17" stroke-linecap="round" d="M138 156C146 138 134 120 116 112"/><path class="s-fur" fill="none" stroke-width="12" stroke-linecap="round" d="M138 156C146 138 134 120 116 112"/><g transform="translate(112 108) rotate(-30)"><ellipse class="f-fur s-line" stroke-width="2.5" rx="12.5" ry="9.5"/><path class="s-line" stroke-width="1.7" stroke-linecap="round" opacity=".5" d="M-4 -3v6M4 -3v6"/></g></g>
+  </g>
   <g class="bang"><circle class="f-accent" cx="176" cy="30" r="13"/><rect fill="#fff" x="174.3" y="20.5" width="3.4" height="11" rx="1.7"/><circle fill="#fff" cx="176" cy="36.5" r="2"/></g>
   <g class="zz"><text class="f-zz z1" x="160" y="44" font-size="17">z</text><text class="f-zz z2" x="172" y="26" font-size="24">Z</text></g>
   <path class="spark f-gold s-line" stroke-width="1" d="M26 34l2.2 6.2 6.2 2.2-6.2 2.2L26 51l-2.2-6.2-6.2-2.2 6.2-2.2zM174 40l1.6 4.6 4.6 1.6-4.6 1.6L174 52.4l-1.6-4.6-4.6-1.6 4.6-1.6z"/>
@@ -512,6 +558,8 @@ function svg({ keyboard = false } = {}) {
 const MOODS = ['awake', 'happy', 'listen', 'nap', 'serious'];
 const VAR = { fur: 'fur', belly: 'belly', line: 'line', ear: 'ear', eye: 'eye', eyed: 'eyed', blush: 'blush', nose: 'nose', collar: 'collar', gold: 'gold',
   stripe: 'stripe', stripeOp: 'stripe-op', tip: 'tip', whisker: 'whisker', muzzle: 'muzzle', muzzleOp: 'muzzle-op', accent: 'accent', zz: 'zz', patch: 'patch', aura: 'aura' };
+/** Poses a cat can strike (several at once, space-separated). */
+export const POSES = ['polite', 'bounce', 'tilt-l', 'tilt-r', 'down', 'sideeye', 'lean', 'bop', 'squat', 'shout', 'cheeks', 'arms', 'ballet', 'wave', 'type', 'nerd'];
 const FACES = ['cry', 'sad', 'scream', 'smudge', 'judge', 'smug', 'shock', 'stare', 'confused', 'grin', 'joy', 'sorry', 'wawa'];
 
 export class Mascot {
@@ -578,7 +626,8 @@ export class Mascot {
     for (const f of FACES) this.svg.classList.toggle(`face-${f}`, look.face === f);
     const patches = new Set(look.patches || []);
     for (const p of ['top', 'eye', 'ears']) this.svg.classList.toggle(`p-${p}`, patches.has(p));
-    for (const p of ['polite', 'bounce']) this.svg.classList.toggle(`pose-${p}`, look.pose === p);
+    const poses = new Set(String(look.pose || '').split(/\s+/).filter(Boolean));
+    for (const p of POSES) this.svg.classList.toggle(`pose-${p}`, poses.has(p));
     const belt = [...gear].map(gearById).find((g) => g?.slot === 'belt');
     const cape = [...gear].map(gearById).find((g) => g?.slot === 'back');
     for (const el of this.svg.querySelectorAll('[data-gear]')) {

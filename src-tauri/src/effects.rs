@@ -416,6 +416,7 @@ pub fn layers() -> u32 {
 /// The retro screen as one still picture, premultiplied BGRA (Phosphor's glass recipe:
 /// scan lines, a faint phosphor triad, a vignette with rounded glass corners) plus
 /// still film grain. A look with nothing on is fully see-through.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn paint(px: &mut [u8], width: usize, height: usize, l: &Look) {
     fn smooth(lo: f32, hi: f32, v: f32) -> f32 {
         let t = ((v - lo) / (hi - lo)).clamp(0.0, 1.0);

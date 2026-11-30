@@ -126,3 +126,44 @@
 /* Every cat: fluffy ear tufts and a soft shine on the head */
 .mk .tuft { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; opacity: .75; }
 .mk .shine { fill: #fff; opacity: .2; pointer-events: none; }
+
+/* Poses: the meme cats strike their meme's pose (several can combine) */
+.mk .neck, .mk .torso, .mk .tailpos { transform-box: view-box; transition: transform .35s cubic-bezier(.34,1.3,.64,1); }
+.mk .neck { transform-origin: 100px 146px; }
+.mk .torso { transform-origin: 100px 186px; }
+.mk .tailpos { transform-origin: 146px 168px; }
+.mk .hand { display: none; }
+.mk.pose-tilt-l .neck { transform: rotate(-11deg); }
+.mk.pose-tilt-r .neck { transform: rotate(11deg); }
+.mk.pose-down .neck { transform: translateY(8px) rotate(-3deg); }
+.mk.pose-down .ear-l { animation: none; transform-box: fill-box; transform-origin: 50% 100%; transform: rotate(-18deg) translateY(4px); }
+.mk.pose-down .ear-r { animation: none; transform-box: fill-box; transform-origin: 50% 100%; transform: rotate(18deg) translateY(4px); }
+.mk.pose-sideeye .look { transform: translate(-6px, 1px) !important; }
+.mk.pose-lean .neck { transform: translateY(6px) scale(1.08); }
+.mk.pose-shout .neck { transform: translateY(-4px) rotate(-5deg); }
+.mk.pose-bop .neck { animation: mk-bop .9s ease-in-out infinite; }
+@keyframes mk-bop { 0%, 100% { transform: rotate(-9deg) translateX(-3px); } 50% { transform: rotate(9deg) translateX(3px); } }
+.mk.pose-squat .torso { transform: translateY(5px) scale(1.07, .84); }
+.mk.pose-squat .neck { transform: translateY(10px) rotate(11deg); }
+.mk.pose-squat .tailpos { transform: translate(-6px, -4px) rotate(-62deg); }
+.mk.pose-squat .paw-l { transform: translateX(-8px); }
+.mk.pose-squat .paw-r { transform: translateX(8px); }
+.mk.pose-cheeks .hand-cheeks, .mk.pose-arms .hand-arms, .mk.pose-ballet .hand-ballet, .mk.pose-wave .hand-wave,
+.mk.pose-type .hand-type, .mk.pose-nerd .hand-nerd { display: inline; }
+.mk.pose-type .tap { transform-box: fill-box; transform-origin: 50% 100%; animation: mk-tap .5s ease-in-out infinite; }
+.mk.pose-type .tap.t2 { animation-delay: .25s; }
+@keyframes mk-tap { 50% { transform: translateY(-6px); } }
+.mk .waver { transform-box: view-box; transform-origin: 136px 152px; animation: mk-wave 1.4s ease-in-out infinite; }
+@keyframes mk-wave { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(14deg); } }
+.mk .pee-pool { transform-box: fill-box; transform-origin: 30% 50%; animation: mk-pool 3s ease-out infinite; }
+@keyframes mk-pool { 0% { transform: scale(.35); } 70%, 100% { transform: scale(1); } }
+.mk .pee .drop { transform-box: fill-box; animation: mk-drip .9s linear infinite; }
+.mk .pee .d2 { animation-delay: .3s; } .mk .pee .d3 { animation-delay: .6s; }
+.mk .pee .stream { animation: mk-stream .5s linear infinite; }
+@keyframes mk-stream { to { stroke-dashoffset: -6; } }
+@keyframes mk-drip { 0% { transform: translateY(-2px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(9px); opacity: 0; } }
+.mk .snow .fl { fill: #fff; opacity: .9; transform-box: fill-box; animation: mk-snow 4s linear infinite; }
+.mk .snow .f2 { animation-delay: -1s; } .mk .snow .f3 { animation-delay: -2s; } .mk .snow .f4 { animation-delay: -3s; }
+.mk .snow .f5 { animation-delay: -.5s; } .mk .snow .f6 { animation-delay: -1.5s; } .mk .snow .f7 { animation-delay: -2.5s; } .mk .snow .f8 { animation-delay: -3.5s; }
+@keyframes mk-snow { 0% { transform: translate(0, -10px); opacity: 0; } 15% { opacity: .9; } 100% { transform: translate(6px, 120px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mk.pose-bop .neck, .mk.pose-type .tap, .mk .waver, .mk .pee-pool, .mk .pee .drop, .mk .pee .stream, .mk .snow .fl { animation: none !important; } }
