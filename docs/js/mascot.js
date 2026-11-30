@@ -104,9 +104,9 @@ export const CATS = [
 ];
 
 /** Which shelf a cat sits on in the pickers. */
-export const catGroup = (c) => (c.custom ? 'yours' : c.group === 'meme' ? 'meme' : c.meme ? 'warrior' : 'house');
+export const catGroup = (c) => (c.custom ? 'yours' : c.id === 'mochi' ? 'first' : c.group === 'meme' ? 'meme' : c.meme ? 'warrior' : 'house');
 // One list, no shelves: the video cats (the warriors of the meme) first, then the meme cats, the house cats and yours.
-export const CAT_GROUPS = [['warrior', 'The warriors'], ['meme', 'Meme cats'], ['house', 'House cats'], ['yours', 'Your cats']];
+export const CAT_GROUPS = [['first', 'Mochi'], ['warrior', 'The warriors'], ['meme', 'Meme cats'], ['house', 'House cats'], ['yours', 'Your cats']];
 
 /** Outfit pieces. `rank` is the rank (index in RANKS) that unlocks it. */
 export const GEAR = [
@@ -193,6 +193,8 @@ const EYE = (cx) => `
       <ellipse class="f-eyed pupil" cx="${cx}" cy="100.5" rx="6.5" ry="9.5"/>
       <circle fill="#fff" cx="${cx - 6}" cy="90" r="5.4"/>
       <circle fill="#fff" cx="${cx + 6.5}" cy="107" r="2.5"/>
+      <circle fill="#fff" cx="${cx + 7.5}" cy="91" r="1.5" opacity=".9"/>
+      <ellipse fill="#fff" opacity=".22" cx="${cx}" cy="108.5" rx="7.5" ry="3.2"/>
       <circle fill="#fff" opacity=".9" cx="${cx + 7.5}" cy="89" r="1.5"/>
     </g>
   </g>`;
@@ -242,7 +244,7 @@ function svg({ keyboard = false } = {}) {
     <path class="s-tip" fill="none" stroke-width="12" stroke-linecap="round" d="M176 117C170 111 162 115 165 123"/>
   </g>
   <ellipse class="f-fur s-line" stroke-width="2.5" cx="100" cy="152" rx="50" ry="33"/>
-  <ellipse class="f-belly" cx="100" cy="161" rx="27" ry="18"/>
+  <path class="f-belly" d="M100 143C116 143 127 151 127 158L133 162L126 166C124 174 114 179 100 179C86 179 76 174 74 166L67 162L73 158C73 151 84 143 100 143Z"/>
   <g data-gear="armor">
     <path d="M56 138C62 126 80 122 100 122C120 122 138 126 144 138C148 152 146 168 138 180L62 180C54 168 52 152 56 138Z" fill="url(#mk-steel-${n})" stroke="#3E4A56" stroke-width="2.5" stroke-linejoin="round"/>
     <path d="M100 148V178M66 162Q100 172 134 162" fill="none" stroke="#3E4A56" stroke-width="2" opacity=".5"/>
@@ -297,9 +299,9 @@ function svg({ keyboard = false } = {}) {
     <circle cx="38" cy="160" r="6" fill="#C9A227" stroke="#7A5C10" stroke-width="2"/>
   </g>
   <g class="head">
-    <g class="ear ear-l"><path class="f-fur s-line" stroke-width="2.5" stroke-linejoin="round" d="M38 76 44 22Q46 13 54 17L88 42Z"/><path class="f-ear" d="M47 64 50 30Q51 25 56 28L76 44Z"/></g>
-    <g class="ear ear-r"><path class="f-fur s-line" stroke-width="2.5" stroke-linejoin="round" d="M162 76 156 22Q154 13 146 17L112 42Z"/><path class="f-ear" d="M153 64 150 30Q149 25 144 28L124 44Z"/></g>
-    <path class="f-fur s-line" stroke-width="2.5" d="M28 94C28 54 60 34 100 34C140 34 172 54 172 94C172 130 140 148 100 148C60 148 28 130 28 94Z"/>
+    <g class="ear ear-l"><path class="f-fur s-line" stroke-width="2.5" stroke-linejoin="round" d="M38 76 44 22Q46 13 54 17L88 42Z"/><path class="f-ear" d="M47 64 50 30Q51 25 56 28L76 44Z"/><path class="tuft" d="M50 62 56 49M55 64 62 50M61 65 66 54"/></g>
+    <g class="ear ear-r"><path class="f-fur s-line" stroke-width="2.5" stroke-linejoin="round" d="M162 76 156 22Q154 13 146 17L112 42Z"/><path class="f-ear" d="M153 64 150 30Q149 25 144 28L124 44Z"/><path class="tuft" d="M150 62 144 49M145 64 138 50M139 65 134 54"/></g>
+    <path class="f-fur s-line" stroke-width="2.5" stroke-linejoin="round" d="M28 94C28 54 60 34 100 34C140 34 172 54 172 94C172 103 171 109 169 114L179 118L169 123L176 130L162 133C150 144 128 148 100 148C72 148 50 144 38 133L24 130L31 123L21 118L31 114C29 109 28 103 28 94Z"/>
     <g class="patches">
       <path class="pt pt-top f-patch" d="M31.5 84C35 54 64 36.5 100 36.5C136 36.5 165 54 168.5 84C154 74 134 70 116 80C104 66 88 64 76 74C62 68 44 72 31.5 84Z"/>
       <path class="pt pt-eye f-patch" d="M110 80C124 66 156 68 166 92C168.5 112 152 124 132 121C116 119 106 102 110 80Z"/>
@@ -310,6 +312,7 @@ function svg({ keyboard = false } = {}) {
     </g>
     <ellipse class="f-muzzle muzzle" cx="100" cy="122" rx="30" ry="19"/>
     <path class="s-stripe stripes" fill="none" stroke-width="3.6" stroke-linecap="round" d="M91 43l2 12M100 40v14M109 43l-2 12M31 92l11 3M30 100l11 1M169 92l-11 3M170 100l-11 1"/>
+    <ellipse class="shine" cx="76" cy="52" rx="19" ry="7" transform="rotate(-16 76 52)"/>
     <g class="eyes-open">${EYE(70)}${EYE(130)}</g>
     <path class="eyes-happy s-eyed" fill="none" stroke-width="4.4" stroke-linecap="round" d="M57 101Q70 85 83 101M117 101Q130 85 143 101"/>
     <path class="eyes-nap s-eyed" fill="none" stroke-width="4" stroke-linecap="round" d="M57 97Q70 107 83 97M117 97Q130 107 143 97"/>

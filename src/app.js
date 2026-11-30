@@ -290,6 +290,8 @@ async function boot() {
   wire();
   await invoke('ui_ready').catch(() => {});
   takeAdjust();
+  setTimeout(() => checkUpdates(true), 4000);
+  setInterval(() => { if (UPD.state !== 'ready' && UPD.state !== 'installing') checkUpdates(true); }, 3 * 60 * 60 * 1000);
   // The training game's own sound switch now lives with the other sound switches.
   if (readLS('catkey.train.sound') === 0 && typeof S.config.settings.soundParts?.training !== 'boolean') setSoundPart('training', false);
   try { localStorage.removeItem('catkey.train.sound'); } catch { /* fine */ }
@@ -461,10 +463,23 @@ function renderSide() {
   const item = (sec) => h('button', { class: 'side-item', type: 'button', 'aria-current': cur === sec.id ? 'page' : null,
     onclick: () => setView(sec.pages[0][0]) }, h('span', { class: 'ic', html: icon(sec.ic) }), h('span', { text: sec.label }));
   const on = S.config.enabled;
-  box.append(...SECTIONS.map(item), h('div', { class: 'side-gap' }), ...SECTIONS_FOOT.map(item),
+  box.append(...SECTIONS.map(item), h('div', { class: 'side-gap' }), ...SECTIONS_FOOT.map(item), sideUpdate(),
     h('button', { class: `side-sleep${on ? '' : ' asleep'}`, type: 'button', role: 'switch', 'aria-checked': String(on), onclick: () => setMaster(!S.config.enabled) },
       h('span', { text: on ? `${cat()} is awake` : `${cat()} is asleep` }),
       h('span', { class: 'switch', 'aria-checked': String(on) }, h('span', { class: 'knob' }))));
+}
+
+/** The update button, always in the sidebar: checks GitHub, and installs the new version in one click. */
+function sideUpdate() {
+  const st = UPD.state;
+  const ready = st === 'ready';
+  const busy = st === 'checking' || st === 'installing';
+  const label = ready ? `Update to ${UPD.info.latest}` : st === 'installing' ? 'Updating…' : st === 'checking' ? 'Checking…'
+    : st === 'latest' ? `Up to date · ${S.status.version || ''}` : 'Check for updates';
+  return h('button', { class: `side-item side-upd${ready ? ' ready' : ''}`, type: 'button', disabled: busy,
+    title: ready ? `Cat Key ${UPD.info.latest} is out (you have ${UPD.info.current}). Click to install it; Cat Key opens again by itself.` : 'Look for a new version of Cat Key',
+    onclick: () => (ready ? installUpdate() : checkUpdates(false)) },
+    h('span', { class: `ic${busy ? ' spin' : ''}`, html: icon(ready ? 'sparkle' : 'refresh') }), h('span', { text: label }));
 }
 
 function renderTabs() {
@@ -2418,6 +2433,7 @@ function updatesBlock() {
 }
 function redrawUpdates() {
   for (const el of document.querySelectorAll('.upd-block')) el.replaceWith(updatesBlock());
+  $('.side-upd')?.replaceWith(sideUpdate());
 }
 
 // ---- report a problem: a new GitHub issue with the words filled in, checked by you before it's sent

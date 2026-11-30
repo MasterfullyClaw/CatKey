@@ -122,3 +122,7 @@
 .mk.face-wawa .antennae { animation: mk-wobble 2.4s ease-in-out infinite; transform-origin: 100px 40px; }
 @keyframes mk-wobble { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-4deg); } 70% { transform: rotate(4deg); } }
 @media (prefers-reduced-motion: reduce) { .mk.face-wawa .antennae { animation: none; } }
+
+/* Every cat: fluffy ear tufts and a soft shine on the head */
+.mk .tuft { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; opacity: .75; }
+.mk .shine { fill: #fff; opacity: .2; pointer-events: none; }

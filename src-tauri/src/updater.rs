@@ -263,7 +263,8 @@ pub fn start_background(app: AppHandle) {
                 Ok(_) => {}
                 Err(e) => crate::log(&format!("update check: {e}")),
             }
-            std::thread::sleep(Duration::from_secs(24 * 60 * 60));
+            // Look again in three hours, so a new version arrives the same day.
+            std::thread::sleep(Duration::from_secs(3 * 60 * 60));
         }
     });
 }
