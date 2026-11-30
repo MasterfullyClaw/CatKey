@@ -23,6 +23,7 @@ const I = {
   move: '<path d="M12 3v12M7 10l5 5 5-5M4 19h16"/>',
   back: '<path d="M12 21V9M7 14l5-5 5 5M4 5h16"/>',
   bowl: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-1.5 1-2 2-2M14 7c0-1.5 1-2 2-2"/>',
+  hide: '<path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4.2 9.5 6-.4.8-1.2 1.9-2.3 3M6.6 7.6C4.6 8.8 3.2 10.6 2.5 12c1 1.8 4.5 6 9.5 6 1.4 0 2.7-.3 3.8-.8"/><path d="M9.9 10a3 3 0 0 0 4.1 4.1"/>',
 };
 const FILLED = new Set(['play', 'pause']);
 const icon = (n) => `<svg class="i${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -157,9 +158,12 @@ function renderHead() {
   $('#pin').innerHTML = icon('pin');
   $('#pin').setAttribute('aria-pressed', String(!!D.info?.pinned));
   $('#close').innerHTML = icon('x');
+  $('#hide').innerHTML = icon('hide');
 }
 $('#pin').onclick = () => { const on = !D.info?.pinned; if (D.info) D.info.pinned = on; invoke('dock_pin', { pinned: on }); $('#pin').setAttribute('aria-pressed', String(on)); toast(on ? 'Stays open until you close it' : 'Tucks in when you click elsewhere'); };
 $('#close').onclick = () => invoke('dock_open', { open: false });
+// Hide the cat until it's switched on again in Cat Key (the yarn-ball button).
+$('#hide').onclick = () => invoke('dock_hide').catch(fail);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && D.open) invoke('dock_open', { open: false }); });
 
 function paintPurr() {

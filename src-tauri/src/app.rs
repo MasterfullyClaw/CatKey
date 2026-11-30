@@ -154,10 +154,18 @@ pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
         std::mem::replace(&mut *g, cfg.clone())
     };
     save_config_file(&state.dir, &cfg)?;
-    crate::coach::set_settings(&cfg.settings);
-    crate::dock::set_settings(&cfg.settings.dock);
-    crate::paws::set_settings(&cfg.settings.paws);
-    crate::switcher::set_settings(&cfg.settings.switcher);
+    // Asleep, the whole cat sleeps: no Dock, paw prints, switcher or coach tips either.
+    let mut awake = cfg.settings.clone();
+    if !cfg.enabled {
+        awake.coach = false;
+        awake.dock.on = false;
+        awake.paws.on = false;
+        awake.switcher.on = false;
+    }
+    crate::coach::set_settings(&awake);
+    crate::dock::set_settings(&awake.dock);
+    crate::paws::set_settings(&awake.paws);
+    crate::switcher::set_settings(&awake.switcher);
     if old.settings.purr_volume != cfg.settings.purr_volume {
         crate::purr::set_volume_only(cfg.settings.purr_volume);
         if crate::purr::is_on() {
@@ -408,7 +416,14 @@ pub fn run(args: Vec<String>) {
     }
 
     let settings = cfg.settings.clone();
-    let coach_settings = cfg.settings.clone();
+    // Started asleep: the Dock, paw prints, switcher and coach sleep too.
+    let mut coach_settings = cfg.settings.clone();
+    if !cfg.enabled {
+        coach_settings.coach = false;
+        coach_settings.dock.on = false;
+        coach_settings.paws.on = false;
+        coach_settings.switcher.on = false;
+    }
     crate::purr::set_volume_only(cfg.settings.purr_volume);
     let state = AppState {
         stats: Mutex::new(load_stats(&dir)),
@@ -515,6 +530,7 @@ pub fn run(args: Vec<String>) {
             crate::dock::walk_last,
             crate::dock::walk_test,
             crate::dock::dock_set_end,
+            crate::dock::dock_hide,
             crate::catgpt::catgpt_info,
             crate::catgpt::catgpt_ask_capture,
             crate::catgpt::catgpt_shot,

@@ -2087,7 +2087,7 @@ function renderSettings() {
       h('section', {}, h('div', { class: 'row-between' }, h('h2', { text: 'Checkup' }),
         h('button', { class: 'link', type: 'button', text: 'Check again', onclick: () => { refreshStatusNow(); toast(`${cat()} checked everything again.`); } })),
         checkupEl(checkupRows())),
-      h('section', {}, h('h2', { text: 'Try a shortcut' }), testPadEl(), keyLogEl()),
+      h('section', {}, h('h2', { text: 'Try a shortcut' }), testPadEl()),
       h('section', {}, h('h2', { text: 'Your cat' }), skins,
         h('div', { class: 'row-between', style: { fontWeight: '800' } }, 'Theme', theme)),
       h('section', { style: { gap: '0' } }, h('h2', { text: 'How it behaves', style: { marginBottom: '4px' } }),

@@ -922,6 +922,17 @@ pub fn walk_test(app: AppHandle, kind: Option<String>) {
     ending(&app, text.into(), kind, &end);
 }
 
+/// "Hide the cat" in the Dock: off until it's switched on again in Cat Key.
+#[tauri::command]
+pub fn dock_hide(app: AppHandle) {
+    let state = app.state::<AppState>();
+    let mut cfg = state.config.lock().unwrap().clone();
+    cfg.settings.dock.on = false;
+    if let Ok(cfg) = app::apply_config(&app, cfg) {
+        let _ = app.emit("ck://settings", &cfg.settings);
+    }
+}
+
 /// How focus timers end (from the Dock's Focus page), kept with the other Dock settings.
 #[tauri::command]
 pub fn dock_set_end(app: AppHandle, end: TimerEnd) {
