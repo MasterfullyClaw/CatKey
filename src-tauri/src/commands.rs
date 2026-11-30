@@ -136,6 +136,19 @@ pub fn start_recording() {
     hook::send(hook::Cmd::StartRecord);
 }
 
+/// The window saw keys typed into it: did the keyboard hook hear anything? Returns the
+/// hook's running count; with `refresh`, puts the hook in again first.
+#[tauri::command]
+pub fn keyboard_pulse(refresh: bool, typed: u32) -> u32 {
+    if refresh {
+        crate::log(&format!("keyboard: {typed} keys typed in Cat Key and the hook heard none; putting it in again"));
+        #[cfg(windows)]
+        crate::log(&format!("keyboard: thread {}", hook::pulse()));
+        hook::send(hook::Cmd::Refresh);
+    }
+    hook::hook_calls()
+}
+
 #[tauri::command]
 pub fn stop_recording() {
     hook::send(hook::Cmd::StopRecord);

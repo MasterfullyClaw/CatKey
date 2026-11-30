@@ -22,6 +22,8 @@ pub enum Cmd {
     Enabled(bool),
     StartRecord,
     StopRecord,
+    /// Switch the tap on again (macOS had stopped sending keys to it).
+    Refresh,
     Quit,
 }
 
@@ -355,7 +357,15 @@ impl Ctx {
 
 // ---------------------------------------------------------------- the tap
 
+static TAP_CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// How many key events macOS has handed to the tap so far (see the Windows hook's).
+pub fn hook_calls() -> u32 {
+    TAP_CALLS.load(Ordering::Relaxed)
+}
+
 extern "C" fn tap_callback(_proxy: *mut c_void, kind: u32, event: CGEventRef, _info: *mut c_void) -> CGEventRef {
+    TAP_CALLS.fetch_add(1, Ordering::Relaxed);
     if kind == TAP_DISABLED_TIMEOUT || kind == TAP_DISABLED_USER {
         let tap = TAP.load(Ordering::SeqCst);
         if !tap.is_null() {
@@ -610,6 +620,13 @@ pub fn send(cmd: Cmd) {
                 }
                 Cmd::StartRecord => ctx.engine.start_recording(now_ms()),
                 Cmd::StopRecord => ctx.engine.stop_recording(),
+                Cmd::Refresh => {
+                    let tap = TAP.load(Ordering::SeqCst);
+                    if !tap.is_null() {
+                        unsafe { CGEventTapEnable(tap, true) };
+                    }
+                    crate::log(&format!("keyboard: tap switched on again ({})", if tap.is_null() { "no tap yet" } else { "ok" }));
+                }
                 Cmd::Quit => {
                     ctx.engine.set_enabled(false);
                     ctx.send_out();

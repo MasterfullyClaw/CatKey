@@ -542,6 +542,16 @@ function catQuickPicker(anchor) {
 }
 
 function checkupRows() {
+  const rows = checkupRowsFor();
+  if (typeof PULSE !== 'undefined' && PULSE.deaf) {
+    rows.unshift({ level: 'bad', title: `${cat()} can’t hear your keyboard`, desc: PLAT() === 'mac'
+      ? 'macOS stopped handing keys to Cat Key. Quit Cat Key and open it again; if it keeps happening, press Allow above or use Report a problem.'
+      : 'Windows stopped handing keys to Cat Key, so shortcuts, recording and training can’t work. Usually another keyboard program or an app running as administrator is in the way. Quit Cat Key and open it again; if it keeps happening, use Report a problem.',
+      actions: [['Wake it up', () => invoke('keyboard_pulse', { refresh: true, typed: 0 }).then(() => { PULSE.deaf = false; toast('Woken up. Try a shortcut.'); refreshStatusNow(); })]] });
+  }
+  return rows;
+}
+function checkupRowsFor() {
   if (PLAT() === 'mac') return macCheckupRows();
   const st = S.status;
   const s = S.config.settings;
@@ -1210,6 +1220,28 @@ async function stopRecording() {
   t.onCancel?.();
   await invoke('stop_recording').catch(() => {});
 }
+
+// Is the keyboard engine hearing anything? Keys typed into this window also pass the
+// keyboard hook first. If several arrive here and the hook heard none, Windows (or macOS)
+// stopped handing keys to Cat Key: put the hook in again, once a minute at most, and say so.
+const PULSE = { typed: 0, calls: null, last: 0, deaf: false };
+window.addEventListener('keydown', () => { PULSE.typed += 1; }, true);
+setInterval(async () => {
+  if (!window.__TAURI__ || document.hidden || !S.config?.enabled) return;
+  if (PLAT() === 'mac' && S.status?.keyboardAllowed === false) return;
+  const typed = PULSE.typed;
+  let calls;
+  try { calls = await invoke('keyboard_pulse', { refresh: false, typed }); } catch { return; }
+  if (PULSE.calls == null || typed < 4) { PULSE.calls = calls; PULSE.typed = 0; return; }
+  const heard = calls !== PULSE.calls;
+  PULSE.calls = calls;
+  PULSE.typed = 0;
+  if (heard) { if (PULSE.deaf) { PULSE.deaf = false; refreshStatusNow(); } return; }
+  if (Date.now() - PULSE.last < 60000) { PULSE.deaf = true; refreshStatusNow(); return; }
+  PULSE.last = Date.now();
+  PULSE.calls = await invoke('keyboard_pulse', { refresh: true, typed }).catch(() => calls);
+  toast(`${cat()} wasn’t hearing your keyboard, so I woke it up. If shortcuts still don’t work, use Report a problem.`, { kind: 'warn', ms: 9000 });
+}, 2500);
 
 // Key names from the window's own key events, the same as the engine's ("LWin+LShift+Space").
 const DOM_MODS = { ShiftLeft: 'LShift', ShiftRight: 'RShift', ControlLeft: 'LCtrl', ControlRight: 'RCtrl', AltLeft: 'LAlt', AltRight: 'RAlt', MetaLeft: 'LWin', MetaRight: 'RWin', OSLeft: 'LWin', OSRight: 'RWin' };

@@ -73,6 +73,8 @@ pub enum Cmd {
     Enabled(bool),
     StartRecord,
     StopRecord,
+    /// Put the hook in again (Windows had stopped calling it).
+    Refresh,
     Quit,
 }
 
@@ -104,7 +106,13 @@ static WHERE: AtomicU32 = AtomicU32::new(0);
 static LAST_MSG: AtomicU32 = AtomicU32::new(0);
 static HOOK_CALLS: AtomicU32 = AtomicU32::new(0);
 
-/// For the release check: how the keyboard thread is doing.
+/// How many key events Windows has handed to the hook so far (the window compares it with
+/// the keys it saw itself, to notice a hook Windows stopped calling).
+pub fn hook_calls() -> u32 {
+    HOOK_CALLS.load(Ordering::Relaxed)
+}
+
+/// How the keyboard thread is doing, for the log.
 pub fn pulse() -> String {
     let age = unsafe { GetTickCount() }.wrapping_sub(BEAT.load(Ordering::Relaxed));
     format!(
@@ -116,13 +124,6 @@ pub fn pulse() -> String {
     )
 }
 
-/// For the release check: the hook is installed, and whether Cat Key's own window is in front.
-pub fn hook_ok() -> bool {
-    HOOK_OK.load(Ordering::SeqCst)
-}
-pub fn own_front() -> bool {
-    own_window_in_front()
-}
 /// Treat keys typed by other programs as real key presses (only with `--test-keys`,
 /// so automated tests can drive Cat Key).
 static TEST_KEYS: AtomicBool = AtomicBool::new(false);
@@ -729,6 +730,10 @@ unsafe fn drain_commands() {
         for cmd in cmds {
             match cmd {
                 Cmd::Config(compiled) => ctx.engine.set_compiled(compiled),
+                Cmd::Refresh => {
+                    let ok = ctx.reinstall();
+                    crate::log(&format!("keyboard: hook put in again ({})", if ok { "ok" } else { "failed" }));
+                }
                 Cmd::Enabled(on) => {
                     ctx.engine.set_enabled(on);
                     ctx.queue_out();

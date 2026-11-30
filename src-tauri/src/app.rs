@@ -462,6 +462,7 @@ pub fn run(args: Vec<String>) {
             crate::commands::restore_defaults,
             crate::commands::set_admin_mode,
             crate::commands::mac_allow,
+            crate::commands::keyboard_pulse,
             crate::shape::shape_window,
             crate::commands::restart_normal,
             crate::commands::ui_ready,
@@ -615,8 +616,6 @@ pub fn run(args: Vec<String>) {
                     // And CatGPT: the basket, a screenshot, the wheel, the canvas, a short recording.
                     std::thread::sleep(Duration::from_secs(1));
                     crate::catgpt::ci_test();
-                    #[cfg(windows)]
-                    ci_keys(&h);
                     // Opening at login: the checkup must read back what Fix it writes.
                     let s = Settings { launch_at_startup: true, ..Settings::default() };
                     match apply_startup(&s) {
@@ -689,80 +688,4 @@ pub fn run(args: Vec<String>) {
         RunEvent::Reopen { .. } => show_main(app),
         _ => {}
     });
-}
-
-/// The release check only: record a shortcut and fire a starter shortcut with keys typed
-/// the way a keyboard would (the test mode counts them as real), and log what came back.
-#[cfg(windows)]
-fn ci_keys(app: &AppHandle) {
-    use tauri::Listener;
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP};
-    let sent = std::sync::atomic::AtomicU32::new(0);
-    let keys = |seq: &[(u16, bool)]| {
-        for &(vk, down) in seq {
-            let input = INPUT {
-                r#type: INPUT_KEYBOARD,
-                Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if down { 0 } else { KEYEVENTF_KEYUP }, time: 0, dwExtraInfo: 0 } },
-            };
-            let n = unsafe { SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) };
-            if n == 1 {
-                sent.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            } else {
-                crate::log(&format!("dock: keys SendInput refused (error {})", unsafe { windows_sys::Win32::Foundation::GetLastError() }));
-            }
-            std::thread::sleep(Duration::from_millis(40));
-        }
-    };
-    hook::set_test_keys(true);
-    let (tx, rx) = std::sync::mpsc::channel::<String>();
-    let t2 = tx.clone();
-    let a = app.listen("ck://record", move |e| {
-        let _ = tx.send(format!("record {}", e.payload()));
-    });
-    let b = app.listen("ck://fired", move |e| {
-        let _ = t2.send(format!("fired {}", e.payload()));
-    });
-    let drain = |what: &str| {
-        std::thread::sleep(Duration::from_millis(1200));
-        let got: Vec<String> = rx.try_iter().collect();
-        crate::log(&format!("dock: keys {what}: {}", if got.is_empty() { "nothing came back".into() } else { got.join(" | ") }));
-    };
-    // A second, bare hook on its own thread: if it hears the keys and Cat Key's doesn't,
-    // Cat Key's hook is at fault; if neither does, the keys never reached this desktop.
-    static BARE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    unsafe extern "system" fn bare(code: i32, w: usize, l: isize) -> isize {
-        BARE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        windows_sys::Win32::UI::WindowsAndMessaging::CallNextHookEx(std::ptr::null_mut(), code, w, l)
-    }
-    let (bare_tx, bare_rx) = std::sync::mpsc::channel::<u32>();
-    std::thread::spawn(move || unsafe {
-        use windows_sys::Win32::UI::WindowsAndMessaging::*;
-        let h = SetWindowsHookExW(WH_KEYBOARD_LL, Some(bare), windows_sys::Win32::System::LibraryLoader::GetModuleHandleW(std::ptr::null()), 0);
-        let _ = bare_tx.send(windows_sys::Win32::System::Threading::GetCurrentThreadId());
-        let mut msg: MSG = std::mem::zeroed();
-        while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
-            DispatchMessageW(&msg);
-        }
-        if !h.is_null() {
-            UnhookWindowsHookEx(h);
-        }
-    });
-    let bare_thread = bare_rx.recv().unwrap_or(0);
-    std::thread::sleep(Duration::from_millis(200));
-    hook::diag_set(true);
-    crate::commands::start_recording();
-    std::thread::sleep(Duration::from_millis(300));
-    keys(&[(0xA2, true), (0xA0, true), (0x4B, true), (0x4B, false), (0xA0, false), (0xA2, false)]);
-    drain("recording Ctrl+Shift+K");
-    keys(&[(0xA4, true), (0x43, true), (0x43, false), (0xA4, false)]);
-    drain("pressing Alt+C");
-    let (_, lines) = hook::diag_take();
-    hook::diag_set(false);
-    crate::log(&format!("dock: keys thread {}; a bare test hook heard {} key events", hook::pulse(), BARE.load(std::sync::atomic::Ordering::Relaxed)));
-    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::PostThreadMessageW(bare_thread, windows_sys::Win32::UI::WindowsAndMessaging::WM_QUIT, 0, 0) };
-    crate::log(&format!("dock: keys sent {} of 10, hook installed {}, front window ours {}", sent.load(std::sync::atomic::Ordering::Relaxed), hook::hook_ok(), crate::hook::own_front()));
-    crate::log(&format!("dock: keys seen by the hook: {}", if lines.is_empty() { "none".into() } else { lines.join(" / ") }));
-    app.unlisten(a);
-    app.unlisten(b);
-    hook::set_test_keys(false);
 }
