@@ -16,6 +16,9 @@ Like a password manager, but for shortcuts: every shortcut of every app, on Wind
 &nbsp;
 [![Download for Mac](https://img.shields.io/badge/⬇%20Download%20for%20Mac-free-b79cff?style=for-the-badge)](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-mac.dmg)
 
+[![Support on Ko-fi](https://img.shields.io/badge/☕%20Ko--fi-support-ff5e5b?style=flat-square)](https://ko-fi.com/masterfully)
+[![CryptoCoffee](https://img.shields.io/badge/🪙%20CryptoCoffee-support-f7b955?style=flat-square)](https://cryptocoffee.dev/u/masterfully)
+
 <sub>Windows 10 and 11 · macOS 11 or later (Apple Silicon and Intel) · free and open source · no account, no internet needed · <a href="https://masterfullyclaw.github.io/CatKey/">website</a></sub>
 
 </div>
@@ -116,11 +119,17 @@ python3 tools/library/build.py     # after editing the built-in library
 
 The keyboard engine is a pure Rust crate (`crates/catkey-core`) with no operating-system code, so every timing case (Alt menus, key repeat, release order, missed releases) is covered by unit tests.
 
+## Support Cat Key
+
+Cat Key is free and open source. If it saves you time, buy the cat a coffee: [Ko-fi](https://ko-fi.com/masterfully) · [CryptoCoffee](https://cryptocoffee.dev/u/masterfully). Found a problem? [Report it](https://github.com/MasterfullyClaw/CatKey/issues/new) (or use **Report a problem** in the app, which fills it in for you).
+
 ## Built by Masterfully
 
 Cat Key is made by **Masterfully**: [GitHub @MasterfullyClaw](https://github.com/MasterfullyClaw) · [X @MasterfullyClaw](https://x.com/MasterfullyClaw).
 
 ## Credits
+
+Cat keyboard sounds: public-domain (CC0) cat recordings from [BigSoundBank](https://bigsoundbank.com/) and Kenney's [Interface Sounds](https://kenney.nl/assets/interface-sounds) (CC0).
 
 Some cheat-sheet entries were checked against [ShortcutMapper](https://github.com/waldobronchart/ShortcutMapper) (MIT) and each app's official documentation (linked in every pack).
 

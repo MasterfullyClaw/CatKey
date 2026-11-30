@@ -155,6 +155,7 @@ pub fn start(app: &AppHandle, s: &SwitcherSettings) {
     if s.on {
         prepare(app);
     }
+    place_bow_later();
     std::thread::Builder::new().name("catkey-switch".into()).spawn(watch).ok();
 }
 
@@ -171,6 +172,7 @@ pub fn set_settings(s: &SwitcherSettings) {
             prepare(&app);
         }
     }
+    place_bow_later();
 }
 
 /// Make the window ahead of time, so the first pop-up is as quick as the rest.
@@ -496,7 +498,13 @@ fn watch() {
         let Some((px, py)) = crate::win::pointer() else { continue };
         let Some(scr) = crate::win::screen_at(px, py) else { continue };
         let k = scr.scale.max(1.0);
-        let hot = s.on && geo::in_spot(&s.spot, scr.full, px, py, 2.0 * k);
+        let on_bow = s.bow && BOW.lock().ok().and_then(|b| *b).map(|(r, _)| r.contains(px, py)).unwrap_or(false);
+        let hot = s.on && (geo::in_spot(&s.spot, scr.full, px, py, 2.0 * k) || on_bow);
+        if !is_open && t0.elapsed().as_millis() as u64 / 2000 != BOW_TICK.load(Ordering::Relaxed) {
+            // Now and then: keep the bow where the screen's edge is (and out of games' way).
+            BOW_TICK.store(t0.elapsed().as_millis() as u64 / 2000, Ordering::Relaxed);
+            place_bow_later();
+        }
         if is_open {
             if hot {
                 dwell.spend();
@@ -532,6 +540,103 @@ fn watch() {
             }
         }
     }
+}
+
+// ------------------------------------------------------------------ the cat bow
+
+/// Where the bow is (system units) and which edge it peeks from.
+static BOW: Mutex<Option<(Rect, &'static str)>> = Mutex::new(None);
+static BOW_TICK: AtomicU64 = AtomicU64::new(0);
+static BOW_BUSY: AtomicBool = AtomicBool::new(false);
+
+/// The bow's rectangle for `spot` on screen `full` (k = pixels per point), and its edge.
+fn bow_rect(spot: &str, full: Rect, k: f64) -> Option<(Rect, &'static str)> {
+    let (long, short) = (64.0 * k, 34.0 * k);
+    let (x0, y0, x1, y1) = (full.x, full.y, full.right(), full.bottom());
+    let (cx, cy) = (full.x + full.w / 2.0, full.y + full.h / 2.0);
+    Some(match spot {
+        "top" => (Rect::new(cx - long / 2.0, y0, long, short), "top"),
+        "top-left" => (Rect::new(x0 + 6.0 * k, y0, long, short), "top"),
+        "top-right" => (Rect::new(x1 - long - 6.0 * k, y0, long, short), "top"),
+        "bottom-left" => (Rect::new(x0 + 6.0 * k, y1 - short, long, short), "bottom"),
+        "bottom-right" => (Rect::new(x1 - long - 6.0 * k, y1 - short, long, short), "bottom"),
+        "left" => (Rect::new(x0, cy - long / 2.0, short, long), "left"),
+        "right" => (Rect::new(x1 - short, cy - long / 2.0, short, long), "right"),
+        _ => return None,
+    })
+}
+
+fn place_bow_later() {
+    if BOW_BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| {
+        place_bow();
+        BOW_BUSY.store(false, Ordering::SeqCst);
+    });
+}
+
+/// Show the bow at the spot (on the main screen), or put it away.
+fn place_bow() {
+    let Some(app) = app_handle() else { return };
+    let Some(s) = with(|st| st.settings.clone()) else { return };
+    #[cfg(windows)]
+    let hidden_by_game = unsafe { crate::coach::full_screen_app() };
+    #[cfg(not(windows))]
+    let hidden_by_game = false;
+    let want = s.on && s.bow && !hidden_by_game;
+    let spot_rect = crate::win::screen_at(1.0, 1.0).and_then(|scr| bow_rect(&s.spot, scr.full, scr.scale.max(1.0)));
+    let Some((rect, edge)) = spot_rect.filter(|_| want) else {
+        if let Ok(mut b) = BOW.lock() {
+            *b = None;
+        }
+        if let Some(w) = app.get_webview_window("bow") {
+            if w.is_visible().unwrap_or(false) {
+                crate::shape::hide(&w);
+            }
+        }
+        return;
+    };
+    let same = BOW.lock().ok().and_then(|b| *b).map(|(r, e)| r == rect && e == edge).unwrap_or(false);
+    let w = match app.get_webview_window("bow") {
+        Some(w) => w,
+        None => {
+            let b = WebviewWindowBuilder::new(&app, "bow", WebviewUrl::App("bow.html".into()))
+                .title("Cat bow")
+                .inner_size(64.0, 34.0)
+                .decorations(false)
+                .see_through()
+                .shadow(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .focused(false)
+                .visible(false);
+            #[cfg(windows)]
+            let b = b.disable_drag_drop_handler();
+            let Ok(w) = b.build().map_err(|e| crate::log(&format!("bow window: {e}"))) else { return };
+            #[cfg(windows)]
+            crate::dock_drop::tool_window(&w);
+            #[cfg(target_os = "macos")]
+            let _ = w.set_visible_on_all_workspaces(true);
+            std::thread::sleep(Duration::from_millis(300));
+            w
+        }
+    };
+    if let Ok(mut b) = BOW.lock() {
+        *b = Some((rect, edge));
+    }
+    if !same || !w.is_visible().unwrap_or(false) {
+        set_rect(&w, rect);
+        let _ = w.emit("ck://bow", edge);
+        show(&w, false);
+    }
+}
+
+/// The bow's page asks which edge it is on.
+#[tauri::command]
+pub fn bow_edge() -> String {
+    BOW.lock().ok().and_then(|b| *b).map(|(_, e)| e.to_string()).unwrap_or_else(|| "top".into())
 }
 
 // ------------------------------------------------------------------ commands

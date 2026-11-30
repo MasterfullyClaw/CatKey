@@ -4,6 +4,7 @@
   "description": "What the Cat Key window may do",
   "windows": [
     "main",
+    "bow",
     "coach",
     "dock",
     "walk",

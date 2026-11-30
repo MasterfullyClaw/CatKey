@@ -914,3 +914,25 @@ pub fn mcp_info() -> McpInfo {
 pub fn mcp_connect() -> Result<(), String> {
     crate::mcp::connect_claude()
 }
+
+// ---------------------------------------------------------------- cat keyboard sounds
+
+/// Hear a key's mew at a volume (for the sliders). `vk` 0 = the soft copy click instead.
+#[tauri::command]
+pub fn key_sound_preview(vk: u8, volume: u32) {
+    if vk == 0 {
+        crate::keysound::preview_system(volume);
+    } else {
+        crate::keysound::preview(vk, volume);
+    }
+}
+
+/// The last lines of catkey.log (what the app did, never what was typed), for a problem report.
+#[tauri::command]
+pub fn log_tail(lines: Option<usize>) -> String {
+    let path = crate::app::config_dir().join("catkey.log");
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let all: Vec<&str> = text.lines().collect();
+    let n = lines.unwrap_or(60).min(200);
+    all[all.len().saturating_sub(n)..].join("\n")
+}

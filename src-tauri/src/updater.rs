@@ -1,0 +1,291 @@
+//! Updates: Cat Key looks for a newer release on GitHub (once a day, and when asked),
+//! downloads it and installs it itself, then opens again.
+//!
+//! No API key and no account: the newest version is read from where GitHub's
+//! "latest release" page redirects to, and the files have fixed names on every release.
+//! Downloads use the system's own `curl` (built into Windows 10+ and macOS).
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
+
+const REPO: &str = "MasterfullyClaw/CatKey";
+static BUSY: AtomicBool = AtomicBool::new(false);
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    pub current: String,
+    pub latest: String,
+    pub newer: bool,
+}
+
+fn curl() -> Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut c = Command::new("curl.exe");
+        c.creation_flags(0x0800_0000); // no console window
+        c
+    }
+    #[cfg(not(windows))]
+    {
+        Command::new("/usr/bin/curl")
+    }
+}
+
+/// "1.10.3" → (1, 10, 3). Anything after a '-' is ignored.
+fn parse(v: &str) -> (u32, u32, u32) {
+    let v = v.trim().trim_start_matches('v');
+    let v = v.split('-').next().unwrap_or(v);
+    let mut it = v.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+    (it.next().unwrap_or(0), it.next().unwrap_or(0), it.next().unwrap_or(0))
+}
+
+pub fn is_newer(latest: &str, current: &str) -> bool {
+    parse(latest) > parse(current)
+}
+
+/// The tag of the newest release, from the redirect of github.com/…/releases/latest.
+fn latest_tag() -> Result<String, String> {
+    let url = format!("https://github.com/{REPO}/releases/latest");
+    let out = curl()
+        .args(["-sS", "-I", "-m", "20", "-o", if cfg!(windows) { "NUL" } else { "/dev/null" }, "-w", "%{redirect_url}", &url])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("couldn't run curl: {e}"))?;
+    let loc = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    let tag = loc.rsplit('/').next().unwrap_or("").to_string();
+    if !loc.contains("/releases/tag/") || tag.is_empty() {
+        return Err(if out.status.success() { "GitHub didn't say which version is newest.".into() } else { "Couldn't reach GitHub.".into() });
+    }
+    Ok(tag)
+}
+
+pub fn check(app: &AppHandle) -> Result<UpdateInfo, String> {
+    let current = app.package_info().version.to_string();
+    let latest = latest_tag()?.trim_start_matches('v').to_string();
+    let newer = is_newer(&latest, &current);
+    Ok(UpdateInfo { current, latest, newer })
+}
+
+fn download(name: &str, to: &Path) -> Result<(), String> {
+    let url = format!("https://github.com/{REPO}/releases/latest/download/{name}");
+    let st = curl()
+        .args(["-sS", "-L", "--fail", "-m", "600", "-o"])
+        .arg(to)
+        .arg(&url)
+        .stdin(Stdio::null())
+        .status()
+        .map_err(|e| format!("couldn't run curl: {e}"))?;
+    let size = std::fs::metadata(to).map(|m| m.len()).unwrap_or(0);
+    if !st.success() || size < 500_000 {
+        return Err("The download didn't finish.".into());
+    }
+    Ok(())
+}
+
+fn work_dir() -> PathBuf {
+    let d = std::env::temp_dir().join("CatKeyUpdate");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+/// Download the newest version and hand over to it: Cat Key closes, the new one is put
+/// in place, and it opens again by itself.
+pub fn install(app: &AppHandle) -> Result<(), String> {
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return Err("An update is already on its way.".into());
+    }
+    let r = install_inner(app);
+    if r.is_err() {
+        BUSY.store(false, Ordering::SeqCst);
+    }
+    r
+}
+
+#[cfg(windows)]
+fn install_inner(app: &AppHandle) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let dir = exe.parent().ok_or("no folder")?.to_path_buf();
+    let installed = dir.join("uninstall.exe").exists();
+    let work = work_dir();
+    let script = work.join("update.cmd");
+    let body = if installed {
+        // The installer replaces this copy (same folder, current user) and we start it again.
+        let setup = work.join("CatKey-Setup-x64.exe");
+        download("CatKey-Setup-x64.exe", &setup)?;
+        format!(
+            "@echo off\r\nping -n 3 127.0.0.1 >nul\r\n\"{}\" /S\r\nstart \"\" \"{}\"\r\n",
+            setup.display(),
+            exe.display()
+        )
+    } else {
+        // The portable copy: a running .exe can be renamed, so swap the file and start it.
+        let fresh = work.join("CatKey-portable-x64.exe");
+        download("CatKey-portable-x64.exe", &fresh)?;
+        let old = exe.with_extension("old.exe");
+        let _ = std::fs::remove_file(&old);
+        std::fs::rename(&exe, &old).map_err(|e| format!("couldn't make room for the new version: {e}"))?;
+        if let Err(e) = std::fs::copy(&fresh, &exe) {
+            let _ = std::fs::rename(&old, &exe);
+            return Err(format!("couldn't put the new version in place: {e}"));
+        }
+        format!("@echo off\r\nping -n 3 127.0.0.1 >nul\r\nstart \"\" \"{}\"\r\ndel \"{}\"\r\n", exe.display(), old.display())
+    };
+    std::fs::write(&script, body).map_err(|e| e.to_string())?;
+    crate::log("update: handing over to the new version");
+    Command::new("cmd.exe")
+        .arg("/C")
+        .arg(&script)
+        .creation_flags(0x0800_0000 | 0x0000_0008) // no window, detached
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(400));
+        app.exit(0);
+    });
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn install_inner(app: &AppHandle) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    // …/Cat Key.app/Contents/MacOS/CatKey → …/Cat Key.app
+    let bundle = exe.ancestors().nth(3).ok_or("not inside an app")?.to_path_buf();
+    if bundle.extension().and_then(|e| e.to_str()) != Some("app") {
+        return Err("Cat Key isn't running from an app bundle.".into());
+    }
+    let work = work_dir();
+    let zip = work.join("CatKey-mac.zip");
+    download("CatKey-mac.zip", &zip)?;
+    let unpacked = work.join("new");
+    let _ = std::fs::remove_dir_all(&unpacked);
+    let st = Command::new("/usr/bin/ditto").args(["-x", "-k"]).arg(&zip).arg(&unpacked).status().map_err(|e| e.to_string())?;
+    if !st.success() {
+        return Err("Couldn't unpack the new version.".into());
+    }
+    let new_app = std::fs::read_dir(&unpacked)
+        .map_err(|e| e.to_string())?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .find(|p| p.extension().and_then(|e| e.to_str()) == Some("app"))
+        .ok_or("The download had no app in it.")?;
+    let pid = std::process::id();
+    let q = |p: &Path| format!("'{}'", p.display().to_string().replace('\'', "'\\''"));
+    let script = format!(
+        "while kill -0 {pid} 2>/dev/null; do sleep 0.3; done\n\
+         rm -rf {old}.previous\n\
+         mv {old} {old}.previous && mv {new} {old} && rm -rf {old}.previous || mv {old}.previous {old}\n\
+         xattr -dr com.apple.quarantine {old} 2>/dev/null\n\
+         open {old}\n",
+        old = q(&bundle),
+        new = q(&new_app)
+    );
+    crate::log("update: handing over to the new version");
+    Command::new("/bin/sh")
+        .arg("-c")
+        .arg(script)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(400));
+        app.exit(0);
+    });
+    Ok(())
+}
+
+/// Seconds since the last key press or mouse move anywhere.
+#[cfg(windows)]
+fn idle_secs() -> u64 {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    let mut li = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    if unsafe { GetLastInputInfo(&mut li) } == 0 {
+        return 0;
+    }
+    (unsafe { GetTickCount() }.wrapping_sub(li.dwTime) / 1000) as u64
+}
+
+#[cfg(target_os = "macos")]
+fn idle_secs() -> u64 {
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGEventSourceSecondsSinceLastEventType(state: i32, event_type: u32) -> f64;
+    }
+    // Combined session state, any input event.
+    unsafe { CGEventSourceSecondsSinceLastEventType(0, u32::MAX) as u64 }
+}
+
+/// Once a day: look for a new version. With "Update by itself" on, it installs while
+/// nobody is using the computer (no key or mouse for 3 minutes); otherwise the window
+/// just says a new version is ready.
+pub fn start_background(app: AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(45));
+        loop {
+            let auto = app
+                .try_state::<crate::app::AppState>()
+                .and_then(|s| s.config.lock().ok().map(|c| c.settings.auto_update))
+                .unwrap_or(true);
+            match check(&app) {
+                Ok(info) if info.newer => {
+                    crate::log(&format!("update: {} is out (this is {})", info.latest, info.current));
+                    let _ = app.emit("ck://update", &info);
+                    if auto {
+                        // Wait (up to a day) for a quiet moment.
+                        for _ in 0..(24 * 60) {
+                            if idle_secs() >= 180 {
+                                match install(&app) {
+                                    Ok(()) => return,
+                                    Err(e) => {
+                                        crate::log(&format!("update: {e}"));
+                                        break;
+                                    }
+                                }
+                            }
+                            std::thread::sleep(Duration::from_secs(60));
+                        }
+                    }
+                }
+                Ok(_) => {}
+                Err(e) => crate::log(&format!("update check: {e}")),
+            }
+            std::thread::sleep(Duration::from_secs(24 * 60 * 60));
+        }
+    });
+}
+
+#[tauri::command]
+pub async fn update_check(app: AppHandle) -> Result<UpdateInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || check(&app)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn update_install(app: AppHandle) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || install(&app)).await.map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn versions_compare() {
+        assert!(is_newer("1.11.0", "1.10.3"));
+        assert!(is_newer("v2.0.0", "1.99.99"));
+        assert!(!is_newer("1.10.3", "1.10.3"));
+        assert!(!is_newer("1.9.9", "1.10.0"));
+    }
+}

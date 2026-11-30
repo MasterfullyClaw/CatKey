@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cat bow</title>
+<style>
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; cursor: pointer; }
+/* The bow is drawn for the top edge; the box turns it to face whichever edge it sits on. */
+#box { position: fixed; left: 50%; top: 50%; width: 64px; height: 34px; margin: -17px 0 0 -32px; }
+body.bottom #box { transform: rotate(180deg); }
+body.left #box { transform: rotate(-90deg); }
+body.right #box { transform: rotate(90deg); }
+#bow { position: absolute; left: 0; top: 0; width: 64px; height: 34px; transform: translateY(-12px); transition: transform .28s cubic-bezier(.34,1.56,.64,1); filter: drop-shadow(0 2px 3px rgba(40,10,30,.35)); }
+body:hover #bow, body.peek #bow { transform: translateY(-2px) rotate(-4deg); }
+body:hover #bow .knot { animation: wiggle .5s ease-in-out 2; transform-origin: 32px 16px; }
+@keyframes wiggle { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-9deg); } 70% { transform: rotate(9deg); } }
+@media (prefers-reduced-motion: reduce) { #bow { transition: none; } body:hover #bow .knot { animation: none; } }
+</style>
+</head>
+<body class="top">
+<div id="box" aria-hidden="true">
+  <svg id="bow" viewBox="0 0 64 34">
+    <g class="knot">
+      <!-- the two loops -->
+      <path id="l" d="M32 17 C24 8 8 2 5 9 C2 16 6 27 14 27 C21 27 27 22 32 17 Z" fill="#FF8CC6" stroke="#7A2350" stroke-width="2.2" stroke-linejoin="round"/>
+      <path id="r" d="M32 17 C40 8 56 2 59 9 C62 16 58 27 50 27 C43 27 37 22 32 17 Z" fill="#FF8CC6" stroke="#7A2350" stroke-width="2.2" stroke-linejoin="round"/>
+      <!-- folds -->
+      <path d="M12 12 C16 14 21 16 25 18 M52 12 C48 14 43 16 39 18" fill="none" stroke="#7A2350" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+      <!-- shine -->
+      <path d="M9 11 C11 8 15 8 17 9" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity=".8"/>
+      <!-- the knot -->
+      <ellipse id="k" cx="32" cy="17" rx="6" ry="7" fill="#FFC6E2" stroke="#7A2350" stroke-width="2.2"/>
+      <!-- tails -->
+      <path d="M29 23 L24 33 L28 31 L30 34 Z M35 23 L40 33 L36 31 L34 34 Z" fill="#FF8CC6" stroke="#7A2350" stroke-width="1.8" stroke-linejoin="round"/>
+    </g>
+  </svg>
+</div>
+<script src="bow.js" type="module"></script>
+</body>
+</html>

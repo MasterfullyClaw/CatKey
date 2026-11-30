@@ -9,6 +9,8 @@ mod app;
 mod catgpt;
 mod commands;
 mod dock;
+mod keysound;
+mod updater;
 #[cfg(windows)]
 mod dock_drop;
 #[cfg(target_os = "macos")]

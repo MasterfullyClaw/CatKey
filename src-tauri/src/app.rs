@@ -166,6 +166,7 @@ pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
     crate::dock::set_settings(&awake.dock);
     crate::paws::set_settings(&awake.paws);
     crate::switcher::set_settings(&awake.switcher);
+    crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds);
     if old.settings.purr_volume != cfg.settings.purr_volume {
         crate::purr::set_volume_only(cfg.settings.purr_volume);
         if crate::purr::is_on() {
@@ -425,6 +426,7 @@ pub fn run(args: Vec<String>) {
         coach_settings.switcher.on = false;
     }
     crate::purr::set_volume_only(cfg.settings.purr_volume);
+    crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds);
     let state = AppState {
         stats: Mutex::new(load_stats(&dir)),
         dir,
@@ -491,6 +493,11 @@ pub fn run(args: Vec<String>) {
             crate::commands::coach_last,
             crate::commands::coach_forget,
             crate::commands::purr_set,
+            crate::commands::key_sound_preview,
+            crate::updater::update_check,
+            crate::switcher::bow_edge,
+            crate::commands::log_tail,
+            crate::updater::update_install,
             crate::commands::purr_state,
             crate::commands::data_info,
             crate::commands::open_data_folder,
@@ -583,6 +590,9 @@ pub fn run(args: Vec<String>) {
             crate::dock::start(&handle, handle.state::<AppState>().dir.clone(), &dock_settings);
             crate::paws::start(&handle, &coach_settings.paws);
             crate::switcher::start(&handle, &coach_settings.switcher);
+            if !cfg!(debug_assertions) {
+                crate::updater::start_background(handle.clone());
+            }
             crate::catgpt::start(&handle);
             if dock_test {
                 let h = handle.clone();

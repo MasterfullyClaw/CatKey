@@ -14,6 +14,8 @@ const invoke = (cmd, args) => backend.invoke(cmd, args);
 // ------------------------------------------------------------------ icons
 
 const I = {
+  coffee: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>',
+  coin: '<circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zm0-4V8m0 8v-4M11 6v2m0 8v2"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   minus: '<path d="M5 12h14"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
@@ -379,7 +381,7 @@ const SPOTS = [
   ['left', 'Middle of the left edge'], ['right', 'Middle of the right edge'],
   ['bottom-left', 'Bottom-left corner'], ['bottom-right', 'Bottom-right corner'],
 ];
-const switcherNow = () => ({ on: false, spot: 'top-left', delayMs: 150, ...(S.config.settings.switcher || {}) });
+const switcherNow = () => ({ on: false, spot: 'top-left', delayMs: 150, bow: true, ...(S.config.settings.switcher || {}) });
 function setSwitcher(patch) {
   return commitSettings({ switcher: { ...switcherNow(), ...patch } });
 }
@@ -1089,6 +1091,10 @@ function wire() {
   $('#btn-purr').onclick = () => setPurr(!PURR.on);
   $('#btn-dock').onclick = () => setDock(!(S.config.settings.dock?.on));
   // The Dock moved, or its purr player changed the volume.
+  backend.listen('ck://update', (e) => {
+    UPD.info = e.payload; UPD.state = 'ready'; redrawUpdates();
+    toast(`Cat Key ${e.payload.latest} is out.`, { action: { label: 'Update now', fn: installUpdate }, ms: 12000 });
+  });
   backend.listen('ck://settings', (e) => {
     if (!e.payload) return;
     S.config = { ...S.config, settings: { ...S.config.settings, dock: e.payload.dock, purrVolume: e.payload.purrVolume } };
@@ -2060,6 +2066,55 @@ async function closeSettings() {
   setTimeout(() => { if (!SETTINGS_OPEN) { settingMinis.forEach((m) => m.destroy()); settingMinis = []; d.hidden = true; d.textContent = ''; } }, 420);
 }
 
+// ---- cat keyboard sounds: every key mews in its own voice, shortcuts get soft clicks
+const KS_DEFAULT = { on: true, volume: 50, perKey: {}, system: true, systemVolume: 35 };
+const keySounds = () => ({ ...KS_DEFAULT, ...(S.config.settings.keySounds || {}) });
+const setKeySounds = (p) => commitSettings({ keySounds: { ...keySounds(), ...p } });
+const KS_ROWS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+const KS_SPECIAL = [[0x08, 'Backspace'], [0x0D, 'Enter'], [0x20, 'Space']];
+let ksPicked = null;
+const volWord = (v) => (v === 0 ? 'Off' : v < 30 ? 'Soft' : v < 45 ? 'A little soft' : v <= 60 ? 'Medium' : v <= 80 ? 'Loud' : 'Very loud');
+
+function keySoundsEl() {
+  const k = keySounds();
+  const box = h('div', { class: 'ks' });
+  const vol = h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(k.volume), class: 'range', 'aria-label': 'Cat keyboard volume',
+    onchange: (e) => { const v = Number(e.target.value); invoke('key_sound_preview', { vk: 0x41, volume: v }).catch(() => {}); setKeySounds({ volume: v }); } });
+  const sysVol = h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(k.systemVolume), class: 'range', 'aria-label': 'Copy and paste sounds volume',
+    onchange: (e) => { const v = Number(e.target.value); invoke('key_sound_preview', { vk: 0, volume: v }).catch(() => {}); setKeySounds({ systemVolume: v }); } });
+  const keyBtn = (vk, label, wide) => {
+    const own = k.perKey[String(vk)];
+    return h('button', { type: 'button', class: `ks-key${wide ? ' wide' : ''}${own !== undefined ? ' own' : ''}${ksPicked === vk ? ' on' : ''}`,
+      'aria-pressed': String(ksPicked === vk), title: own !== undefined ? `${label}: ${volWord(own)}` : `${label}: same as every key`, text: label,
+      onclick: () => { ksPicked = ksPicked === vk ? null : vk; invoke('key_sound_preview', { vk, volume: own ?? k.volume }).catch(() => {}); refreshKs(); } });
+  };
+  const board = h('div', { class: 'ks-board', role: 'group', 'aria-label': 'Pick a key to set its own volume' },
+    ...KS_ROWS.map((row) => h('div', { class: 'ks-row' }, ...[...row].map((c) => keyBtn(c.charCodeAt(0), c)))),
+    h('div', { class: 'ks-row' }, ...KS_SPECIAL.map(([vk, l]) => keyBtn(vk, l, true))));
+  let picked = null;
+  if (ksPicked !== null) {
+    const name = KS_SPECIAL.find(([v]) => v === ksPicked)?.[1] || String.fromCharCode(ksPicked);
+    const own = k.perKey[String(ksPicked)];
+    picked = h('div', { class: 'ks-picked' },
+      h('b', { text: `${name}` }),
+      h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(own ?? k.volume), class: 'range', 'aria-label': `Volume for ${name}`,
+        onchange: (e) => { const v = Number(e.target.value); invoke('key_sound_preview', { vk: ksPicked, volume: v }).catch(() => {}); setKeySounds({ perKey: { ...k.perKey, [String(ksPicked)]: v } }); } }),
+      own !== undefined ? h('button', { class: 'link', type: 'button', text: 'Same as every key', onclick: () => { const p = { ...k.perKey }; delete p[String(ksPicked)]; setKeySounds({ perKey: p }); } }) : null);
+  }
+  function refreshKs() { box.replaceWith(keySoundsEl()); }
+  box.append(
+    settingRow('Cat keyboard', `Every key you press makes a tiny mew, each key in its own voice. Enter gets a whole meow.`,
+      switchEl(k.on, 'Cat keyboard', () => setKeySounds({ on: !k.on }))),
+    h('div', { class: `ks-more${k.on ? '' : ' muted'}` },
+      settingRow('Volume', volWord(k.volume), vol),
+      h('div', { class: 'hint', text: 'Pick a key to give it a volume of its own (0 makes it quiet).' }),
+      board, picked),
+    settingRow('Copy, paste & more', 'A soft click for copy, paste, cut, undo, redo, save, select all and new or closed tabs.',
+      switchEl(k.system, 'Copy and paste sounds', () => setKeySounds({ system: !k.system }))),
+    k.system ? settingRow('Their volume', volWord(k.systemVolume), sysVol) : null);
+  return box;
+}
+
 function settingRow(title, desc, control) {
   return h('div', { class: 'setting' }, h('div', { class: 'txt' }, h('div', { class: 't1', text: title }), h('div', { class: 't2', text: desc })), control);
 }
@@ -2134,7 +2189,8 @@ function renderSettings() {
         h('div', { class: `sound-parts${s.sounds ? '' : ' muted'}`, title: s.sounds ? null : 'All sounds are off' },
           ...SOUND_PART_TEXT.map(([id, title, desc]) => settingRow(title, desc,
             switchEl(soundParts()[id], title, () => { const on = !soundParts()[id]; setSoundPart(id, on); if (on && s.sounds) previewSound(id); })))),
-        settingRow('Purr volume', 'For the background purr (the paw button at the top, or the tray menu).', purrVol)),
+        settingRow('Purr volume', 'For the background purr (the paw button at the top, or the tray menu).', purrVol),
+        keySoundsEl()),
       h('section', { style: { gap: '0' } }, h('h2', { text: 'App switcher', style: { marginBottom: '4px' } }),
         settingRow(mac ? 'Rest in a corner to switch apps' : 'Rest in a corner to switch windows',
           mac ? `Rest the pointer in a corner and ${cat()} shows your open apps right there. Click one to bring it to the front. Move away and it goes. It never takes the keyboard.`
@@ -2150,7 +2206,9 @@ function renderSettings() {
                 title: v ? `Opens after the pointer rests for ${v / 1000} s` : 'Opens as soon as the pointer gets there', onclick: () => setSwitcher({ delayMs: v }) }))))),
         h('div', { class: 'row-between', style: { paddingTop: '10px' } },
           h('button', { class: 'btn small', type: 'button', html: `${icon('paw')}<span>Try it</span>`, onclick: () => invoke('switch_try').catch((e) => toast(String(e), { kind: 'warn' })) }),
-          h('span', { class: 'hint', text: 'Want it on a key? Make a shortcut that opens “App switcher”.' }))),
+          h('span', { class: 'hint', text: 'Want it on a key? Make a shortcut that opens “App switcher”.' })),
+        settingRow('Cat bow', `A little bow peeks out of the screen’s edge right where the switcher opens. Hover it and the switcher slides out.`,
+          switchEl(switcherNow().bow !== false, 'Cat bow', () => setSwitcher({ bow: switcherNow().bow === false })))),
       h('section', { style: { gap: '0' } }, h('h2', { text: 'Paws', style: { marginBottom: '4px' } }),
         settingRow('Paw prints where I click', `A little paw print in ${cat()}’s colours appears beside the pointer when you click, steps along when you drag, and fades at once. Clicks go straight through it, and it stays out of games and films.`,
           switchEl(!!s.paws?.on, 'Paw prints where I click', () => setPaws({ on: !s.paws?.on }).then(() => { if (!s.paws?.on) invoke('paws_try').catch(() => {}); }))),
@@ -2209,6 +2267,73 @@ function renderSettings() {
 
 const ME = { name: 'Masterfully', github: 'https://github.com/MasterfullyClaw', x: 'https://x.com/MasterfullyClaw', site: 'https://masterfullyclaw.github.io/CatKey/' };
 
+const SUPPORT = { kofi: 'https://ko-fi.com/masterfully', crypto: 'https://cryptocoffee.dev/u/masterfully' };
+
+// ---- updates: Cat Key looks once a day and can install the new version itself
+const UPD = { state: 'idle', info: null, error: '' };
+async function checkUpdates(quiet) {
+  UPD.state = 'checking'; UPD.error = ''; redrawUpdates();
+  try {
+    UPD.info = await invoke('update_check');
+    UPD.state = UPD.info?.newer ? 'ready' : 'latest';
+  } catch (e) {
+    UPD.state = 'error'; UPD.error = String(e);
+  }
+  redrawUpdates();
+  if (!quiet) toast(UPD.state === 'ready' ? `Cat Key ${UPD.info.latest} is out.` : UPD.state === 'latest' ? 'You have the newest Cat Key.' : `Couldn’t check: ${UPD.error}`, UPD.state === 'error' ? { kind: 'warn' } : undefined);
+}
+async function installUpdate() {
+  UPD.state = 'installing'; redrawUpdates();
+  toast(`Getting Cat Key ${UPD.info?.latest || ''}… ${cat()} will be right back.`);
+  try { await invoke('update_install'); } catch (e) { UPD.state = 'error'; UPD.error = String(e); redrawUpdates(); toast(`The update didn’t work: ${e}`, { kind: 'warn' }); }
+}
+function updatesLine() {
+  const v = S.status.version || '';
+  switch (UPD.state) {
+    case 'checking': return ['Looking for a new version…', null];
+    case 'ready': return [`Cat Key ${UPD.info.latest} is ready (you have ${UPD.info.current}).`, h('button', { class: 'btn primary small', type: 'button', text: 'Update now', onclick: installUpdate })];
+    case 'installing': return ['Downloading and installing… Cat Key closes and opens again by itself.', null];
+    case 'latest': return [`You have the newest version (${v}).`, null];
+    case 'error': return [`Couldn’t check: ${UPD.error}`, null];
+    default: return [`Version ${v}.`, null];
+  }
+}
+function updatesBlock() {
+  const [text, action] = updatesLine();
+  const s = S.config.settings;
+  return h('section', { class: 'about-block upd-block' }, h('h3', { text: 'Updates' }),
+    h('div', { class: 'row-between' }, h('span', { class: 'hint upd-text', text }),
+      action || h('button', { class: 'btn small', type: 'button', disabled: UPD.state === 'checking' || UPD.state === 'installing', text: 'Check for updates', onclick: () => checkUpdates(false) })),
+    settingRow('Update by itself', 'Looks once a day and installs a new version while you’re away from the computer.',
+      switchEl(s.autoUpdate !== false, 'Update by itself', () => commitSettings({ autoUpdate: s.autoUpdate === false }))));
+}
+function redrawUpdates() {
+  for (const el of document.querySelectorAll('.upd-block')) el.replaceWith(updatesBlock());
+}
+
+// ---- report a problem: a new GitHub issue with the words filled in, checked by you before it's sent
+function reportBlock() {
+  const text = h('textarea', { class: 'report-text', rows: '4', placeholder: 'What happened? What did you expect?', 'aria-label': 'What happened' });
+  const withLog = h('input', { type: 'checkbox', checked: true });
+  const send = async () => {
+    const what = text.value.trim();
+    if (!what) { text.focus(); toast('Write a few words about what happened first.'); return; }
+    let body = `### What happened\n${what}\n\n### Computer\nCat Key ${S.status.version || '?'} on ${PLAT() === 'mac' ? 'macOS' : 'Windows'}\n`;
+    if (withLog.checked) {
+      const log = await invoke('log_tail', { lines: 40 }).catch(() => '');
+      if (log) body += `\n<details><summary>Cat Key log (what the app did, never what you typed)</summary>\n\n\`\`\`\n${log.slice(-5000)}\n\`\`\`\n</details>\n`;
+    }
+    const title = what.split('\n')[0].slice(0, 80);
+    const url = `https://github.com/${REPO}/issues/new?labels=bug&title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+    invoke('open_link', { url }).then(() => toast('GitHub is open: check it and press “Create”.')).catch((e) => toast(String(e), { kind: 'warn' }));
+  };
+  return h('section', { class: 'about-block' }, h('h3', { text: 'Report a problem' }),
+    h('p', { class: 'hint', text: 'Tell us what went wrong. GitHub opens with your words filled in, so you can check them before sending.' }),
+    text,
+    h('label', { class: 'report-log' }, withLog, 'Add Cat Key’s log (what the app did, never what you typed)'),
+    h('div', {}, h('button', { class: 'btn primary', type: 'button', text: 'Open on GitHub', onclick: send })));
+}
+
 /** Open the About page from anywhere (the top bar, Settings) and bring it into view. */
 function openAbout() {
   if (SETTINGS_OPEN) closeSettings();
@@ -2234,6 +2359,13 @@ function renderAbout() {
         h('span', { class: 'about-ver', text: `Version ${S.status.version || ''}`.trim() }),
         h('p', { class: 'hint', text: 'The all-in-one shortcut manager. Every shortcut of every app in one place, a coach that catches the long way, and a cat that levels up with you. Free.' }),
         h('span', { class: 'about-by' }, 'Built by ', h('b', { text: ME.name })))),
+    h('section', { class: 'about-block' }, h('h3', { text: 'Support Cat Key' }),
+      h('p', { class: 'hint', text: 'Cat Key is free and open source. If it saves you time, buy the cat a coffee.' }),
+      h('div', { class: 'about-links' },
+        link('coffee', 'Ko-fi', 'Tip once or every month', SUPPORT.kofi),
+        link('coin', 'CryptoCoffee', 'Tip in crypto from your wallet', SUPPORT.crypto))),
+    updatesBlock(),
+    reportBlock(),
     h('section', { class: 'about-block' }, h('h3', { text: `Made by ${ME.name}` }),
       h('div', { class: 'about-links' },
         link('link', 'GitHub', '@MasterfullyClaw', ME.github),
@@ -2244,7 +2376,7 @@ function renderAbout() {
         link('star', 'Cat Key on GitHub', 'Code, downloads and the store', `https://github.com/${REPO}`),
         link('sparkle', 'What’s new', 'Every version and what changed', `https://github.com/${REPO}/releases`),
         link('up', 'Share a pack', 'Post your shortcuts to the store', `https://github.com/${REPO}/issues/new?template=share-a-pack.yml`),
-        link('info', 'Report a problem', 'Opens a new issue on GitHub', `https://github.com/${REPO}/issues/new`))),
+        link('info', 'All reported problems', 'Issues on GitHub', `https://github.com/${REPO}/issues`))),
     h('section', { class: 'about-block' }, h('h3', { text: 'Community' }),
       h('p', { class: 'hint about-soon', text: 'A Discord server and Cat Key’s social pages are on the way, and gadgets to go with the app. They’ll show up right here.' })));
   ABOUT_CAT = new Mascot(holder, { size: 104, look: myLook() });

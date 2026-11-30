@@ -223,6 +223,10 @@ export function createMock() {
           return null;
         case 'purr_set':
           return !!args.on;
+        case 'update_check':
+          return { current: '1.11.0', latest: '1.11.0', newer: false };
+        case 'log_tail':
+          return '[2026-11-30 12:00] Cat Key started';
         case 'purr_state':
           return false;
         case 'data_info':

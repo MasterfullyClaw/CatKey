@@ -1195,3 +1195,20 @@ select.field { padding: 0 10px; }
 .cg-recent { display: flex; flex-direction: column; max-height: 240px; overflow-y: auto; padding: 0 0 4px; }
 .cg-recent .hint { padding: 4px 12px 8px; font-size: 12px; }
 .catgpt-page.drop .cg-basket { border-color: var(--ac); box-shadow: 0 0 0 3px var(--acs); }
+
+/* Cat keyboard sounds */
+.ks { display: flex; flex-direction: column; }
+.ks-more.muted { opacity: .45; pointer-events: none; }
+.ks-board { display: flex; flex-direction: column; gap: 5px; margin: 8px 0 6px; align-items: center; }
+.ks-row { display: flex; gap: 5px; }
+.ks-key { min-width: 30px; height: 30px; padding: 0 8px; border-radius: 9px; border: 0; border-bottom: 3px solid var(--capb); background: var(--cap); color: var(--tx); font: 800 12px Nunito, sans-serif; cursor: pointer; }
+.ks-key.wide { min-width: 84px; }
+.ks-key.own { box-shadow: inset 0 0 0 2px var(--ac); }
+.ks-key.on { background: var(--ac); color: var(--aci); }
+.ks-picked { display: flex; align-items: center; gap: 12px; justify-content: center; padding: 6px 0 10px; }
+
+/* Updates and problem reports (About) */
+.upd-block .row-between { gap: 12px; align-items: center; }
+.report-text { width: 100%; box-sizing: border-box; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--tx); padding: 12px; font: inherit; resize: vertical; }
+.report-log { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 700; }
+.report-log input { width: 18px; height: 18px; accent-color: var(--ac); }

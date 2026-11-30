@@ -127,6 +127,46 @@ pub struct Settings {
     /// The app switcher: rest the pointer in a corner and your open windows show up.
     #[serde(default)]
     pub switcher: SwitcherSettings,
+    /// A little cat sound on every key, and soft sounds for copy, paste and friends.
+    #[serde(default)]
+    pub key_sounds: KeySounds,
+    /// Look for a new version once a day and install it while the computer is quiet.
+    #[serde(default = "yes")]
+    pub auto_update: bool,
+}
+
+/// Cat keyboard sounds: each key mews in its own voice; copy, paste, cut, undo, save and
+/// the like get a soft click of their own.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct KeySounds {
+    #[serde(default = "yes")]
+    pub on: bool,
+    /// 0–100; 50 is medium.
+    #[serde(default = "default_key_volume")]
+    pub volume: u32,
+    /// Per key (its key code as text): 0–100, used in place of `volume`. 0 = that key is quiet.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub per_key: std::collections::BTreeMap<String, u32>,
+    /// Copy, paste, cut, undo, redo, save, select all, new and close tab.
+    #[serde(default = "yes")]
+    pub system: bool,
+    /// 0–100; a little under medium.
+    #[serde(default = "default_system_volume")]
+    pub system_volume: u32,
+}
+
+fn default_key_volume() -> u32 {
+    50
+}
+fn default_system_volume() -> u32 {
+    35
+}
+
+impl Default for KeySounds {
+    fn default() -> Self {
+        Self { on: true, volume: default_key_volume(), per_key: Default::default(), system: true, system_volume: default_system_volume() }
+    }
 }
 
 /// The app switcher (off unless chosen).
@@ -142,6 +182,9 @@ pub struct SwitcherSettings {
     /// How long it rests there first, in milliseconds.
     #[serde(default = "default_switch_delay")]
     pub delay_ms: u32,
+    /// A little cat bow peeks out at the spot, so you can see where it is: hover it to open.
+    #[serde(default = "yes")]
+    pub bow: bool,
 }
 
 fn default_spot() -> String {
@@ -153,7 +196,7 @@ fn default_switch_delay() -> u32 {
 
 impl Default for SwitcherSettings {
     fn default() -> Self {
-        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay() }
+        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay(), bow: true }
     }
 }
 
@@ -340,6 +383,8 @@ impl Default for Settings {
             swap_alt_ctrl: false,
             coach_pos: CoachPos::default(),
             sound_parts: Default::default(),
+            key_sounds: Default::default(),
+            auto_update: true,
             dock: DockSettings::default(),
             paws: PawSettings::default(),
             switcher: SwitcherSettings::default(),
