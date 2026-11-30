@@ -41,6 +41,7 @@ body[data-anchor="top-center"] .tip { background: #0B0910; border-color: #2a2333
 .acts .adjust { background: #FF8CC6; color: #2a1020; }
 .acts .adjust:hover { background: #ff9fd0; }
 .acts .ignore { color: #C9BBD9; }
+.acts button[hidden] { display: none; }
 .bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: linear-gradient(90deg, #FF6FAE, #B79CFF); transform-origin: left; }
 .tip.in .bar { animation: drain var(--life, 6s) linear .3s forwards; }
 .tip.hold .bar { animation-play-state: paused; }
@@ -71,6 +72,7 @@ body[data-anchor="top-center"] .tip { background: #0B0910; border-color: #2a2333
   </div>
   <div class="acts">
     <button class="ignore" id="b-ignore" type="button" title="Never show this one again (you can give it back on the Coach page)">Ignore</button>
+    <button class="ignore" id="b-app" type="button" title="No more tips in this app (give it back any time on the Coach page)">Not here</button>
     <button class="dismiss" id="b-dismiss" type="button" title="Hide it for now">Dismiss</button>
     <button class="adjust" id="b-adjust" type="button" title="Make your own shortcut for this, in this app">Adjust</button>
   </div>

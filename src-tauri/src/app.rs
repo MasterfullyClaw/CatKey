@@ -721,12 +721,16 @@ fn ci_keys(app: &AppHandle) {
         let got: Vec<String> = rx.try_iter().collect();
         crate::log(&format!("dock: keys {what}: {}", if got.is_empty() { "nothing came back".into() } else { got.join(" | ") }));
     };
+    hook::diag_set(true);
     crate::commands::start_recording();
     std::thread::sleep(Duration::from_millis(300));
     keys(&[(0xA2, true), (0xA0, true), (0x4B, true), (0x4B, false), (0xA0, false), (0xA2, false)]);
     drain("recording Ctrl+Shift+K");
     keys(&[(0xA4, true), (0x43, true), (0x43, false), (0xA4, false)]);
     drain("pressing Alt+C");
+    let (_, lines) = hook::diag_take();
+    hook::diag_set(false);
+    crate::log(&format!("dock: keys seen by the hook: {}", if lines.is_empty() { "none".into() } else { lines.join(" / ") }));
     app.unlisten(a);
     app.unlisten(b);
     hook::set_test_keys(false);

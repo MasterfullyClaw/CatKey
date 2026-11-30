@@ -515,7 +515,7 @@ fn shot_blocking() -> Result<Item, String> {
 
 fn hide_window(label: &str) {
     if let Some(w) = app().and_then(|a| a.get_webview_window(label)) {
-        let _ = w.hide();
+        crate::shape::hide(&w);
     }
 }
 

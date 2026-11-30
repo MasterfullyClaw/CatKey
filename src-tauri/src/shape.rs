@@ -36,6 +36,20 @@ pub struct Shape {
     r: f64,
 }
 
+/// Hide a window, also one shown "quietly" (without taking the focus) straight through
+/// Windows: the window library never heard it was shown, so its own hide did nothing.
+/// That left the switcher as an invisible ghost over the screen and the recording pill
+/// standing after Stop.
+pub fn hide<R: Runtime>(w: &WebviewWindow<R>) {
+    #[cfg(windows)]
+    if let Ok(h) = w.hwnd() {
+        unsafe {
+            windows_sys::Win32::UI::WindowsAndMessaging::ShowWindow(h.0 as windows_sys::Win32::Foundation::HWND, windows_sys::Win32::UI::WindowsAndMessaging::SW_HIDE);
+        }
+    }
+    let _ = w.hide();
+}
+
 /// Clip the calling window to these shapes; none: nothing shows (nothing to show).
 #[tauri::command]
 pub fn shape_window(window: WebviewWindow, shapes: Vec<Shape>) {

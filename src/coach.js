@@ -49,6 +49,9 @@ function show(p) {
     ? 'Shown when you click something with a shortcut'
     : `${p.appName ? p.appName + ' · ' : ''}saves about ${secs} s${p.times > 1 ? ` · ${p.times}× so far` : ''}`;
   for (const b of document.querySelectorAll('.acts button')) b.disabled = !!p.demo && b.id !== 'b-dismiss';
+  const quiet = document.getElementById('b-app');
+  quiet.hidden = !p.app;
+  quiet.title = `No more tips in ${p.appName || 'this app'} (give it back any time on the Coach page)`;
   tip.style.setProperty('--life', `${LIFE_MS}ms`);
   tip.classList.remove('in', 'out', 'hold');
   void tip.offsetWidth;
@@ -69,6 +72,8 @@ tip.addEventListener('mouseleave', () => {
 });
 document.getElementById('b-dismiss').onclick = () => hide(true);
 document.getElementById('b-ignore').onclick = () => { if (cur && !cur.demo) call('coach_ignore', { id: cur.id }); hide(true); };
+// Quiet for the whole app; it's listed under Ignored on the Coach page, to give back any time.
+document.getElementById('b-app').onclick = () => { if (cur && !cur.demo && cur.app) call('coach_ignore', { id: `${cur.app}|*` }); hide(true); };
 document.getElementById('b-adjust').onclick = () => { if (cur && !cur.demo) call('coach_adjust', { id: cur.id }); hide(true); };
 if (T) {
   T.event.listen('ck://coach-tip', (e) => show(e.payload));

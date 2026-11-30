@@ -404,7 +404,7 @@ fn hide_panel() {
         // Let it fade, unless it opened again meanwhile.
         std::thread::sleep(Duration::from_millis(120));
         if !with(|s| s.open).unwrap_or(false) {
-            let _ = w.hide();
+            crate::shape::hide(&w);
         }
     });
 }

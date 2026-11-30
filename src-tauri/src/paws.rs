@@ -115,7 +115,7 @@ fn worker(app: AppHandle, rx: Receiver<Input>) {
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                 if shown && last.elapsed() > Duration::from_millis(1700) {
                     if let Some(w) = &win {
-                        let _ = w.hide();
+                        crate::shape::hide(w);
                     }
                     shown = false;
                 }
