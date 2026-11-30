@@ -97,6 +97,14 @@ fn own_window_in_front() -> bool {
     }
 }
 static HOOK_OK: AtomicBool = AtomicBool::new(false);
+
+/// For the release check: the hook is installed, and whether Cat Key's own window is in front.
+pub fn hook_ok() -> bool {
+    HOOK_OK.load(Ordering::SeqCst)
+}
+pub fn own_front() -> bool {
+    own_window_in_front()
+}
 /// Treat keys typed by other programs as real key presses (only with `--test-keys`,
 /// so automated tests can drive Cat Key).
 static TEST_KEYS: AtomicBool = AtomicBool::new(false);

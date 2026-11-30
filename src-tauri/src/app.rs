@@ -697,13 +697,19 @@ pub fn run(args: Vec<String>) {
 fn ci_keys(app: &AppHandle) {
     use tauri::Listener;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP};
+    let sent = std::sync::atomic::AtomicU32::new(0);
     let keys = |seq: &[(u16, bool)]| {
         for &(vk, down) in seq {
             let input = INPUT {
                 r#type: INPUT_KEYBOARD,
                 Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: vk, wScan: 0, dwFlags: if down { 0 } else { KEYEVENTF_KEYUP }, time: 0, dwExtraInfo: 0 } },
             };
-            unsafe { SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) };
+            let n = unsafe { SendInput(1, &input, std::mem::size_of::<INPUT>() as i32) };
+            if n == 1 {
+                sent.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            } else {
+                crate::log(&format!("dock: keys SendInput refused (error {})", unsafe { windows_sys::Win32::Foundation::GetLastError() }));
+            }
             std::thread::sleep(Duration::from_millis(40));
         }
     };
@@ -730,6 +736,7 @@ fn ci_keys(app: &AppHandle) {
     drain("pressing Alt+C");
     let (_, lines) = hook::diag_take();
     hook::diag_set(false);
+    crate::log(&format!("dock: keys sent {} of 10, hook installed {}, front window ours {}", sent.load(std::sync::atomic::Ordering::Relaxed), hook::hook_ok(), crate::hook::own_front()));
     crate::log(&format!("dock: keys seen by the hook: {}", if lines.is_empty() { "none".into() } else { lines.join(" / ") }));
     app.unlisten(a);
     app.unlisten(b);
