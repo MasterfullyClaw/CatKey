@@ -91,7 +91,7 @@ Prefer no installer? Grab [the portable exe](https://github.com/MasterfullyClaw/
 1. [Download the disk image](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-mac.dmg), open it and drag **Cat Key** into **Applications**.
 2. Open Cat Key from Applications. The first time, macOS says it can't check the app, because Cat Key isn't notarized by Apple yet. Either:
    - open **System Settings → Privacy & Security**, click **Open Anyway** next to Cat Key, then **Open Anyway** once more in the box that follows; or
-   - if that keeps going round in circles, paste this into **Terminal** and press Return. It removes the "downloaded from the internet" flag from Cat Key only, and opens it:
+   - if that keeps going round in circles, paste this into **Terminal** and press Return. It removes the "downloaded from the internet" flag from Cat Key only, and opens it (Cat Key never does this by itself):
      ```sh
      xattr -dr com.apple.quarantine "/Applications/Cat Key.app" && open "/Applications/Cat Key.app"
      ```
@@ -118,6 +118,10 @@ For other apps that speak MCP, **Copy the setup** gives the JSON, and **Copy for
 ## Make and share packs
 
 Packs are small JSON files. The [library guide](library/README.md) explains the format. To share one, open it in Cat Key and press **Post to the store**: GitHub opens in your browser with the pack filled in (Cat Key never sees your login), and a GitHub Action lists it in everyone's *Library → Community* with your name. ❤️ on a pack's issue is a like; the store re-ranks every hour.
+
+## Is it safe?
+
+Cat Key reads and types key presses, because that's what a shortcut app does, and it isn't code-signed yet, so an antivirus may warn about it. Nothing you type is saved or sent anywhere; there is no account and no telemetry; the program has no network code of its own and only GitHub is ever contacted (for updates and the pack store). Every release is built by GitHub from this code, and you can check any download's fingerprint against the releases page. The details, and how to check for yourself, are in [SECURITY.md](SECURITY.md).
 
 ## Troubleshooting
 

@@ -1163,6 +1163,13 @@ pub fn ci_test() {
     crate::effects::set_settings(&fx);
     std::thread::sleep(Duration::from_millis(1500));
     crate::log(&format!("catgpt: effects after off shown {}", crate::effects::layers() > 0));
+    // The Start menu's apps, read natively (no PowerShell): the test PC has Settings and friends.
+    #[cfg(windows)]
+    {
+        let apps = crate::win::start_apps();
+        let known = apps.iter().filter(|(n, _)| ["settings", "notepad", "calculator", "paint", "file explorer", "command prompt"].contains(&n.to_lowercase().as_str())).count();
+        crate::log(&format!("catgpt: start apps {} (known {}), first id {}", apps.len(), known, apps.first().map(|(_, id)| id.as_str()).unwrap_or("-")));
+    }
     crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top".into(), delay_ms: 150, bow: true });
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: bow shown {}", vis("bow")));

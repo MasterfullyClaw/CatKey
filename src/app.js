@@ -2940,7 +2940,7 @@ async function openPackFrom(p) {
     const url = new URL(p.file, COMMUNITY_INDEX).href;
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status);
-    const { pack, problems } = checkPack(await res.json());
+    const { pack, problems } = checkPack(await res.json(), { keysOnly: true });
     pack.id = p.id;
     openPack(pack, { origin: 'community', problems });
   } catch (e) {
@@ -2959,6 +2959,8 @@ function openPack(pack, { origin = 'builtin', problems = [] } = {}) {
   if (isRemap(pack)) {
     for (const x of items) {
       if (x.s.off || x.it.off) continue;
+      // From outside Cat Key, a shortcut that opens a program or types text is never ticked for you.
+      if (origin !== 'builtin' && (x.it.launch || x.it.text != null)) continue;
       const r = itemRule(pack, x.it);
       if (!inList(r)) sel.add(x.key);
     }
@@ -3002,8 +3004,8 @@ function pkRow(x) {
   const on = sel.has(x.key);
   let to;
   if (r.action.type === 'keys') to = capsEl(r.action.keys, { to: true });
-  else if (r.action.type === 'launch') to = h('span', { class: 'nm', text: `Opens ${appName(r.action.target)}` });
-  else if (r.action.type === 'text') to = h('span', { class: 'nm', text: 'Types text' });
+  else if (r.action.type === 'launch') to = h('span', { class: 'nm', title: r.action.target, text: `Opens ${String(r.action.target).slice(0, 90)}` });
+  else if (r.action.type === 'text') to = h('span', { class: 'nm', title: r.action.text, text: `Types: ${String(r.action.text).slice(0, 60)}` });
   else to = h('span', { class: 'nm', text: 'Does nothing (blocked)' });
   const status = has ? h('span', { class: 'pk-st ok', html: `${icon('check')}<span>In your list</span>` })
     : clash ? h('span', { class: 'pk-st warn', title: `You already use ${K.plain(r.trigger)} for “${ruleName(clash)}”. This one comes in switched off.`, html: `${icon('info')}<span>Keys in use</span>` })
@@ -3256,7 +3258,7 @@ function tidyCombo(str) {
 }
 
 /** Read a pack from anywhere (file, share code, AI answer): keep what's usable, list what isn't. */
-function checkPack(raw) {
+function checkPack(raw, { keysOnly = false } = {}) {
   const problems = [];
   const src = raw && typeof raw === 'object' ? raw : {};
   let sections = Array.isArray(src.sections) ? src.sections : [];
@@ -3276,6 +3278,8 @@ function checkPack(raw) {
       } else {
         x.press = field('press'); if (!x.press) continue;
         if (it.does != null) { x.does = field('does'); if (!x.does) continue; }
+        // Packs from the store may only remap keys: never open a program or type text.
+        else if (keysOnly && (it.launch || it.text != null)) { problems.push(`${at}: store packs can only remap keys, so this one was left out`); continue; }
         else if (it.launch) x.launch = String(it.launch);
         else if (it.text != null) x.text = String(it.text);
         else if (it.block) x.block = true;

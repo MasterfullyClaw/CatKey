@@ -35,7 +35,7 @@ jobs:
       - name: Minify the app's pages for the release (the repo's source stays as it is)
         run: node scripts/protect.mjs
       - name: Build app and installer
-        run: npx tauri build --config src-tauri/tauri.release.json
+        run: npx tauri build --config src-tauri/tauri.release.json -- --locked
       - name: Collect files
         shell: pwsh
         run: |
@@ -112,7 +112,7 @@ jobs:
       - name: Minify the app's pages for the release (the repo's source stays as it is)
         run: node scripts/protect.mjs
       - name: Build the Mac app (Apple Silicon and Intel in one)
-        run: npx tauri build --target universal-apple-darwin --bundles app --config src-tauri/tauri.release.json
+        run: npx tauri build --target universal-apple-darwin --bundles app --config src-tauri/tauri.release.json -- --locked
       - name: Disk image and zip
         run: |
           set -e

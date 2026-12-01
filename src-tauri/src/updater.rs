@@ -1,5 +1,6 @@
-//! Updates: Cat Key looks for a newer release on GitHub (once a day, and when asked),
-//! downloads it and installs it itself, then opens again.
+//! Updates: Cat Key looks for a newer release on GitHub (when it opens, every few hours,
+//! and when asked), downloads it and hands it to its own installer, which shows what it
+//! is doing and opens Cat Key again. No hidden scripts and no command windows.
 //!
 //! No API key and no account: the newest version is read from where GitHub's
 //! "latest release" page redirects to, and the files have fixed names on every release.
@@ -110,51 +111,58 @@ pub fn install(app: &AppHandle) -> Result<(), String> {
 
 #[cfg(windows)]
 fn install_inner(app: &AppHandle) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().ok_or("no folder")?.to_path_buf();
     let installed = dir.join("uninstall.exe").exists();
     let work = work_dir();
-    let script = work.join("update.cmd");
-    let body = if installed {
-        // The installer replaces this copy (same folder, current user) and we start it again.
+    if installed {
+        // Cat Key's own installer does the whole job, in the open: it shows its progress
+        // window (/P), closes this copy, replaces it and opens Cat Key again (/R).
         let setup = work.join("CatKey-Setup-x64.exe");
         download("CatKey-Setup-x64.exe", &setup)?;
-        format!(
-            "@echo off\r\nping -n 3 127.0.0.1 >nul\r\n\"{}\" /S\r\nstart \"\" \"{}\"\r\n",
-            setup.display(),
-            exe.display()
-        )
+        crate::log("update: starting the installer");
+        Command::new(&setup).args(["/P", "/R", "/UPDATE"]).stdin(Stdio::null()).spawn().map_err(|e| format!("couldn't start the installer: {e}"))?;
     } else {
-        // The portable copy: a running .exe can be renamed, so swap the file and start it.
+        // The portable copy: a running .exe can be renamed, so swap the file and start the
+        // new one, which waits for this copy to close and then clears the old file away.
         let fresh = work.join("CatKey-portable-x64.exe");
         download("CatKey-portable-x64.exe", &fresh)?;
-        let old = exe.with_extension("old.exe");
+        let old = old_copy(&exe);
         let _ = std::fs::remove_file(&old);
         std::fs::rename(&exe, &old).map_err(|e| format!("couldn't make room for the new version: {e}"))?;
         if let Err(e) = std::fs::copy(&fresh, &exe) {
             let _ = std::fs::rename(&old, &exe);
             return Err(format!("couldn't put the new version in place: {e}"));
         }
-        format!("@echo off\r\nping -n 3 127.0.0.1 >nul\r\nstart \"\" \"{}\"\r\ndel \"{}\"\r\n", exe.display(), old.display())
-    };
-    std::fs::write(&script, body).map_err(|e| e.to_string())?;
-    crate::log("update: handing over to the new version");
-    Command::new("cmd.exe")
-        .arg("/C")
-        .arg(&script)
-        .creation_flags(0x0800_0000 | 0x0000_0008) // no window, detached
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| e.to_string())?;
+        crate::log("update: handing over to the new version");
+        Command::new(&exe)
+            .args(["--wait-pid", &std::process::id().to_string()])
+            .stdin(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("couldn't start the new version: {e}"))?;
+    }
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(400));
         app.exit(0);
     });
     Ok(())
+}
+
+/// Where the portable copy's previous version waits to be cleared away.
+#[cfg(windows)]
+fn old_copy(exe: &Path) -> PathBuf {
+    exe.with_extension("old.exe")
+}
+
+/// On start: clear away what an update left behind (the previous portable copy, the
+/// downloaded files). Nothing here ever runs again.
+pub fn tidy() {
+    #[cfg(windows)]
+    if let Ok(exe) = std::env::current_exe() {
+        let _ = std::fs::remove_file(old_copy(&exe));
+    }
+    let _ = std::fs::remove_dir_all(std::env::temp_dir().join("CatKeyUpdate"));
 }
 
 #[cfg(target_os = "macos")]
@@ -185,7 +193,6 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         "while kill -0 {pid} 2>/dev/null; do sleep 0.3; done\n\
          rm -rf {old}.previous\n\
          mv {old} {old}.previous && mv {new} {old} && rm -rf {old}.previous || mv {old}.previous {old}\n\
-         xattr -dr com.apple.quarantine {old} 2>/dev/null\n\
          open {old}\n",
         old = q(&bundle),
         new = q(&new_app)
@@ -235,6 +242,7 @@ fn idle_secs() -> u64 {
 pub fn start_background(app: AppHandle) {
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(45));
+        tidy();
         loop {
             let auto = app
                 .try_state::<crate::app::AppState>()

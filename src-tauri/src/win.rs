@@ -789,21 +789,7 @@ fn open_via_page(url: &str) -> Result<(), String> {
 /// An installed app's Start-menu ID, by its name ("ChatGPT", "Claude"): exact name first, then
 /// a name that starts with it. Works for Store apps and ordinary ones alike.
 pub fn start_app_id(names: &[&str]) -> Option<String> {
-    let out = Command::new("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ForEach-Object { $_.Name + \"`t\" + $_.AppID }",
-        ])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()
-        .ok()?;
-    let text = String::from_utf8_lossy(&out.stdout);
-    let rows: Vec<(String, String)> =
-        text.lines().filter_map(|l| l.split_once('\t')).map(|(n, id)| (n.trim().to_lowercase(), id.trim().to_string())).collect();
+    let rows: Vec<(String, String)> = start_apps().into_iter().map(|(n, id)| (n.trim().to_lowercase(), id.trim().to_string())).collect();
     let pick = |ok: &dyn Fn(&str, &str) -> bool| {
         names.iter().find_map(|w| {
             let w = w.to_lowercase();
@@ -811,6 +797,51 @@ pub fn start_app_id(names: &[&str]) -> Option<String> {
         })
     };
     pick(&|n, w| n == w).or_else(|| pick(&|n, w| n.starts_with(w) && !n.contains("uninstall") && !n.contains("code")))
+}
+
+/// Every app in the Start menu as (name, Start-menu ID), read from Windows' own Apps
+/// folder (the list Start itself shows). No other program is started to get it.
+pub fn start_apps() -> Vec<(String, String)> {
+    use windows::core::w;
+    use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, CoUninitialize, IBindCtx, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Shell::{
+        BHID_EnumItems, IEnumShellItems, IShellItem, SHCreateItemFromParsingName, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+    };
+    let mut out = Vec::new();
+    unsafe {
+        let inited = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+        let folder: windows::core::Result<IShellItem> = SHCreateItemFromParsingName(w!("shell:AppsFolder"), None::<&IBindCtx>);
+        if let Ok(folder) = folder {
+            let items: windows::core::Result<IEnumShellItems> = folder.BindToHandler(None::<&IBindCtx>, &BHID_EnumItems);
+            if let Ok(items) = items {
+                // A Start menu has a few hundred entries; stop long before anything odd could loop.
+                for _ in 0..5000 {
+                    let mut one: [Option<IShellItem>; 1] = [None];
+                    let mut got = 0u32;
+                    if items.Next(&mut one, Some(&mut got)).is_err() || got == 0 {
+                        break;
+                    }
+                    let Some(item) = one[0].take() else { break };
+                    let text = |kind| {
+                        item.GetDisplayName(kind).ok().map(|p| {
+                            let t = p.to_string().unwrap_or_default();
+                            CoTaskMemFree(Some(p.0 as *const c_void));
+                            t
+                        })
+                    };
+                    if let (Some(name), Some(id)) = (text(SIGDN_NORMALDISPLAY), text(SIGDN_PARENTRELATIVEPARSING)) {
+                        if !name.is_empty() && !id.is_empty() {
+                            out.push((name, id));
+                        }
+                    }
+                }
+            }
+        }
+        if inited {
+            CoUninitialize();
+        }
+    }
+    out
 }
 
 /// Start an app by its Start-menu ID (through Explorer, so it runs as the user).
@@ -831,10 +862,8 @@ pub fn relaunch_elevated(args: &str) -> Result<(), String> {
 /// From an admin copy: start a normal copy after this one exits.
 pub fn relaunch_unelevated_after_exit() {
     let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
-    let _ = Command::new("cmd")
-        .args(["/c", &format!("ping -n 3 127.0.0.1 >nul & explorer.exe \"{}\"", exe)])
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn();
+    // The new copy waits for this one to close by itself (--wait-pid), so nothing else is needed.
+    let _ = run_as_user(&exe, &format!("--wait-pid {}", std::process::id()));
 }
 
 // ------------------------------------------------------------------- start with Windows
