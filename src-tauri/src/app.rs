@@ -545,6 +545,7 @@ pub fn run(args: Vec<String>) {
             crate::appdock::appdock_taskbar_settings,
             crate::appdock::appdock_system,
             crate::appdock::appdock_status,
+            crate::appdock::appdock_catgpt,
             crate::catstart::catstart_toggle,
             crate::catstart::catstart_hide,
             crate::catstart::catstart_info,

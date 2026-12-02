@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cat Key: the app that makes you use shortcuts</title>
-<meta name="description" content="Cat Key is a shortcut manager and trainer with a cat. Keep every shortcut of every app in one place, learn them with a game, and let the cat catch you when you reach for the mouse. Free for Windows and Mac.">
-<meta property="og:title" content="Cat Key: the app that makes you use shortcuts">
+<title>Cat Key: your desktop, but it's a cat</title>
+<meta name="description" content="Cat Key turns your desktop into a cat: a Cat Taskbar with a blinking Start, Cat Start, Cat Finder, the Cat Island, cat clocks and live wallpapers, plus a shortcut manager and trainer. Keep every shortcut of every app in one place, learn them with a game, and let the cat catch you when you reach for the mouse. Free for Windows and Mac.">
+<meta property="og:title" content="Cat Key: your desktop, but it's a cat">
 <meta property="og:description" content="A shortcut manager and trainer with a cat. Free for Windows and Mac.">
-<meta property="og:image" content="https://masterfullyclaw.github.io/CatKey/screens/shortcuts.jpg">
+<meta property="og:image" content="https://masterfullyclaw.github.io/CatKey/screens/start.jpg">
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="mascot.css">
 <style>
@@ -92,29 +92,96 @@ kbd { min-width: 28px; height: 28px; padding: 0 8px; display: inline-flex; align
 .support .cta { margin-top: 18px; }
 footer { border-top: 1px solid var(--line); padding: 28px 0 44px; color: var(--mu); font-size: 14px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space-between; }
+
+/* ---------- the desktop, as you scroll: the Cat Taskbar, Cat Start, the Cat Island, Cat Finder */
+.show { padding: 46px 0 0; }
+.show-intro { text-align: center; }
+.show-intro h1 { font-size: clamp(40px, 6.4vw, 76px); }
+.show-intro h1 b { color: var(--ac); font-weight: 700; transition: color .45s; }
+.show-intro .lead { max-width: 780px; margin: 14px auto 0; font-size: 20px; color: var(--mu); }
+.track { height: 420vh; position: relative; margin-top: 30px; }
+.stick { position: sticky; top: 64px; height: calc(100vh - 64px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 10px 18px 18px; }
+.screen { position: relative; width: min(1180px, 100%, calc((100vh - 230px) * 16 / 9)); aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #05070d center/cover;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 40px 100px -30px rgba(0,0,0,.9), 0 0 140px -50px var(--ac); container-type: inline-size; }
+.screen > * { position: absolute; pointer-events: none; }
+.screen .desk { inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(calc(1.06 - var(--p, 0) * .06)); transform-origin: 50% 60%; }
+.screen .rain { inset: 0; }
+.screen .isl { left: 33.333%; top: 0; width: 33.333%; transform-origin: 50% 0; }
+.screen .isl.open { opacity: var(--io, 0); transform: scale(calc(.55 + var(--io, 0) * .45)); }
+.screen .isl.rest { opacity: calc(1 - var(--io, 0)); }
+.screen .clock { left: 4%; top: 9%; width: 19%; transition: opacity .3s; opacity: calc(1 - var(--fo, 0) * .8); }
+.screen .bar { left: 50%; bottom: .5%; width: 51%; transform: translate(-50%, calc((1 - var(--to, 1)) * 140%)); }
+.screen .start { left: 50%; bottom: 6.2%; width: 34.4%; opacity: var(--so, 0); transform: translate(-50%, calc((1 - var(--so, 0)) * 12%)) scale(calc(.96 + var(--so, 0) * .04)); transform-origin: 50% 100%;
+  filter: drop-shadow(0 30px 40px rgba(0,0,0,.6)); }
+.screen .finder { left: 9%; top: 11%; width: 58.3%; border-radius: .9cqw; box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 3cqw 6cqw -1.5cqw rgba(0,0,0,.85);
+  opacity: var(--fo, 0); transform: translateY(calc((1 - var(--fo, 0)) * 4cqw)) scale(calc(.94 + var(--fo, 0) * .06)); }
+.screen .pointer { width: 2.2%; left: var(--px, 50%); top: var(--py, 80%); transition: left .25s ease-out, top .25s ease-out; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+.caption { width: min(1180px, 100%); display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 76px; }
+.caption .t { display: flex; flex-direction: column; gap: 2px; }
+.caption .t b { font: 600 26px Fredoka, sans-serif; }
+.caption .t span { color: var(--mu); font-size: 16px; max-width: 720px; }
+.dots { display: flex; gap: 8px; flex: none; }
+.dots i { width: 9px; height: 9px; border-radius: 5px; background: var(--line); transition: background .3s, width .3s; }
+.dots i.on { background: var(--ac); width: 26px; }
+@media (max-width: 720px) { .caption { flex-direction: column; align-items: flex-start; } .caption .t b { font-size: 22px; } .track { height: 340vh; } }
+
+/* ---------- the keyboard that mews */
+.kb { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 26px; border-radius: 26px; background: var(--s1); border: 1px solid var(--line); max-width: 860px; margin: 0 auto; }
+.kb .row { display: flex; gap: 8px; }
+.kb button { width: 54px; height: 54px; border-radius: 12px; border: 0; border-bottom: 4px solid var(--capb); background: var(--cap); color: var(--tx); font: 800 16px Nunito, sans-serif; cursor: pointer; transition: transform .08s, background .15s, border-color .15s; }
+.kb button.wide { width: 300px; }
+.kb button.on { transform: translateY(3px); border-bottom-width: 1px; background: var(--ac); color: var(--aci); }
+.kb .paw-print { position: absolute; pointer-events: none; width: 18px; height: 16px; background: var(--ac); opacity: .9; -webkit-mask: var(--pawm) center/contain no-repeat; mask: var(--pawm) center/contain no-repeat; animation: pawup .9s ease-out forwards; }
+@keyframes pawup { to { transform: translateY(-40px) scale(.6); opacity: 0; } }
+.kb .note { color: var(--mu); font-size: 15px; margin-top: 6px; text-align: center; }
+@media (max-width: 720px) { .kb button { width: 28px; height: 40px; font-size: 12px; border-radius: 8px; } .kb button.wide { width: 160px; } .kb .row { gap: 4px; } }
+:root { --pawm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cellipse cx='12' cy='15.5' rx='5.4' ry='4.6'/%3E%3Ccircle cx='5.2' cy='9.4' r='2.5'/%3E%3Ccircle cx='9.6' cy='4.6' r='2.5'/%3E%3Ccircle cx='14.4' cy='4.6' r='2.5'/%3E%3Ccircle cx='18.8' cy='9.4' r='2.5'/%3E%3C/svg%3E"); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
 <header class="top"><div class="wrap">
   <a class="brand" href="#"><i></i>Cat Key</a>
-  <nav aria-label="Sections"><a href="#what">What it does</a><a href="#see">See it</a><a href="#all">Everything</a><a href="#support">Support</a><a href="https://github.com/MasterfullyClaw/CatKey">GitHub</a></nav>
+  <nav aria-label="Sections"><a href="#desktop">Your desktop</a><a href="#cats">The cats</a><a href="#what">Shortcuts</a><a href="#see">See it</a><a href="#all">Everything</a><a href="#support">Support</a><a href="https://github.com/MasterfullyClaw/CatKey">GitHub</a></nav>
   <button class="mute" id="mute" type="button" aria-label="Sounds on" title="Sounds">🔊</button>
 </div></header>
 
 <main>
-<section class="hero"><div class="wrap">
+<section class="show" id="desktop">
+  <div class="wrap show-intro">
+    <h1>Your desktop, but it's <b>a cat</b>.</h1>
+    <p class="lead">A Cat Taskbar where Start is a blinking cat's eye. Cat Start, Cat Finder, the Cat Island on top, a cat clock that watches your mouse, rainy anime wallpapers. And underneath it all, the app that gets shortcuts into your hands. Free, for Windows and Mac.</p>
+    <div class="cta">
+      <a class="btn primary" data-snd href="https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-Setup-x64.exe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Windows</a>
+      <a class="btn" data-snd href="https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-mac.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Mac</a>
+    </div>
+    <p class="small">Scroll, and watch it open.</p>
+  </div>
+  <div class="track" id="track">
+    <div class="stick">
+      <div class="screen" id="screen">
+        <img class="desk" src="scene/desk.jpg" alt="">
+        <canvas class="rain" id="rain"></canvas>
+        <img class="clock" src="scene/clock.webp" alt="">
+        <img class="finder" src="scene/finder.jpg" alt="">
+        <img class="isl rest" src="scene/island_rest.webp" alt="">
+        <img class="isl open" src="scene/island_open.webp" alt="">
+        <img class="start" src="scene/start.webp" alt="">
+        <img class="bar" src="scene/taskbar.webp" alt="The Cat Taskbar">
+      </div>
+      <div class="caption" aria-live="polite"><div class="t"><b id="cap-t">The Cat Taskbar</b><span id="cap-s"></span></div><div class="dots" id="dots"><i></i><i></i><i></i><i></i><i></i></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="hero" id="cats"><div class="wrap">
   <div class="stage"><div class="glow"></div><span id="bigcat" title="Pet the cat"></span></div>
   <div class="bubble" id="bubble" aria-live="polite">Mrrp! Pick a cat below.</div>
-  <h1>The app that makes you <b>use shortcuts</b>.</h1>
-  <p class="lead">Cat Key keeps every shortcut of every app in one place, teaches them to your hands with a game, and when you reach for the mouse, the cat shows you the keys. Free, for Windows and Mac.</p>
-  <div class="cta">
-    <a class="btn primary" data-snd href="https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-Setup-x64.exe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Windows</a>
-    <a class="btn" data-snd href="https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-mac.dmg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Download for Mac</a>
-  </div>
+  <h1>Forty cats. <b>Pick yours.</b></h1>
+  <p class="lead">Your cat is everywhere in Cat Key: the app, the island, the taskbar's colours, your paw prints, the wallpaper. Slide through them: each one repaints this page.</p>
   <p class="small">Windows 10 and 11 · macOS 11 or later · no account · updates itself</p>
   <div class="slider">
-    <div class="label">Slide through the cats: each one repaints this page</div>
+    <div class="label">Slide through the cats</div>
     <div class="rail" id="rail" role="group" aria-label="Cats"></div>
   </div>
 </div></section>
@@ -128,14 +195,22 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
   </div>
 </div></section>
 
+<section id="keys"><div class="wrap">
+  <div class="sec-title"><h2>The keyboard mews.</h2><p>Every key has its own little cat voice in Cat Key. Type here (or tap the keys) to hear it.</p></div>
+  <div class="kb" id="kb"></div>
+</div></section>
+
 <section id="see"><div class="wrap">
   <div class="sec-title"><h2>See it</h2><p>Straight from the app.</p></div>
   <div class="shots">
+    <div class="shot"><div class="txt"><h3>The Cat Taskbar</h3><p>It takes the Windows taskbar's place. Start is a cat's eye, CatGPT sits beside it, your apps rise in a wave as you slide along, and the network, sound, battery and clock sit at the end. The cat clock on the desktop watches your mouse.</p></div><img src="screens/dock.jpg" alt="The Cat Taskbar and the cat clock" loading="lazy"></div>
+    <div class="shot"><div class="txt"><h3>Cat Start</h3><p>Click the eye or press the Windows key: search, pinned apps, recent files, every app and the power buttons, under a cat's eye that blinks.</p></div><img src="screens/start.jpg" alt="Cat Start" loading="lazy"></div>
+    <div class="shot"><div class="txt"><h3>Cat Finder</h3><p>Your files in black, with cat-eared folders and colour-coded icons. Copy and paste with File Explorer too.</p></div><img src="screens/finder.jpg" alt="Cat Finder" loading="lazy"></div>
+    <div class="shot"><div class="txt"><h3>The Cat Island</h3><p>A notch hanging from the top of your screen: CatGPT, music, a control centre, a little web browser that drops down like a phone, ambience, a shelf and a focus timer.</p></div><img src="screens/island.jpg" alt="The Cat Island" loading="lazy"></div>
+    <div class="shot"><div class="txt"><h3>Live wallpapers</h3><p>Rainy anime scenes with your cat in them, or any picture brought to life with rain, glow and grain.</p></div><img src="screens/wallpaper.jpg" alt="A live wallpaper" loading="lazy"></div>
     <div class="shot"><div class="txt"><h3>Every shortcut, in one place</h3><p>Make one by pressing keys. Use it everywhere or in one app. Turn any of them off with one click, and see how often you use each.</p></div><img src="screens/shortcuts.jpg" alt="Your shortcuts list" loading="lazy"></div>
     <div class="shot"><div class="txt"><h3>Learn them for real</h3><p>Train any app's shortcuts with a game that remembers what you miss, and practise touch typing too.</p></div><img src="screens/train.jpg" alt="Train" loading="lazy"></div>
-    <div class="shot"><div class="txt"><h3>A cat on your desktop</h3><p>The Cat Island keeps what you drop and copy, plays ambience and asks CatGPT. Rest on the paw at the screen's edge to switch apps.</p></div><img src="screens/features.jpg" alt="Features" loading="lazy"></div>
-    <div class="shot"><div class="txt"><h3>Make it yours</h3><p>Moving pointers and a keyboard that mews.</p></div><img src="screens/styling.jpg" alt="Styling" loading="lazy"></div>
-    <div class="shot"><div class="txt"><h3>Ask about your screen</h3><p>Screenshots, drawings and recordings straight to Claude or ChatGPT. Trim and draw on them first.</p></div><img src="screens/catgpt.jpg" alt="CatGPT" loading="lazy"></div>
+    <div class="shot"><div class="txt"><h3>Ask about your screen</h3><p>Screenshots, drawings and recordings straight to Claude, ChatGPT or Gemini. Trim and draw on them first.</p></div><img src="screens/catgpt.jpg" alt="CatGPT" loading="lazy"></div>
     <div class="shot"><div class="txt"><h3>Packs for every app</h3><p>Premiere, Resolve, Blender, Figma, VS Code and many more, with the Mac keys where they differ. Or make your own with AI.</p></div><img src="screens/library.jpg" alt="Library" loading="lazy"></div>
   </div>
 </div></section>
@@ -143,15 +218,20 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
 <section id="all"><div class="wrap">
   <div class="sec-title"><h2>Everything inside</h2></div>
   <div class="grid">
+    <div class="mini-card"><b>Cat Taskbar</b><span>In the Windows taskbar's place, with ears, a tail and a wave.</span></div>
+    <div class="mini-card"><b>Cat Start</b><span>A blinking cat's eye, search, your apps and files.</span></div>
+    <div class="mini-card"><b>Cat Finder</b><span>Your files, in black, with cat icons.</span></div>
+    <div class="mini-card"><b>Cat Island</b><span>CatGPT, music, a control centre and the web, up top.</span></div>
+    <div class="mini-card"><b>Cat clock</b><span>Its eyes follow your mouse. Plus a calendar, a to-do list and more.</span></div>
+    <div class="mini-card"><b>Live wallpapers</b><span>Rainy anime scenes, or your pictures brought to life.</span></div>
     <div class="mini-card"><b>Shortcut Coach</b><span>Catches the long way and shows the keys.</span></div>
     <div class="mini-card"><b>Library</b><span>30 packs, over 1,000 shortcuts.</span></div>
     <div class="mini-card"><b>Cat Warrior</b><span>Ranks, XP, gear and a leaderboard.</span></div>
     <div class="mini-card"><b>Cat keyboard</b><span>Every key mews in its own voice.</span></div>
     <div class="mini-card"><b>Moving pointers</b><span>Cat paw, tail, yarn, fish and more (Windows).</span></div>
     <div class="mini-card"><b>Ambience</b><span>The purr, rain, a fire, waves: mix them to work to.</span></div>
-    <div class="mini-card"><b>App switcher</b><span>Hover the cat bow, pick a window.</span></div>
-    <div class="mini-card"><b>CatGPT</b><span>Your screen to Claude or ChatGPT, fast.</span></div>
-    <div class="mini-card"><b>Editor</b><span>Trim recordings, draw while they play.</span></div>
+    <div class="mini-card"><b>App switcher</b><span>Rest on the paw at the screen's edge, pick a window.</span></div>
+    <div class="mini-card"><b>CatGPT</b><span>Your screen to Claude, ChatGPT or Gemini, fast.</span></div>
     <div class="mini-card"><b>Updates itself</b><span>New versions install while you're away.</span></div>
     <div class="mini-card"><b>Forty cats</b><span>The video cats, the meme cats, or your own.</span></div>
   </div>
@@ -170,5 +250,6 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
 <footer><div class="wrap"><span>Cat Key · built by <a href="https://github.com/MasterfullyClaw">Masterfully</a> · <a href="https://x.com/MasterfullyClaw">X @MasterfullyClaw</a> · MIT licensed · app names belong to their owners.</span><span><a href="https://github.com/MasterfullyClaw/CatKey">GitHub</a> · <a href="https://github.com/MasterfullyClaw/CatKey/releases">What's new</a> · <a href="https://github.com/MasterfullyClaw/CatKey/issues/new?template=share-a-pack.yml">Share a pack</a></span></div></footer>
 
 <script type="module" src="site.js"></script>
+<script type="module" src="scene.js"></script>
 </body>
 </html>

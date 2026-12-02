@@ -226,6 +226,10 @@ bar.addEventListener('contextmenu', (e) => { if (e.target === bar || e.target ==
 
 const sysDo = (what) => invoke('appdock_system', { what }).catch(() => {});
 const startBtn = $('#start');
+const cgptBtn = $('#cgpt');
+cgptBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); invoke('appdock_catgpt').catch(() => {}); });
+cgptBtn.addEventListener('pointerenter', (e) => { if (vertical()) showTip('CatGPT', e.currentTarget); });
+cgptBtn.addEventListener('pointerleave', hideTip);
 startBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); invoke('catstart_toggle').catch(() => sysDo('start')); });
 startBtn.addEventListener('pointerenter', (e) => showTip('Start', e.currentTarget));
 startBtn.addEventListener('pointerleave', hideTip);
