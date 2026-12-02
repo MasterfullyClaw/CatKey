@@ -198,6 +198,53 @@ pub fn set_enabled(app: &AppHandle, enabled: bool) {
     }
 }
 
+/// When a page last reached the app (ms since the app started).
+static PULSE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+fn since_start_ms() -> u64 {
+    static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    T0.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64
+}
+
+/// A page says it can still reach the app (asked for by `watch_answers`).
+#[tauri::command]
+pub fn pulse() {
+    PULSE.store(since_start_ms(), Ordering::SeqCst);
+}
+
+/// Can Cat Key's pages still reach the app? Now and then one of them is asked to say so. If
+/// none can for a minute, the app looks alive (everything still draws and animates) but no
+/// window can open, no setting gets through and no picture loads: the log says so, once when
+/// it stops and once if it comes back.
+fn watch_answers(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut misses = 0u32;
+        let mut stuck = false;
+        loop {
+            std::thread::sleep(Duration::from_secs(20));
+            let Some(w) = ["appdock", "island", "widgets", "main", "dock"].iter().find_map(|l| app.get_webview_window(l)) else {
+                misses = 0;
+                continue;
+            };
+            let asked = since_start_ms();
+            let _ = w.eval("window.__TAURI__ && window.__TAURI__.core.invoke('pulse')");
+            std::thread::sleep(Duration::from_secs(10));
+            if PULSE.load(Ordering::SeqCst) >= asked {
+                if stuck {
+                    crate::log("its pages reach the app again");
+                }
+                misses = 0;
+                stuck = false;
+            } else {
+                misses += 1;
+                if misses == 3 && !stuck {
+                    stuck = true;
+                    crate::log(&format!("Cat Key's pages can't reach the app any more ({} s after it started): windows can't open, settings don't get through and pictures don't load until Cat Key is restarted", asked / 1000));
+                }
+            }
+        }
+    });
+}
+
 pub fn toggle_enabled(app: &AppHandle) {
     let on = app.state::<AppState>().config.lock().unwrap().enabled;
     set_enabled(app, !on);
@@ -461,6 +508,7 @@ pub fn run(args: Vec<String>) {
         .register_uri_scheme_protocol("ckwall", |_ctx, req| crate::wallpaper::serve(&req))
         .manage(state)
         .invoke_handler(tauri::generate_handler![
+            pulse,
             crate::commands::get_state,
             crate::commands::get_status,
             crate::commands::get_stats,
@@ -693,6 +741,7 @@ pub fn run(args: Vec<String>) {
                 crate::updater::start_background(handle.clone());
             }
             crate::catgpt::start(&handle);
+            watch_answers(handle.clone());
             if dock_test {
                 let h = handle.clone();
                 std::thread::spawn(move || {

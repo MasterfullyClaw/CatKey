@@ -867,7 +867,14 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
         if !really_injected {
             if ev.vk == 0x5B || ev.vk == 0x5C {
                 if ev.down {
-                    if !WIN_HELD.swap(true, Ordering::SeqCst) {
+                    // A held key repeats several times a second. A press that comes more than
+                    // a second after the last one is a new press, even if we never saw the
+                    // key let go (it was let go on the lock screen, or over a window that
+                    // runs as administrator while Cat Key doesn't).
+                    static WIN_SEEN: AtomicU32 = AtomicU32::new(0);
+                    let now = GetTickCount();
+                    let stale = now.wrapping_sub(WIN_SEEN.swap(now, Ordering::SeqCst)) > 1200;
+                    if !WIN_HELD.swap(true, Ordering::SeqCst) || stale {
                         WIN_ALONE.store(true, Ordering::SeqCst);
                         WIN_ATE.store(false, Ordering::SeqCst);
                     }

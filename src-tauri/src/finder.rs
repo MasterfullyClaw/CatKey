@@ -277,8 +277,22 @@ fn trash(app: &AppHandle, paths: &[String]) -> Result<(), String> {
 
 // ------------------------------------------------------------------ the window
 
-/// Open Cat Finder (at `path`, or where it was).
+/// Open Cat Finder (at `path`, or where it was). Always from a thread of its own: its button
+/// asks for this from a page, and on Windows a window made while the app is answering a page
+/// never finishes being made, and nothing else reaches the app after that.
 pub fn open(app: &AppHandle, path: Option<String>) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        static OPENING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if OPENING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            return; // a second click while the first is still opening it
+        }
+        open_now(&app, path);
+        OPENING.store(false, std::sync::atomic::Ordering::SeqCst);
+    });
+}
+
+fn open_now(app: &AppHandle, path: Option<String>) {
     if let Some(w) = app.get_webview_window("finder") {
         let _ = w.unminimize();
         let _ = w.show();

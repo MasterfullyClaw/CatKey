@@ -276,15 +276,20 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .menu.traygrid .empty { grid-column: 1 / -1; color: var(--mu); font-size: 12px; padding: 4px 6px 6px; width: 170px; }
 
 /* ---------- lots of apps: the row keeps a sensible length and scrolls (wheel, trackpad,
-   dragging, or resting near its ends); a slim bar shows where you are, only then */
+   dragging, or resting near its ends). Where there's more to scroll to, the icons fade out at
+   that end instead of being cut. The row's box reaches well past the bar on the side the icons
+   rise to (and a little below, for the dots), so neither the fade nor the cut ever trims a
+   risen icon. */
+@property --fa { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fb { syntax: '<length>'; inherits: false; initial-value: 0px; }
 .apps .track { display: flex; align-items: inherit; gap: inherit; flex-direction: inherit; transition: transform .25s var(--ease); }
-.apps.scroll { overflow-x: clip; overflow-y: visible; overflow-clip-margin: 0; position: relative; }
-.left .apps.scroll, .right .apps.scroll { overflow-x: visible; overflow-y: clip; }
+.apps.scroll { overflow-x: clip; overflow-y: visible; overflow-clip-margin: 0; position: relative; transition: --fa .25s ease, --fb .25s ease;
+  padding: 96px 0 14px; margin: -96px 0 -14px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fa), #000 calc(100% - var(--fb)), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 var(--fa), #000 calc(100% - var(--fb)), transparent 100%); }
+.left .apps.scroll, .right .apps.scroll { overflow-x: visible; overflow-y: clip;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--fa), #000 calc(100% - var(--fb)), transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0, #000 var(--fa), #000 calc(100% - var(--fb)), transparent 100%); }
+.left .apps.scroll { padding: 0 96px 0 14px; margin: 0 -96px 0 -14px; }
+.right .apps.scroll { padding: 0 14px 0 96px; margin: 0 -14px 0 -96px; }
 .apps.scroll .track.live { transition: none; }
-.apps .sbar { display: none; }
-.apps.scroll .sbar { display: block; position: absolute; left: 6px; right: 6px; bottom: calc(var(--icon) + 4px); height: 3px; border-radius: 2px; background: rgba(255,255,255,.07); opacity: 0; transition: opacity .25s; pointer-events: none; }
-.apps.scroll .sbar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--ac); box-shadow: 0 0 6px var(--glow); }
-.dock.hover .apps.scroll .sbar, .apps.scroll.moving .sbar { opacity: 1; }
-.left .apps.scroll .sbar, .right .apps.scroll .sbar { left: auto; right: auto; top: 6px; bottom: 6px; width: 3px; height: auto; }
-.left .apps.scroll .sbar { left: calc(var(--icon) + 4px); } .right .apps.scroll .sbar { right: calc(var(--icon) + 4px); }
-.left .apps.scroll .sbar i, .right .apps.scroll .sbar i { left: 0; right: 0; top: auto; bottom: auto; }

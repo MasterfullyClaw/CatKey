@@ -130,7 +130,7 @@ function render() {
     if (s0) el.style.setProperty('--s', s0.toFixed(3));
     track.append(el);
   }
-  appsEl.append(track, h('span', { class: 'sbar', 'aria-hidden': 'true' }, h('i')));
+  appsEl.append(track);
   renderTiles();
   renderSys();
   fitApps();
@@ -139,7 +139,7 @@ function render() {
 
 // ------------------------------------------------------------------ lots of apps: the row scrolls
 
-const scroll = { on: false, off: 0, max: 0, view: 0, edge: 0, raf: 0, idle: 0 };
+const scroll = { on: false, off: 0, max: 0, view: 0, edge: 0, raf: 0 };
 const along = (e) => (vertical() ? e.clientY : e.clientX);
 /** The longest the row of apps may get, so the whole bar stays a sensible length. */
 function appsLimit() {
@@ -173,18 +173,10 @@ function scrollTo(v, live) {
   scroll.off = scroll.on ? Math.max(0, Math.min(scroll.max, v)) : 0;
   track.classList.toggle('live', !!live);
   track.style.transform = scroll.on ? `translate${vertical() ? 'Y' : 'X'}(${(-scroll.off).toFixed(1)}px)` : '';
-  const sb = appsEl.querySelector('.sbar');
-  const thumb = sb?.querySelector('i');
-  if (scroll.on && thumb) {
-    const L = vertical() ? sb.clientHeight : sb.clientWidth;
-    const len = Math.max(16, (L * scroll.view) / (scroll.view + scroll.max));
-    const pos = (L - len) * (scroll.max ? scroll.off / scroll.max : 0);
-    thumb.style[vertical() ? 'height' : 'width'] = `${len.toFixed(1)}px`;
-    thumb.style[vertical() ? 'top' : 'left'] = `${pos.toFixed(1)}px`;
-    appsEl.classList.add('moving');
-    clearTimeout(scroll.idle);
-    scroll.idle = setTimeout(() => appsEl.classList.remove('moving'), 800);
-  }
+  // More apps that way: the icons fade out at that end.
+  const FADE = 38;
+  appsEl.style.setProperty('--fa', scroll.on && scroll.off > 1 ? `${FADE}px` : '0px');
+  appsEl.style.setProperty('--fb', scroll.on && scroll.off < scroll.max - 1 ? `${FADE}px` : '0px');
   kickWave();
   shape.now(300);
 }

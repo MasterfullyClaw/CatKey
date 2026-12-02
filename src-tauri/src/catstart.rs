@@ -101,8 +101,15 @@ fn place(w: &WebviewWindow) {
     let _ = w.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
 }
 
-/// Open it (or close it, if it's open).
+/// Open it (or close it, if it's open). Always from a thread of its own: the Start button
+/// asks for this from its page, and on Windows a window made while the app is answering a
+/// page never finishes being made, and nothing else reaches the app after that (no windows,
+/// no pictures, no settings) until it's restarted.
 pub fn toggle() {
+    std::thread::spawn(toggle_now);
+}
+
+fn toggle_now() {
     let Some(app) = app_handle() else { return };
     if !cfg!(windows) {
         return;
@@ -148,7 +155,7 @@ fn hide_window(w: &WebviewWindow) {
 /// The Windows key, pressed and let go on its own (from the keyboard hook's thread).
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn from_win_key() {
-    std::thread::spawn(toggle);
+    toggle();
 }
 
 // ------------------------------------------------------------------ what it lists

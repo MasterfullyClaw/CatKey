@@ -71,14 +71,21 @@ jobs:
           Start-Sleep -Seconds 2
           # Again with the Cat Dock, a cat walk, a short focus timer, the paws and the app switcher.
           $d = Start-Process -FilePath $exe -ArgumentList '--dock-test' -PassThru
-          Start-Sleep -Seconds 105
+          Start-Sleep -Seconds 150
           if ($d.HasExited) { Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue; throw "Cat Key stopped with the Dock on (exit code $($d.ExitCode))" }
-          "Dock check: still running after 105 s"
+          "Dock check: still running after 150 s"
           Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue
           Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'dock:|switch:|island|appdock|widgets|wallpaper|taskbar|tray|page |coach|catgpt|permissions|shape:|crash|cursor:|key sounds|update' } | ForEach-Object { "::notice title=Windows log::$_" }
           Stop-Process -Id $d.Id -Force
           New-Item -ItemType Directory -Force -Path ci-pictures | Out-Null
           Copy-Item "$env:APPDATA\CatKey\ci\*.jpg" ci-pictures -ErrorAction SilentlyContinue
+          # No release unless Start and Cat Finder open when pressed the way the taskbar presses
+          # them, and the app's pages still reach it (and load pictures) afterwards.
+          $log = Get-Content "$env:APPDATA\CatKey\catkey.log" -Raw
+          foreach ($must in 'Cat Start after the Start button: shown true', 'Cat Finder after its button: shown true', 'after Finder: this page reaches the app', 'after Finder: a picture loaded', 'painting wallpaper: shown true') {
+            if (-not $log.Contains($must)) { throw "The click check failed: the log has no '$must'" }
+          }
+          "Click check passed"
           # The MCP connection AI apps use: a handshake and the list of tools.
           Set-Content -Path mcp-in.txt -Value @('{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}', '{"jsonrpc":"2.0","id":2,"method":"tools/list"}')
           Start-Process -FilePath $exe -ArgumentList '--mcp' -RedirectStandardInput mcp-in.txt -RedirectStandardOutput mcp-out.txt -NoNewWindow -Wait
