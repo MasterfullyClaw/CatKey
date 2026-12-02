@@ -27,7 +27,7 @@ const TEMPLATES = [
 
 function mockStatus(params) {
   return {
-    version: '2.3.0', admin: false, powertoysRunning: params.get('pt') !== '0', firstRun: params.get('first') === '1', configReset: false,
+    version: '2.4.0', admin: false, powertoysRunning: params.get('pt') !== '0', firstRun: params.get('first') === '1', configReset: false,
     configDir: 'C:\\Users\\me\\AppData\\Roaming\\CatKey', problems: {}, engineRunning: params.get('engine') !== '0',
     startup: params.get('startup') || 'on',
     platform: params.get('mac') === '1' ? 'mac' : 'windows',
@@ -54,7 +54,7 @@ export function createMock() {
       launchAtStartup: true, adminMode: false, theme: params.get('theme') || 'dark', skin: params.get('skin') || 'mochi',
       catName: '', sounds: true, pauseHotkey: null, excludedApps: [], hidePowertoysTip: false,
       coach: true, coachChromium: false, coachMuted: [], purrVolume: 45,
-      look: { surface: params.get('surface') || 'black', accent: params.get('accent') || 'cat' }, paws: { on: true, style: 9 }, island: { on: true, style: params.get('island') || 'notch', slim: true },
+      look: { surface: params.get('surface') || 'black', accent: params.get('accent') || 'cat' }, paws: { on: true, style: 9 }, island: { on: true, style: params.get('island') || 'notch', slim: true }, appDock: { on: true, edge: 'bottom', magnify: true, hide: 'maximized', running: true, tiles: true, pinned: [{ path: 'C:\\Windows\\explorer.exe', name: 'File Explorer' }, { path: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', name: 'Google Chrome' }] },
     },
     templates: params.get('mytpl') === '1'
       ? [{ id: 'tmine', name: 'Work laptop', description: '3 shortcuts, saved Nov 20.', builtin: false, rules: rulesFrom(STARTER.slice(0, 3), 'tm') }]

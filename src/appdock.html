@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cat Dock</title>
+<link rel="stylesheet" href="appdock.css">
+</head>
+<body>
+<div id="dock" class="dock bottom" role="toolbar" aria-label="Cat Dock">
+  <div class="bar" id="bar">
+    <span class="ear l" aria-hidden="true"><svg viewBox="0 0 30 23"><path class="o" d="M2.5 23 L11.5 3.5 Q15 -1.4 18.5 3.5 L27.5 23 Z"/><path class="in" d="M8.6 21.6 L13.6 10 Q15 7.8 16.4 10 L21.4 21.6 Z"/></svg></span>
+    <span class="ear r" aria-hidden="true"><svg viewBox="0 0 30 23"><path class="o" d="M2.5 23 L11.5 3.5 Q15 -1.4 18.5 3.5 L27.5 23 Z"/><path class="in" d="M8.6 21.6 L13.6 10 Q15 7.8 16.4 10 L21.4 21.6 Z"/></svg></span>
+    <span class="tail" aria-hidden="true"><svg viewBox="0 0 34 62"><path class="tl" d="M4 58 C4 46 22 46 22 32 C22 20 10 18 12 9 C13.5 3 22 3 24 8"/><path class="tip" d="M13.2 11 C13.5 4 22 3 24 8"/></svg></span>
+    <div class="apps" id="apps"></div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+  <div class="tip-label" id="tip" aria-hidden="true"></div>
+  <div class="menu" id="menu" role="menu" hidden></div>
+  <div class="catch" id="catch" aria-hidden="true"></div>
+</div>
+<script type="module" src="appdock.js"></script>
+</body>
+</html>

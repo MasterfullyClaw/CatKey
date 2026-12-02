@@ -64,6 +64,7 @@ const I = {
   storm: '<path d="M7 14.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 7.1a3.7 3.7 0 0 1 .3 7.4"/><path d="M12.5 12.5 10 17h3.5L11 21.5"/>',
   fire: '<path d="M12 3c.6 3 4.5 5 4.5 9.5a4.5 4.5 0 0 1-9 0c0-2.2 1.1-3.6 2.2-4.6.1 1.8.9 3 2 3.1-.4-3.2-.6-5.6.3-8z"/>',
   wind: '<path d="M3 8.5h10.5a2.75 2.75 0 1 0-2.6-3.6M3 12.5h15a3 3 0 1 1-2.8 4M3 16.5h7"/>',
+  dockbar: '<rect x="2.5" y="13" width="19" height="7.5" rx="3.2"/><rect x="5.5" y="15.2" width="3.2" height="3.2" rx="1"/><rect x="10.4" y="15.2" width="3.2" height="3.2" rx="1"/><rect x="15.3" y="15.2" width="3.2" height="3.2" rx="1"/><path d="M5 13l1.4-3.2L8 13M16 13l1.6-3.2L19 13"/>',
   waves: '<path d="M2.5 10c1.6-1.8 3.2-1.8 4.75 0s3.15 1.8 4.75 0 3.2-1.8 4.75 0 3.15 1.8 4.75 0M2.5 15.5c1.6-1.8 3.2-1.8 4.75 0s3.15 1.8 4.75 0 3.2-1.8 4.75 0 3.15 1.8 4.75 0"/>',
   night: '<path d="M19.5 14.6A7.6 7.6 0 1 1 9.4 4.5a6.1 6.1 0 0 0 10.1 10.1z"/><path d="M17 3.5v3M15.5 5h3"/>',
   purr: '<path d="M4.5 10.5 4 4l4.5 3.2h7L20 4l-.5 6.5"/><path d="M4.5 10.5C4.5 16 7.8 19 12 19s7.5-3 7.5-8.5"/><path d="M9.5 12.5h.01M14.5 12.5h.01M11 15.2q1 .8 2 0"/>',
@@ -492,6 +493,7 @@ const SETTINGS_NAV = [
   ['general', 'General', 'sliders', 'Startup, admin apps, the pause key, nap zones and updates.'],
   ['appearance', 'Appearance', 'palette', 'Your cat, the background and the accent colour that every Cat Key window wears.'],
   ['island', 'Cat Island', 'island', 'A little black notch with cat ears, hanging from the top of your screen: what’s playing, ambience, your shelf, what you copied, the focus timer and how hard your computer works.'],
+  ['appdock', 'Cat Dock', 'dockbar', 'Your apps in a black-glass bar along the bottom of the screen, with a cat’s ears and tail. Slide along it and the icons rise in a wave; the song and the focus timer sit at its end.'],
   ['ambience', 'Ambience', 'waves', 'Sounds to work to: the purr, rain, a storm, a fire, wind, waves and a summer night. Mix as many as you like.'],
   ['switcher', 'App Switcher', 'paw', 'Rest the pointer in a corner, or on the paw, and your open windows show up.'],
   ['pointer', 'Pointer & Paws', 'select', 'Animated pointers, and the paw prints where you click, right-click and scroll.'],
@@ -502,9 +504,9 @@ const SETTINGS_NAV = [
   ['about', 'About', 'info', 'Who makes Cat Key, support, and what’s coming.'],
 ];
 const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
-const PREFS = ['general', 'appearance', 'island', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
+const PREFS = ['general', 'appearance', 'island', 'appdock', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
 /** Things the cat does for you (in the sidebar above the settings). */
-const TOOLS = ['island', 'ambience', 'switcher'];
+const TOOLS = ['island', 'appdock', 'ambience', 'switcher'];
 // Old page names (links, saved views) still land somewhere sensible.
 const VIEW_ALIAS = { settings: 'general', styling: 'appearance', features: 'island', dock: 'island' };
 const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || (view === 'search' ? { id: 'search', pages: [['search']] } : SECTIONS[0]);
@@ -2388,13 +2390,14 @@ function renderSettings() {
     island: ['Cat Island', 'Copies, timer and computer'],
     switcher: ['App switcher'],
     pointer: ['Pointer', 'Paws'],
+    appdock: ['Cat Dock'],
     ambience: ['Ambience'],
     sounds: ['Sounds'],
     data: ['Your shortcuts', 'Your data and backups'],
     checkup: ['Checkup', 'Try a shortcut'],
   };
   const body = $('.drawer-body', d);
-  body.append(updatesBlock('h2'), ...lookSections(), pointerSection(), islandSection(), ambienceSection());
+  body.append(updatesBlock('h2'), ...lookSections(), pointerSection(), islandSection(), appDockSection(), ambienceSection());
   const pageOf = (title) => Object.keys(PAGES).find((k) => PAGES[k].includes(title));
   const q = FIND.trim().toLowerCase();
   // Each section in its page's order, so the pages read top to bottom the same way every time.
@@ -2457,6 +2460,45 @@ function islandSection() {
     settingRow('When it opens', 'The card it opens on: the one you left it on, or always the music.',
       seg('When it opens', is.opensOn, [['last', 'Last card'], ['music', 'Music']], (v) => setIsland({ opensOn: v }))),
     h('p', { class: 'hint', style: { margin: '12px 0 0' }, text: 'Open it, or one of its cards, with a shortcut too: make a shortcut that opens “Cat Island” (Shortcut Manager → New shortcut → Open app → Cat Key tools).' }));
+}
+
+// ---- The Cat Dock: your apps in a bar along an edge of the screen (Windows)
+const appDockNow = () => ({ on: true, edge: 'bottom', pinned: [], magnify: true, hide: 'maximized', running: true, tiles: true, ...(S.config.settings.appDock || {}) });
+const setAppDock = (p) => commitSettings({ appDock: { ...appDockNow(), ...p } });
+function appDockSection() {
+  const d = appDockNow();
+  const mac = PLAT() === 'mac';
+  const seg = (label, cur, opts, fn) => h('div', { class: 'seg soft', role: 'group', 'aria-label': label },
+    ...opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(cur === v), text: l, onclick: () => fn(v) })));
+  const pins = h('div', { class: 'applist' });
+  for (const p of d.pinned || []) {
+    pins.append(h('span', { class: 'appchip' }, appIcon(p.path), p.name || appName(p.path),
+      h('button', { class: 'x', type: 'button', 'aria-label': `Take ${p.name} off the dock`, html: icon('x'), onclick: () => setAppDock({ pinned: d.pinned.filter((x) => x.path !== p.path) }) })));
+  }
+  pins.append(h('button', { class: 'btn dashed', type: 'button', html: `${icon('plus')}<span>Add app</span>`,
+    onclick: (e) => appPicker(e.currentTarget, { title: 'Keep which app on the Cat Dock?', exclude: [],
+      onPick: (a) => { if (!a.path) { toast('Pick an app from the list (Cat Key needs to know where it lives).', { kind: 'warn' }); return; } setAppDock({ pinned: [...(d.pinned || []).filter((x) => x.path.toLowerCase() !== a.path.toLowerCase()), { path: a.path, name: a.name || appName(a.exe) }] }); } }) }));
+  if (mac) {
+    return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Dock', style: { marginBottom: '4px' } }),
+      h('p', { class: 'hint', text: 'The Cat Dock is for Windows: a Mac has its own Dock.' }));
+  }
+  return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Dock', style: { marginBottom: '4px' } }),
+    settingRow('Show the Cat Dock', 'Your apps in a black-glass bar, with a cat’s ears on its ends and a tail hanging off it. Click an app to open it or bring it to the front (clicked again, its next window, or it tucks away). Right-click for more; drag your apps to put them in order.',
+      switchEl(d.on, 'Show the Cat Dock', () => setAppDock({ on: !d.on }))),
+    settingRow('Where', 'Along the bottom of the screen, or upright against the left or right edge.',
+      seg('Where', d.edge, [['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']], (v) => setAppDock({ edge: v }))),
+    settingRow('Tuck it away', d.hide === 'always' ? 'Hidden until you point at the edge of the screen.' : d.hide === 'never' ? 'Always there.' : 'While a window is maximized or a game fills the screen, it slides out of the way. Point at the edge and it comes back.',
+      seg('Tuck it away', d.hide, [['maximized', 'Over full windows'], ['always', 'Always'], ['never', 'Never']], (v) => setAppDock({ hide: v }))),
+    settingRow('The wave', 'Icons rise as the pointer slides along the dock, the one under it most.',
+      switchEl(d.magnify !== false, 'The wave', () => setAppDock({ magnify: d.magnify === false }))),
+    settingRow('Open apps too', 'Apps you have open show up after your own, with a paw print under them. Off: only your apps.',
+      switchEl(d.running !== false, 'Open apps too', () => setAppDock({ running: d.running === false }))),
+    settingRow('Song and timer', 'What’s playing (with play and pause) and a running focus timer, as little tiles at the end of the dock.',
+      switchEl(d.tiles !== false, 'Song and timer', () => setAppDock({ tiles: d.tiles === false }))),
+    h('div', { class: 'setting', style: { display: 'block' } }, h('div', { class: 't1', text: 'Your apps', style: { marginBottom: '8px' } }), pins),
+    h('div', { class: 'row-between', style: { paddingTop: '10px' } },
+      h('span', { class: 'hint', text: 'Want it instead of the taskbar? Let Windows hide the taskbar until you point at it.' }),
+      h('button', { class: 'btn small', type: 'button', text: 'Taskbar settings', onclick: () => invoke('appdock_taskbar_settings').catch((e) => toast(String(e), { kind: 'warn' })) })));
 }
 
 // ---- Ambience: the purr, rain, a storm, a fire, wind, waves and a summer night

@@ -144,6 +144,9 @@ pub struct Settings {
     /// Rain, a storm, a fire, wind, waves and a summer night, mixed with the purr.
     #[serde(default)]
     pub ambience: AmbienceSettings,
+    /// The Cat Dock: a bar of apps along the bottom (or a side) of the screen (Windows).
+    #[serde(default)]
+    pub app_dock: AppDockSettings,
     /// A little cat sound on every key, and soft sounds for copy, paste and friends.
     #[serde(default)]
     pub key_sounds: KeySounds,
@@ -250,6 +253,56 @@ fn default_pointer() -> u32 {
 impl Default for PawSettings {
     fn default() -> Self {
         Self { on: true, cursor: false, style: 9, colors: Vec::new() }
+    }
+}
+
+/// The Cat Dock: your pinned apps and the open ones, in a bar along an edge of the screen.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AppDockSettings {
+    #[serde(default = "yes")]
+    pub on: bool,
+    /// "bottom", "left" or "right".
+    #[serde(default = "dock_bottom")]
+    pub edge: String,
+    /// Apps kept on the dock, in order.
+    #[serde(default)]
+    pub pinned: Vec<DockPin>,
+    /// The wave: icons grow as the pointer slides along.
+    #[serde(default = "yes")]
+    pub magnify: bool,
+    /// When it tucks itself away: "maximized" (a maximized window or a game is in front),
+    /// "always" (until you point at the edge) or "never".
+    #[serde(default = "dock_hide")]
+    pub hide: String,
+    /// Open apps that aren't pinned show up too.
+    #[serde(default = "yes")]
+    pub running: bool,
+    /// The song playing and a running focus timer as little tiles on the dock.
+    #[serde(default = "yes")]
+    pub tiles: bool,
+    /// The starter apps were put on it once (File Explorer and your browser).
+    #[serde(default)]
+    pub seeded: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DockPin {
+    pub path: String,
+    pub name: String,
+}
+
+fn dock_bottom() -> String {
+    "bottom".into()
+}
+fn dock_hide() -> String {
+    "maximized".into()
+}
+
+impl Default for AppDockSettings {
+    fn default() -> Self {
+        Self { on: true, edge: dock_bottom(), pinned: Vec::new(), magnify: true, hide: dock_hide(), running: true, tiles: true, seeded: false }
     }
 }
 
@@ -533,6 +586,7 @@ impl Default for Settings {
             look: LookSettings::default(),
             island: IslandSettings::default(),
             ambience: AmbienceSettings::default(),
+            app_dock: AppDockSettings::default(),
         }
     }
 }
@@ -1242,6 +1296,8 @@ mod tests {
         assert!(cfg.settings.dock.on);
         assert!(!Config::default().settings.dock.on);
         assert_eq!(Config::default().settings.sound_volume, 25);
+        let d = Config::default().settings.app_dock;
+        assert!(d.on && d.edge == "bottom" && d.magnify && d.hide == "maximized" && !d.seeded);
     }
 
     #[test]

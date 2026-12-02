@@ -1,0 +1,436 @@
+//! The Cat Dock: a black-glass bar of apps along the bottom (or a side) of the screen, with
+//! a cat's ears on its ends and a tail hanging off it. Your pinned apps and the ones that
+//! are open, a paw print under each open one, a wave of magnification as the pointer slides
+//! along it, and the song playing and a running focus timer as little tiles. Click an app
+//! to open it or bring it to the front.
+//!
+//! One see-through window along the edge, clipped to the bar itself, so clicks anywhere
+//! else reach the apps underneath. It never takes the keyboard, it stays out of Alt+Tab,
+//! and it tucks itself away while a window is maximized or a game fills the screen (point
+//! at the edge and it comes back). Windows only: a Mac has its own Dock.
+
+use crate::shape::SeeThrough;
+use catkey_core::config::{AppDockSettings, DockPin};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+/// How deep the window is (CSS pixels): the bar, plus room for the icons to grow and the labels.
+const DEPTH: f64 = 168.0;
+
+static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
+static NOW: Mutex<Option<AppDockSettings>> = Mutex::new(None);
+static WATCHING: AtomicBool = AtomicBool::new(false);
+/// What the page last got, so it's only told about changes.
+static LAST: Mutex<Option<(Vec<DockApp>, bool)>> = Mutex::new(None);
+static ICONS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+
+/// One app on the dock: pinned, open, or both.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DockApp {
+    /// The program's path (lower case), or a Store app's window title.
+    pub key: String,
+    pub name: String,
+    pub path: String,
+    pub pinned: bool,
+    /// Its windows, newest first (empty: not open).
+    pub windows: Vec<String>,
+    pub front: bool,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct DockInfo {
+    pub settings: AppDockSettings,
+    pub apps: Vec<DockApp>,
+    pub tucked: bool,
+}
+
+fn app_handle() -> Option<AppHandle> {
+    APP.lock().ok()?.clone()
+}
+
+pub fn settings() -> AppDockSettings {
+    NOW.lock().ok().and_then(|n| n.clone()).unwrap_or_default()
+}
+
+pub fn start(app: &AppHandle, s: &AppDockSettings) {
+    *APP.lock().unwrap() = Some(app.clone());
+    set_settings(s);
+}
+
+pub fn set_settings(s: &AppDockSettings) {
+    let before = NOW.lock().unwrap().replace(s.clone());
+    let Some(app) = app_handle() else { return };
+    if !cfg!(windows) {
+        return;
+    }
+    let _ = app.emit_to("appdock", "ck://appdock-settings", s);
+    let moved = before.as_ref().map(|b| b.edge != s.edge).unwrap_or(true);
+    if s.on {
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            let w = match app2.get_webview_window("appdock") {
+                Some(w) => w,
+                None => match build(&app2) {
+                    Some(w) => w,
+                    None => return,
+                },
+            };
+            if moved || !w.is_visible().unwrap_or(false) {
+                place(&w);
+            }
+            reveal(&w);
+            push(true);
+        });
+        watch();
+    } else if let Some(w) = app.get_webview_window("appdock") {
+        crate::shape::hide(&w);
+    }
+}
+
+fn reveal(w: &WebviewWindow) {
+    #[cfg(windows)]
+    crate::coach::show_quietly(w);
+    #[cfg(not(windows))]
+    let _ = w.show();
+}
+
+fn build(app: &AppHandle) -> Option<WebviewWindow> {
+    let b = WebviewWindowBuilder::new(app, "appdock", WebviewUrl::App("appdock.html".into()))
+        .title("Cat Dock")
+        .inner_size(900.0, DEPTH)
+        .decorations(false)
+        .see_through()
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focused(false)
+        .visible(false);
+    #[cfg(windows)]
+    let b = b.disable_drag_drop_handler();
+    let w = b.build().map_err(|e| crate::log(&format!("cat dock window: {e}"))).ok()?;
+    #[cfg(windows)]
+    {
+        crate::dock_drop::tool_window(&w);
+        if let Ok(h) = w.hwnd() {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE};
+            unsafe {
+                let hwnd = h.0 as windows_sys::Win32::Foundation::HWND;
+                let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE as isize);
+            }
+        }
+    }
+    std::thread::sleep(Duration::from_millis(300));
+    crate::log("cat dock: window ready");
+    Some(w)
+}
+
+/// The main screen's work area (above the taskbar), in physical pixels: (x, y, w, h).
+fn work_area(w: &WebviewWindow) -> Option<(f64, f64, f64, f64, f64)> {
+    let m = w.primary_monitor().ok().flatten().or_else(|| w.current_monitor().ok().flatten())?;
+    let k = m.scale_factor();
+    #[cfg_attr(not(windows), allow(unused_mut))]
+    let (mut x, mut y, mut ww, mut hh) = (m.position().x as f64, m.position().y as f64, m.size().width as f64, m.size().height as f64);
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Foundation::{POINT, RECT};
+        use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+        let mon = MonitorFromPoint(POINT { x: (x + 1.0) as i32, y: (y + 1.0) as i32 }, MONITOR_DEFAULTTOPRIMARY);
+        let mut mi: MONITORINFO = std::mem::zeroed();
+        mi.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(mon, &mut mi) != 0 {
+            let r: RECT = mi.rcWork;
+            x = r.left as f64;
+            y = r.top as f64;
+            ww = (r.right - r.left) as f64;
+            hh = (r.bottom - r.top) as f64;
+        }
+    }
+    Some((x, y, ww, hh, k))
+}
+
+/// Along the chosen edge of the main screen's work area, the full length of it.
+pub fn place(w: &WebviewWindow) {
+    let Some((x, y, ww, hh, k)) = work_area(w) else { return };
+    let d = DEPTH * k;
+    let (px, py, pw, ph) = match settings().edge.as_str() {
+        "left" => (x, y, d, hh),
+        "right" => (x + ww - d, y, d, hh),
+        _ => (x, y + hh - d, ww, d),
+    };
+    let _ = w.set_size(PhysicalSize::new(pw.round() as u32, ph.round() as u32));
+    let _ = w.set_position(PhysicalPosition::new(px.round() as i32, py.round() as i32));
+}
+
+/// The dock's apps: pinned first (in your order), then the other open ones (oldest first, so
+/// they don't jump around).
+fn apps(s: &AppDockSettings) -> Vec<DockApp> {
+    #[cfg(windows)]
+    let wins = crate::win::switch_windows();
+    #[cfg(not(windows))]
+    let wins: Vec<crate::switcher::SwitchItem> = Vec::new();
+    let key_of = |path: &str, title: &str| if path.is_empty() { title.to_string() } else { path.to_lowercase() };
+    let mut out: Vec<DockApp> = s
+        .pinned
+        .iter()
+        .map(|p| DockApp { key: p.path.to_lowercase(), name: p.name.clone(), path: p.path.clone(), pinned: true, windows: Vec::new(), front: false })
+        .collect();
+    let mut opened: Vec<DockApp> = Vec::new();
+    for w in &wins {
+        let key = key_of(&w.path, &w.app);
+        if let Some(a) = out.iter_mut().find(|a| a.key == key) {
+            a.windows.push(w.id.clone());
+            a.front |= w.front;
+        } else if s.running {
+            if let Some(a) = opened.iter_mut().find(|a| a.key == key) {
+                a.windows.push(w.id.clone());
+                a.front |= w.front;
+            } else {
+                opened.push(DockApp { key, name: w.app.clone(), path: w.path.clone(), pinned: false, windows: vec![w.id.clone()], front: w.front });
+            }
+        }
+    }
+    // Switch order is newest first; the dock keeps open apps in a steady order by name.
+    opened.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out.extend(opened);
+    out
+}
+
+/// Should the dock tuck itself away right now (a maximized window or a game in front)?
+fn should_tuck(s: &AppDockSettings) -> bool {
+    #[cfg(windows)]
+    unsafe {
+        match s.hide.as_str() {
+            "never" => false,
+            "always" => true,
+            _ => crate::island::maximized_in_front() || crate::coach::full_screen_app(),
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = s;
+        false
+    }
+}
+
+/// Tell the page what's on the dock, if it changed (or `force`).
+fn push(force: bool) {
+    let s = settings();
+    let list = apps(&s);
+    let tuck = should_tuck(&s);
+    let changed = {
+        let mut last = LAST.lock().unwrap();
+        let same = last.as_ref().map(|(l, t)| *l == list && *t == tuck).unwrap_or(false);
+        *last = Some((list.clone(), tuck));
+        !same
+    };
+    if changed || force {
+        if let Some(app) = app_handle() {
+            let _ = app.emit_to("appdock", "ck://appdock", DockInfo { settings: s, apps: list, tucked: tuck });
+        }
+    }
+}
+
+fn watch() {
+    if WATCHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::Builder::new()
+        .name("catkey-appdock".into())
+        .spawn(|| loop {
+            std::thread::sleep(Duration::from_millis(700));
+            if !settings().on {
+                continue;
+            }
+            push(false);
+        })
+        .ok();
+}
+
+// ------------------------------------------------------------------ commands
+
+#[tauri::command]
+pub fn appdock_info() -> DockInfo {
+    let s = settings();
+    let apps = apps(&s);
+    let tucked = should_tuck(&s);
+    DockInfo { settings: s, apps, tucked }
+}
+
+/// An app's icon (PNG data URL), from its program, or from its window for Store apps.
+#[tauri::command]
+pub async fn appdock_icon(path: String, window: Option<String>) -> Option<String> {
+    let key = if path.is_empty() { format!("w:{}", window.clone().unwrap_or_default()) } else { path.to_lowercase() };
+    if let Some(i) = ICONS.lock().ok().and_then(|m| m.as_ref().and_then(|m| m.get(&key).cloned())) {
+        return Some(i);
+    }
+    let got = tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        {
+            if !path.is_empty() {
+                crate::win::icon_data_url(&path)
+            } else {
+                window.and_then(|w| crate::win::window_icon(&w))
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (path, window);
+            None::<String>
+        }
+    })
+    .await
+    .ok()
+    .flatten()?;
+    if let Ok(mut m) = ICONS.lock() {
+        m.get_or_insert_with(HashMap::new).insert(key, got.clone());
+    }
+    Some(got)
+}
+
+/// A click on an app: open it, bring it to the front, or (already in front) the next of its
+/// windows, or tuck it away when it has only one. Returns what happened: "opened",
+/// "front", "next", "min" or an error.
+#[tauri::command]
+pub async fn appdock_click(key: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = settings();
+        let list = apps(&s);
+        let a = list.into_iter().find(|a| a.key == key).ok_or("That app isn't on the dock any more.")?;
+        #[cfg(windows)]
+        {
+            if a.windows.is_empty() {
+                if a.path.is_empty() {
+                    return Err("Can't open that one from here.".into());
+                }
+                crate::win::launch(&a.path, "")?;
+                return Ok("opened".into());
+            }
+            if a.front {
+                if a.windows.len() > 1 {
+                    // The newest is in front: go to the one that's been waiting longest.
+                    let next = a.windows.last().cloned().unwrap_or_default();
+                    crate::win::switch_to(&next, false);
+                    return Ok("next".into());
+                }
+                minimize(&a.windows[0]);
+                return Ok("min".into());
+            }
+            crate::win::switch_to(&a.windows[0], false);
+            Ok("front".into())
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = a;
+            Err("The Cat Dock is for Windows.".into())
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[cfg(windows)]
+fn minimize(id: &str) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_MINIMIZE};
+    if let Ok(h) = id.parse::<usize>() {
+        unsafe { ShowWindow(h as windows_sys::Win32::Foundation::HWND, SW_MINIMIZE) };
+    }
+}
+
+/// Right-click → "Open a new window": start the program again.
+#[tauri::command]
+pub fn appdock_new(path: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        crate::win::launch(&path, "")
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        Err("The Cat Dock is for Windows.".into())
+    }
+}
+
+/// Right-click → "Close": ask each of the app's windows to close (they can still ask to save).
+#[tauri::command]
+pub fn appdock_close(key: String) {
+    let s = settings();
+    if let Some(a) = apps(&s).into_iter().find(|a| a.key == key) {
+        #[cfg(windows)]
+        for w in &a.windows {
+            crate::win::switch_close(w);
+        }
+        #[cfg(not(windows))]
+        let _ = a;
+    }
+}
+
+/// Keep an app on the dock, or take it off; or move a pinned app to a new place.
+#[tauri::command]
+pub fn appdock_pin(app: AppHandle, path: String, name: String, pin: bool, at: Option<usize>) {
+    if path.is_empty() {
+        return;
+    }
+    let state = app.state::<crate::app::AppState>();
+    let mut cfg = state.config.lock().unwrap().clone();
+    let pins = &mut cfg.settings.app_dock.pinned;
+    let key = path.to_lowercase();
+    let was = pins.iter().position(|p| p.path.to_lowercase() == key);
+    let item = was.map(|i| pins.remove(i)).unwrap_or(DockPin { path, name });
+    if pin {
+        let i = at.unwrap_or(pins.len()).min(pins.len());
+        pins.insert(i, item);
+    }
+    if let Ok(cfg) = crate::app::apply_config(&app, cfg) {
+        let _ = app.emit("ck://settings", &cfg.settings);
+    }
+}
+
+/// The dock's own settings button: Cat Key on the Cat Dock page.
+#[tauri::command]
+pub fn appdock_open_settings(app: AppHandle) {
+    crate::app::show_main(&app);
+    let _ = app.emit_to("main", "ck://goto", "appdock");
+}
+
+/// "Hide the taskbar" lives in Windows' own settings: open that page.
+#[tauri::command]
+pub fn appdock_taskbar_settings() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        crate::win::open_url("ms-settings:taskbar")
+    }
+    #[cfg(not(windows))]
+    {
+        Err("That's a Windows setting.".into())
+    }
+}
+
+/// First start: a few apps everyone has, so the dock isn't empty.
+pub fn starter_pins() -> Vec<DockPin> {
+    #[cfg(windows)]
+    {
+        let mut out = Vec::new();
+        let win = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
+        out.push(DockPin { path: format!("{win}\\explorer.exe"), name: "File Explorer".into() });
+        let apps = crate::win::installed_apps();
+        for want in ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "arc.exe"] {
+            if let Some(a) = apps.iter().find(|a| a.exe.eq_ignore_ascii_case(want)) {
+                out.push(DockPin { path: a.path.clone(), name: a.name.clone() });
+                break;
+            }
+        }
+        out
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
+}

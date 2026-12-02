@@ -15,7 +15,8 @@
     "rec",
     "paws",
     "glass-*",
-    "island"
+    "island",
+    "appdock"
   ],
   "permissions": [
     "core:default",

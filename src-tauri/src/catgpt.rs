@@ -1185,6 +1185,12 @@ pub fn ci_test() {
     // 2.1: the Cat Island sits at the top centre, clipped to itself; the music card reads Windows' media list.
     crate::log(&format!("catgpt: island shown {} music {}", vis("island"), crate::media::media_now().map(|m| m.title).unwrap_or_else(|| "none".into())));
     ci_picture("island");
+    // 2.4: the Cat Dock along the bottom, with File Explorer and the browser on it.
+    crate::appdock::set_settings(&catkey_core::config::AppDockSettings { pinned: crate::appdock::starter_pins(), seeded: true, ..Default::default() });
+    std::thread::sleep(Duration::from_secs(3));
+    let d = crate::appdock::appdock_info();
+    crate::log(&format!("catgpt: appdock shown {} apps {} open {}", vis("appdock"), d.apps.len(), d.apps.iter().filter(|a| !a.windows.is_empty()).count()));
+    ci_picture("appdock");
     crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into() });
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: bow shown {}", vis("bow")));

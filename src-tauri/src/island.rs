@@ -195,7 +195,7 @@ fn watch() {
 /// Is the window in front maximized on the main screen (where the island hangs)? Then its
 /// tabs and title bar sit right under the island, so the island keeps to a thin strip.
 #[cfg(windows)]
-unsafe fn maximized_in_front() -> bool {
+pub unsafe fn maximized_in_front() -> bool {
     use windows_sys::Win32::Foundation::POINT;
     use windows_sys::Win32::Graphics::Gdi::{MonitorFromPoint, MonitorFromWindow, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY};
     use windows_sys::Win32::System::Threading::GetCurrentProcessId;

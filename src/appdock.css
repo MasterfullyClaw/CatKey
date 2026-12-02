@@ -1,0 +1,136 @@
+/* The Cat Dock: a black-glass bar of apps with a cat's ears and tail. Drawn for the bottom
+   edge; .left and .right turn the bar upright against that edge. */
+
+@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Geist Mono'; src: url('assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+
+:root { --ac: #FF8CC6; --act: #FFC6E2; --acs: rgba(255,140,198,.16); --glow: rgba(255,140,198,.35);
+  --glass: rgba(12,12,14,.86); --line: rgba(255,255,255,.1); --tx: #F5F5F6; --mu: #9B9BA3; --s2: #1A1A1E; --s3: #26262B;
+  --icon: 48px; --spring: cubic-bezier(.34,1.42,.64,1); --ease: cubic-bezier(.22,1,.36,1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; cursor: default;
+  font: 500 12.5px/1.3 Geist, 'Segoe UI', system-ui, sans-serif; color: var(--tx); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+:focus { outline: none; }
+
+.dock { position: absolute; inset: 0; }
+
+/* ---------- the bar */
+.bar { position: absolute; display: flex; align-items: flex-end; gap: 6px; padding: 8px 10px; border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 40%), var(--glass);
+  box-shadow: inset 0 0 0 1px var(--line), inset 0 1px 0 rgba(255,255,255,.08), 0 18px 40px -14px rgba(0,0,0,.8), 0 0 50px -24px var(--glow);
+  transition: transform .5s var(--spring), opacity .3s; }
+.bottom .bar { left: 50%; bottom: 8px; height: calc(var(--icon) + 16px); transform: translateX(-50%); }
+/* the bar keeps its height; a growing icon rises out of it */
+.left .bar, .right .bar { flex-direction: column; align-items: flex-start; top: 50%; transform: translateY(-50%); }
+.left .bar { left: 8px; width: calc(var(--icon) + 20px); }
+.right .bar { right: 8px; align-items: flex-end; width: calc(var(--icon) + 20px); }
+/* tucked away: only a thin catch strip along the edge is left; point at it and the bar comes back */
+.bottom.tucked .bar { transform: translate(-50%, calc(100% + 24px)); }
+.left.tucked .bar { transform: translate(calc(-100% - 24px), -50%); }
+.right.tucked .bar { transform: translate(calc(100% + 24px), -50%); }
+.catch { position: absolute; display: none; background: rgba(0,0,0,.012); }
+.tucked .catch { display: block; }
+.bottom .catch { left: 50%; bottom: 0; width: 360px; height: 6px; transform: translateX(-50%); }
+.left .catch { left: 0; top: 50%; width: 6px; height: 360px; transform: translateY(-50%); }
+.right .catch { right: 0; top: 50%; width: 6px; height: 360px; transform: translateY(-50%); }
+
+.apps, .tiles { display: flex; align-items: flex-end; gap: 6px; }
+.left .apps, .right .apps, .left .tiles, .right .tiles { flex-direction: column; align-items: inherit; }
+.tiles:empty { display: none; }
+
+/* ---------- an app: its icon grows with the wave; a paw print under it while it's open */
+.app { position: relative; width: calc(var(--icon) * var(--s, 1)); height: calc(var(--icon) * var(--s, 1)); flex: none;
+  display: flex; align-items: center; justify-content: center; border-radius: 13px; }
+.app img, .app .ph { width: 100%; height: 100%; display: block; object-fit: contain; pointer-events: none; filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+.app .ph { border-radius: 26%; background: var(--s3); color: var(--mu); display: flex; align-items: center; justify-content: center; font: 650 calc(18px * var(--s, 1)) Geist, sans-serif; }
+.app:active img, .app:active .ph { transform: scale(.9); transition: transform .1s; }
+.app .run { position: absolute; width: 9px; height: 8px; background: var(--ac); opacity: .5;
+  -webkit-mask: var(--paw) center/contain no-repeat; mask: var(--paw) center/contain no-repeat; }
+.app.front .run { opacity: 1; filter: drop-shadow(0 0 4px var(--glow)); }
+.bottom .app .run { bottom: -8px; left: 50%; margin-left: -4.5px; }
+.left .app .run { right: -9px; top: 50%; margin-top: -4px; transform: rotate(-90deg); }
+.right .app .run { left: -9px; top: 50%; margin-top: -4px; transform: rotate(90deg); }
+:root { --paw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cellipse cx='12' cy='15.5' rx='5.4' ry='4.6'/%3E%3Ccircle cx='5.2' cy='9.4' r='2.5'/%3E%3Ccircle cx='9.6' cy='4.6' r='2.5'/%3E%3Ccircle cx='14.4' cy='4.6' r='2.5'/%3E%3Ccircle cx='18.8' cy='9.4' r='2.5'/%3E%3C/svg%3E"); }
+/* opening: a little pounce (crouch, leap, land) */
+.app.pounce img, .app.pounce .ph { animation: pounce .9s var(--ease) 2; transform-origin: 50% 100%; }
+@keyframes pounce { 0% { transform: none; } 18% { transform: scale(1.12, .8); } 45% { transform: translateY(-22px) scale(.94, 1.08); } 70% { transform: translateY(0) scale(1.08, .9); } 100% { transform: none; } }
+.left .app.pounce img, .left .app.pounce .ph { animation-name: pounce-x; transform-origin: 0 50%; }
+.right .app.pounce img, .right .app.pounce .ph { animation-name: pounce-xr; transform-origin: 100% 50%; }
+@keyframes pounce-x { 0% { transform: none; } 18% { transform: scale(.8, 1.12); } 45% { transform: translateX(22px) scale(1.08, .94); } 70% { transform: translateX(0) scale(.9, 1.08); } 100% { transform: none; } }
+@keyframes pounce-xr { 0% { transform: none; } 18% { transform: scale(.8, 1.12); } 45% { transform: translateX(-22px) scale(1.08, .94); } 70% { transform: translateX(0) scale(.9, 1.08); } 100% { transform: none; } }
+.app.dragging { opacity: .35; }
+
+/* between pinned and open apps: a little column of paw prints */
+.sep { flex: none; display: flex; align-items: center; justify-content: center; }
+.bottom .sep { width: 10px; height: var(--icon); flex-direction: column; gap: 4px; }
+.left .sep, .right .sep { height: 10px; width: var(--icon); gap: 4px; }
+.sep i { width: 6px; height: 5px; background: var(--mu); opacity: .45; -webkit-mask: var(--paw) center/contain no-repeat; mask: var(--paw) center/contain no-repeat; }
+
+/* ---------- the song and the timer, as little tiles */
+.tile { flex: none; height: var(--icon); display: flex; align-items: center; gap: 8px; padding: 0 10px 0 6px; border-radius: 14px; background: rgba(255,255,255,.05); box-shadow: inset 0 0 0 1px var(--line); }
+.left .tile, .right .tile { width: var(--icon); height: auto; flex-direction: column; padding: 6px 0; }
+.tile .art { width: 36px; height: 36px; border-radius: 9px; background: var(--s3) center/cover; flex: none; box-shadow: 0 6px 14px -6px rgba(0,0,0,.6); }
+.tile .txt { display: flex; flex-direction: column; min-width: 0; max-width: 130px; }
+.left .tile .txt, .right .tile .txt { display: none; }
+.tile .txt b { font-weight: 650; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .txt span { color: var(--mu); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .pp { width: 28px; height: 28px; border-radius: 14px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--tx); color: #000; transition: transform .2s var(--spring); }
+.tile .pp:hover { transform: scale(1.08); }
+.tile .pp svg { width: 14px; height: 14px; fill: currentColor; }
+.tile .ring { width: 34px; height: 34px; flex: none; }
+.tile .ring circle { fill: none; stroke-width: 4; }
+.tile .ring .tr { stroke: var(--s3); }
+.tile .ring .dn { stroke: var(--ac); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 1s linear; }
+.tile .time { font: 650 13px 'Geist Mono', monospace; color: var(--act); }
+.left .tile .time, .right .tile .time { font-size: 10px; }
+
+/* ---------- cat ears on the bar's ends; they flick now and then */
+.ear { position: absolute; width: 26px; height: 20px; z-index: -1; transition: transform .45s var(--spring); }
+.ear svg { width: 100%; height: 100%; display: block; overflow: visible; transform-origin: 50% 100%; }
+.ear .o { fill: #0C0C0E; stroke: var(--line); stroke-width: 1; }
+.ear .in { fill: var(--ac); opacity: .55; }
+.bottom .ear { top: -15px; }
+.bottom .ear.l { left: 16px; transform: rotate(-14deg); }
+.bottom .ear.r { right: 16px; transform: rotate(14deg); }
+.left .ear, .right .ear { width: 20px; height: 26px; }
+.left .ear { right: -15px; } .right .ear { left: -15px; }
+.left .ear.l, .right .ear.l { top: 16px; } .left .ear.r, .right .ear.r { bottom: 16px; }
+.left .ear svg { transform: rotate(90deg); } .right .ear svg { transform: rotate(-90deg); }
+.left .ear svg, .right .ear svg { width: 26px; height: 20px; margin: 3px 0 0 -3px; transform-origin: 50% 50%; }
+.ear.flick svg { animation: flick .6s ease-in-out; }
+@keyframes flick { 0%, 100% { transform: none; } 30% { transform: rotate(-16deg) scaleY(.9); } 62% { transform: rotate(8deg); } }
+.left .ear.flick svg { animation-name: flick-l; } .right .ear.flick svg { animation-name: flick-r; }
+@keyframes flick-l { 0%, 100% { transform: rotate(90deg); } 30% { transform: rotate(74deg) scaleY(.9); } 62% { transform: rotate(98deg); } }
+@keyframes flick-r { 0%, 100% { transform: rotate(-90deg); } 30% { transform: rotate(-74deg) scaleY(.9); } 62% { transform: rotate(-98deg); } }
+.dock:not(.hover) .bar:hover .ear svg { transform: scaleY(1.1); }
+
+/* the tail, hanging off the far end and curling up; it swishes now and then, and while you
+   slide along the dock it follows the wave */
+.tail { position: absolute; width: 30px; height: 54px; z-index: -1; transform-origin: 4px 52px; animation: swish 7s ease-in-out infinite; pointer-events: none; }
+.bottom .tail { right: -20px; bottom: 6px; }
+.left .tail, .right .tail { bottom: -50px; left: calc(50% - 4px); transform: scaleY(-1); transform-origin: 50% 50%; }
+
+.tail svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.tail .tl { fill: none; stroke: #0C0C0E; stroke-width: 7; stroke-linecap: round; }
+.tail .tip { fill: none; stroke: var(--ac); stroke-width: 7; stroke-linecap: round; opacity: .8; }
+@keyframes swish { 0%, 72%, 100% { rotate: 0deg; } 78% { rotate: -12deg; } 84% { rotate: 8deg; } 90% { rotate: -4deg; } 95% { rotate: 2deg; } }
+.dock.hover .tail { animation: wag 1.6s ease-in-out infinite; }
+@keyframes wag { 0%, 100% { rotate: -5deg; } 50% { rotate: 7deg; } }
+
+/* ---------- the name above an app, in a little bubble */
+.tip-label { position: absolute; padding: 5px 10px; border-radius: 9px; background: rgba(12,12,14,.94); box-shadow: inset 0 0 0 1px var(--line), 0 8px 20px -8px rgba(0,0,0,.7);
+  font-weight: 600; font-size: 12px; white-space: nowrap; opacity: 0; transform: translateY(4px); transition: opacity .15s, transform .2s var(--ease); pointer-events: none; }
+.tip-label.on { opacity: 1; transform: none; }
+
+/* ---------- right-click menu */
+.menu { position: absolute; min-width: 190px; padding: 6px; border-radius: 13px; background: rgba(14,14,16,.97); box-shadow: inset 0 0 0 1px var(--line), 0 18px 40px -12px rgba(0,0,0,.85); }
+.menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: left; font-size: 12.5px; }
+.menu button:hover { background: var(--s2); }
+.menu button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--mu); }
+.menu hr { border: 0; height: 1px; background: var(--line); margin: 5px 4px; }
+.menu .hd { padding: 6px 10px 4px; color: var(--mu); font: 600 10.5px 'Geist Mono', monospace; letter-spacing: .06em; text-transform: uppercase; }
+
+.calm .tail, .calm .ear svg, .calm .app img, .calm .app .ph { animation: none !important; }
+.calm .bar { transition: transform .2s ease; }
+@media (prefers-reduced-motion: reduce) { .tail, .ear svg, .app img, .app .ph { animation: none !important; } }

@@ -168,6 +168,7 @@ pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
     crate::switcher::set_settings(&awake.switcher);
     // The island isn't a keyboard thing: it stays while the cat naps (music, the shelf).
     crate::island::set_settings(&cfg.settings.island);
+    crate::appdock::set_settings(&cfg.settings.app_dock);
     crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds, cfg.settings.sound_volume);
     crate::ambience::configure(&cfg.settings.ambience, cfg.settings.purr_volume);
     if old.settings.launch_at_startup != cfg.settings.launch_at_startup
@@ -389,7 +390,16 @@ pub fn run(args: Vec<String>) {
     win::opt_out_of_power_throttling_for_process();
     let dir = config_dir();
     let _ = std::fs::create_dir_all(&dir);
-    let (cfg, first_run, config_reset, upgraded) = load_config(&dir);
+    let (mut cfg, first_run, config_reset, upgraded) = load_config(&dir);
+    let mut seeded_now = false;
+    // The Cat Dock starts with File Explorer and your browser on it, once.
+    if !cfg.settings.app_dock.seeded {
+        if cfg.settings.app_dock.pinned.is_empty() {
+            cfg.settings.app_dock.pinned = crate::appdock::starter_pins();
+        }
+        cfg.settings.app_dock.seeded = true;
+        seeded_now = true;
+    }
 
     if autostart && !cfg.settings.launch_at_startup {
         // Started by a leftover startup entry after the user turned it off.
@@ -402,7 +412,7 @@ pub fn run(args: Vec<String>) {
         // We were started by the user, so we may hand the foreground to the first copy.
         win::allow_any_foreground();
     }
-    if (first_run || upgraded) && !second {
+    if (first_run || upgraded || seeded_now) && !second {
         // Save the starter set (or an upgrade) once, so it isn't offered again after the user changes it.
         if let Err(e) = save_config_file(&dir, &cfg) {
             crate::log(&format!("couldn't save config.json: {e}"));
@@ -521,6 +531,14 @@ pub fn run(args: Vec<String>) {
             crate::island::island_vitals,
             crate::island::island_catgpt,
             crate::island::island_open_catgpt,
+            crate::appdock::appdock_info,
+            crate::appdock::appdock_icon,
+            crate::appdock::appdock_click,
+            crate::appdock::appdock_new,
+            crate::appdock::appdock_close,
+            crate::appdock::appdock_pin,
+            crate::appdock::appdock_open_settings,
+            crate::appdock::appdock_taskbar_settings,
             crate::ambience::ambience_state,
             crate::ambience::ambience_set,
             crate::ambience::ambience_volume,
@@ -609,6 +627,7 @@ pub fn run(args: Vec<String>) {
             crate::switcher::start(&handle, &coach_settings.switcher);
             crate::ambience::start(&handle);
             crate::island::start(&handle, &settings.island);
+            crate::appdock::start(&handle, &settings.app_dock);
             if !cfg!(debug_assertions) {
                 crate::updater::start_background(handle.clone());
             }
