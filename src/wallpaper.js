@@ -58,8 +58,10 @@ async function show() {
         if (S.key !== key) { live.stop(); return; }
         S.live = live;
         if (S.paused) S.live.pause();
+        invoke('page_log', { msg: `picture on: ${kind}:${name}` }).catch(() => {});
       } catch (e) {
         console.error('living picture', e);
+        invoke('page_log', { msg: `picture failed: ${kind}:${name}: ${e}` }).catch(() => {});
         canvas.remove();
         still(url);
       }

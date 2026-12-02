@@ -1325,6 +1325,97 @@ pub fn ci_test() {
     }
     let apps = detect_apps();
     crate::log(&format!("catgpt: apps {}", apps.iter().map(|a| format!("{}={}", a.id, a.installed)).collect::<Vec<_>>().join(" ")));
+    #[cfg(windows)]
+    ci_clicks();
+}
+
+/// The release check only: the Cat Taskbar's Start and Cat Finder buttons pressed the way the
+/// page presses them (a command sent from the page, not a call from this thread), and after
+/// each one: does the app still answer, do its pages still reach it, do pictures still load?
+/// Every question here has a time limit, so an app that stopped answering can't stop the check.
+#[cfg(windows)]
+fn ci_clicks() {
+    use std::sync::mpsc::channel;
+    let Some(a) = app() else { return };
+    let answers = |what: &str| -> bool {
+        let (tx, rx) = channel();
+        let a2 = a.clone();
+        std::thread::spawn(move || {
+            let (tx2, rx2) = channel();
+            let _ = a2.run_on_main_thread(move || {
+                let _ = tx2.send(());
+            });
+            let _ = tx.send(rx2.recv_timeout(Duration::from_secs(3)).is_ok());
+        });
+        let ok = rx.recv_timeout(Duration::from_secs(4)).unwrap_or(false);
+        crate::log(&format!("catgpt: clicks: after {what}, the app answers {ok}"));
+        ok
+    };
+    let shown = |label: &'static str| -> String {
+        let (tx, rx) = channel();
+        let a2 = a.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(a2.get_webview_window(label).map(|w| w.is_visible().unwrap_or(false)));
+        });
+        match rx.recv_timeout(Duration::from_secs(3)) {
+            Ok(Some(v)) => format!("shown {v}"),
+            Ok(None) => "no window".into(),
+            Err(_) => "no answer in 3 s".into(),
+        }
+    };
+    let page = |label: &str, js: &str| {
+        if let Some(w) = a.get_webview_window(label) {
+            let _ = w.eval(js);
+        }
+    };
+    // Each page says whether it can still reach the app, and whether a picture still loads.
+    let pulse = |tag: &str| {
+        for label in ["main", "appdock"] {
+            page(label, &format!("(() => {{ const I = window.__TAURI__.core.invoke; I('page_log', {{ msg: 'clicks: {tag}: this page reaches the app' }}); const im = new Image(); im.onload = () => I('page_log', {{ msg: 'clicks: {tag}: a picture loaded' }}); im.onerror = () => I('page_log', {{ msg: 'clicks: {tag}: a picture did NOT load' }}); im.src = 'assets/wall/moonroof.jpg?' + Date.now(); }})()"));
+        }
+    };
+    pulse("before");
+    std::thread::sleep(Duration::from_secs(2));
+    // The Start button with no Cat Start window yet (as on the first click after starting).
+    if let Some(w) = a.get_webview_window("catstart") {
+        let _ = w.destroy();
+    }
+    std::thread::sleep(Duration::from_secs(2));
+    crate::log(&format!("catgpt: clicks: Cat Start before the click: {}", shown("catstart")));
+    page("appdock", "window.__TAURI__.core.invoke('catstart_toggle')");
+    std::thread::sleep(Duration::from_secs(6));
+    let ok1 = answers("the Start button");
+    crate::log(&format!("catgpt: clicks: Cat Start after the Start button: {}", shown("catstart")));
+    ci_picture("click-start");
+    pulse("after Start");
+    std::thread::sleep(Duration::from_secs(2));
+    page("appdock", "window.__TAURI__.core.invoke('catstart_hide')");
+    // The Cat Finder button.
+    page("appdock", "window.__TAURI__.core.invoke('appdock_finder')");
+    std::thread::sleep(Duration::from_secs(6));
+    let ok2 = answers("the Cat Finder button");
+    crate::log(&format!("catgpt: clicks: Cat Finder after its button: {}", shown("finder")));
+    ci_picture("click-finder");
+    pulse("after Finder");
+    std::thread::sleep(Duration::from_secs(2));
+    if ok1 && ok2 {
+        if let Some(f) = a.get_webview_window("finder") {
+            let _ = f.close();
+        }
+        // One of our paintings as the wallpaper.
+        crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings { on: true, source: "art:moon".into(), ..Default::default() });
+        if let Some(m) = a.get_webview_window("main") {
+            let _ = m.minimize();
+        }
+        std::thread::sleep(Duration::from_secs(7));
+        crate::log(&format!("catgpt: clicks: painting wallpaper: {}", shown("wallpaper")));
+        ci_picture("wallpaper-art");
+        crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings::default());
+        if let Some(m) = a.get_webview_window("main") {
+            let _ = m.unminimize();
+        }
+    }
+    crate::log("catgpt: clicks: done");
 }
 
 /// The release check only: the same round dot in four see-through windows made four ways,
