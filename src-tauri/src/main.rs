@@ -10,7 +10,6 @@ mod catgpt;
 mod commands;
 mod dock;
 mod keysound;
-mod effects;
 mod updater;
 #[cfg(windows)]
 mod dock_drop;

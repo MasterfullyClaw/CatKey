@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 /// 2 = 1.0.2: Alt+T (new tab) joined the starter set; user templates.
 /// 3 = 1.2.0: cat sounds are on by default.
-pub const CONFIG_VERSION: u32 = 5;
+pub const CONFIG_VERSION: u32 = 6;
 
 fn yes() -> bool {
     true
@@ -127,67 +127,15 @@ pub struct Settings {
     /// The app switcher: rest the pointer in a corner and your open windows show up.
     #[serde(default)]
     pub switcher: SwitcherSettings,
+    /// How every Cat Key window looks: the surface and the accent colour.
+    #[serde(default)]
+    pub look: LookSettings,
     /// A little cat sound on every key, and soft sounds for copy, paste and friends.
     #[serde(default)]
     pub key_sounds: KeySounds,
     /// Look for a new version once a day and install it while the computer is quiet.
     #[serde(default = "yes")]
     pub auto_update: bool,
-    /// Retro screen effects over the whole desktop (off until chosen).
-    #[serde(default)]
-    pub effects: EffectsSettings,
-}
-
-/// Retro screen effects (from Phosphor): one master switch and strength, and a switch
-/// (and at most one slider) for each part. Everything is off until chosen.
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct EffectsSettings {
-    #[serde(default)]
-    pub on: bool,
-    /// 0–100: scales every part at once.
-    #[serde(default = "fx_strength")]
-    pub strength: u32,
-    /// The curved-glass edge (always centred).
-    #[serde(default = "yes")]
-    pub curve_on: bool,
-    #[serde(default = "fx_mid")]
-    pub curve: u32,
-    /// Scan lines and the phosphor grille.
-    #[serde(default = "yes")]
-    pub crt_on: bool,
-    #[serde(default = "fx_mid")]
-    pub crt: u32,
-    /// "none", "amber", "green", "sepia", "cool", "warm" or "mono".
-    #[serde(default = "fx_none")]
-    pub color: String,
-    /// Still film grain.
-    #[serde(default)]
-    pub grain_on: bool,
-    #[serde(default = "fx_grain")]
-    pub grain: u32,
-    /// A glowing lens that follows the pointer.
-    #[serde(default)]
-    pub portal: bool,
-}
-
-fn fx_strength() -> u32 {
-    60
-}
-fn fx_mid() -> u32 {
-    50
-}
-fn fx_grain() -> u32 {
-    30
-}
-fn fx_none() -> String {
-    "none".into()
-}
-
-impl Default for EffectsSettings {
-    fn default() -> Self {
-        Self { on: false, strength: fx_strength(), curve_on: true, curve: fx_mid(), crt_on: true, crt: fx_mid(), color: fx_none(), grain_on: false, grain: fx_grain(), portal: false }
-    }
 }
 
 /// Cat keyboard sounds: each key mews in its own voice; copy, paste, cut, undo, save and
@@ -255,12 +203,12 @@ impl Default for SwitcherSettings {
     }
 }
 
-/// Paw prints and the paw pointer (both off unless chosen).
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+/// Paw prints (on by default) and the paw pointer (off unless chosen).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PawSettings {
-    /// Little paw prints where you click, scroll and drag, fading at once.
-    #[serde(default)]
+    /// Little paw prints where you click, scroll and drag, fading at once. On by default.
+    #[serde(default = "yes")]
     pub on: bool,
     /// The pointer becomes a cat paw (Windows).
     #[serde(default)]
@@ -271,6 +219,44 @@ pub struct PawSettings {
     /// The paws' colours, from the cat you picked: fur, outline, toe beans (CSS colours).
     #[serde(default)]
     pub colors: Vec<String>,
+}
+
+impl Default for PawSettings {
+    fn default() -> Self {
+        Self { on: true, cursor: false, style: 0, colors: Vec::new() }
+    }
+}
+
+/// How Cat Key looks, chosen in two independent parts: the surface behind everything
+/// and the accent colour (the cat's own, unless one is picked).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LookSettings {
+    /// "black" (the default), "graphite", "tinted", "light" or "auto".
+    #[serde(default = "default_surface")]
+    pub surface: String,
+    /// "cat" = the cat's own colour, or a colour like "#FF8CC6".
+    #[serde(default = "default_accent")]
+    pub accent: String,
+    /// The accent in use right now (written by the window), for the parts drawn natively.
+    #[serde(default)]
+    pub ac: String,
+    /// Calmer motion: no bounces or springs.
+    #[serde(default)]
+    pub reduce_motion: bool,
+}
+
+fn default_surface() -> String {
+    "black".into()
+}
+fn default_accent() -> String {
+    "cat".into()
+}
+
+impl Default for LookSettings {
+    fn default() -> Self {
+        Self { surface: default_surface(), accent: default_accent(), ac: String::new(), reduce_motion: false }
+    }
 }
 
 /// The Cat Dock's settings.
@@ -443,10 +429,10 @@ impl Default for Settings {
             sound_parts: Default::default(),
             key_sounds: Default::default(),
             auto_update: true,
-            effects: Default::default(),
             dock: DockSettings::default(),
             paws: PawSettings::default(),
             switcher: SwitcherSettings::default(),
+            look: LookSettings::default(),
         }
     }
 }
@@ -768,10 +754,12 @@ impl Config {
             changed = true;
         }
         if self.version < 5 {
-            // 1.13.2: the screen effects are drawn a new way; everyone starts with them off,
-            // so nobody opens Cat Key to a screen they can't read.
-            self.settings.effects.on = false;
-            self.settings.effects.portal = false;
+            changed = true;
+        }
+        if self.version < 6 {
+            // 2.0: the black look for everyone, and paw prints on by default.
+            self.settings.look = LookSettings::default();
+            self.settings.paws.on = true;
             changed = true;
         }
         changed
@@ -1093,15 +1081,20 @@ mod tests {
     }
 
     #[test]
-    fn screen_effects_start_off_once() {
-        // 1.13.2: whatever an older Cat Key had, the retro screen starts off once.
-        let mut cfg: Config = serde_json::from_str(r#"{"version":4,"settings":{"effects":{"on":true,"portal":true}}}"#).unwrap();
+    fn two_point_oh_is_black_with_paws() {
+        let mut cfg: Config = serde_json::from_str(r#"{"version":5,"settings":{"paws":{"on":false}}}"#).unwrap();
         assert!(cfg.migrate());
-        assert!(!cfg.settings.effects.on && !cfg.settings.effects.portal);
-        // Switched on after that, it stays on.
-        let mut cfg: Config = serde_json::from_str(r#"{"version":5,"settings":{"effects":{"on":true}}}"#).unwrap();
+        assert_eq!(cfg.settings.look.surface, "black");
+        assert_eq!(cfg.settings.look.accent, "cat");
+        assert!(cfg.settings.paws.on);
+        // Turned off after that, they stay off.
+        let mut cfg: Config = serde_json::from_str(r#"{"version":6,"settings":{"paws":{"on":false},"look":{"surface":"light"}}}"#).unwrap();
         assert!(!cfg.migrate());
-        assert!(cfg.settings.effects.on);
+        assert!(!cfg.settings.paws.on);
+        assert_eq!(cfg.settings.look.surface, "light");
+        // A brand-new setup starts black, with paws.
+        let fresh = Config::default();
+        assert!(fresh.settings.paws.on && fresh.settings.look.surface == "black");
     }
 
     #[test]
@@ -1112,7 +1105,7 @@ mod tests {
         cfg.normalize();
         assert!(cfg.settings.dock.on);
         // Switched off after that, it stays off.
-        let mut cfg: Config = serde_json::from_str(r#"{"version":5,"settings":{"dock":{"on":false}}}"#).unwrap();
+        let mut cfg: Config = serde_json::from_str(r#"{"version":6,"settings":{"dock":{"on":false}}}"#).unwrap();
         assert!(!cfg.migrate());
         assert!(!cfg.settings.dock.on);
         // A brand-new setup has it on.

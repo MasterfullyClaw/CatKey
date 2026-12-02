@@ -1,12 +1,13 @@
 // The shortcut coach's tip window: shows the tip Rust sends, waits while the pointer is
 // on it, and hides itself. Ignore = never again, Dismiss = for now, Adjust = make your own.
 import * as K from './keys.js';
-import { paletteVars, applyVars } from './theme.js';
-// The tip wears the cat's colours (always its dark side: tips float over anything).
+import { applyVars, lookVars } from './theme.js';
+// The tip wears the app's look: the same surface and accent as every other Cat Key window
+// (a light surface still gets dark tips: they float over anything).
 function dress() {
   let u = {};
   try { u = JSON.parse(localStorage.getItem('catkey.ui.now') || 'null') || {}; } catch { /* default colours */ }
-  const v = paletteVars(u.pal, true);
+  const v = u.vars?.['--surf'] === 'light' || u.surface === 'light' ? lookVars(u.vars?.['--ac'], 'black') : (u.vars || null);
   applyVars(document.documentElement, v);
   document.documentElement.style.setProperty('--edge', v ? v['--line'] : '');
   if (!v) document.documentElement.style.removeProperty('--edge');

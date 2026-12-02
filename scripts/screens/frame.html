@@ -1,14 +1,16 @@
 <!doctype html><html><head><meta charset="utf-8"><style>
 @font-face { font-family: Fredoka; src: url(fredoka.woff2); font-weight: 300 700; }
-@font-face { font-family: Nunito; src: url(nunito.woff2); font-weight: 200 1000; }
+@font-face { font-family: Geist; src: url(geist.woff2); font-weight: 100 900; }
+@font-face { font-family: 'Geist Mono'; src: url(geist-mono.woff2); font-weight: 100 900; }
 html,body{margin:0}
-body{width:1600px;height:1080px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;font-family:Nunito,sans-serif;color:#F7F0FB;
-background: radial-gradient(1200px 700px at 20% 0%, var(--a1) , transparent 60%), radial-gradient(900px 600px at 100% 100%, var(--a2), transparent 60%), #120E18;}
-h1{margin:0;font:600 58px Fredoka,sans-serif;letter-spacing:.2px;text-align:center}
-p{margin:-18px 0 0;font-size:24px;color:#CFC3DE;font-weight:600;text-align:center;max-width:1200px}
-.win{width:1280px;height:800px;border-radius:22px;overflow:hidden;box-shadow:0 40px 90px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);transform:scale(.9);transform-origin:top center;margin-bottom:-80px}
+body{width:1600px;height:1080px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;font-family:Geist,sans-serif;color:#F5F5F6;
+background: radial-gradient(900px 520px at 50% -10%, var(--a1), transparent 70%), #000;}
+.eb{font:500 15px 'Geist Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--a1t);margin-bottom:-14px}
+h1{margin:0;font:700 60px/1.05 Geist,sans-serif;letter-spacing:-.03em;text-align:center}
+p{margin:-14px 0 0;font-size:22px;color:#A1A1AA;font-weight:450;text-align:center;max-width:1150px}
+.win{width:1280px;height:800px;border-radius:20px;overflow:hidden;box-shadow:0 40px 100px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.1),0 0 120px -30px var(--a1);transform:scale(.9);transform-origin:top center;margin-bottom:-80px}
 .win img{width:1280px;height:800px;display:block}
 </style></head><body>
-<h1 id="t"></h1><p id="s"></p><div class="win"><img id="i"></div>
-<script>const q=new URLSearchParams(location.search);document.getElementById('t').textContent=q.get('t');document.getElementById('s').textContent=q.get('s');document.getElementById('i').src='raw/'+q.get('i')+'.png';document.body.style.setProperty('--a1',q.get('a1')||'#5b2a4a');document.body.style.setProperty('--a2',q.get('a2')||'#2a2a5b');</script>
+<div class="eb" id="e"></div><h1 id="t"></h1><p id="s"></p><div class="win"><img id="i"></div>
+<script>const q=new URLSearchParams(location.search);document.getElementById('t').textContent=q.get('t');document.getElementById('s').textContent=q.get('s');document.getElementById('e').textContent=q.get('e')||'Cat Key 2.0';document.getElementById('i').src='raw/'+q.get('i')+'.png';const a=q.get('a')||'#FF8CC6';document.body.style.setProperty('--a1',a+'55');document.body.style.setProperty('--a1t',a);</script>
 </body></html>

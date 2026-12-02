@@ -1,7 +1,7 @@
-// Colours for the whole app from the cat you picked. The house cats keep their classic
-// themes (classes in styles.css); every other cat brings a palette: an accent colour and
-// the hue of the surfaces. Each window (main, Dock, switcher, walk, CatGPT) paints itself
-// from the same variables, so they all change together.
+// Colours for the whole app. Two choices, made separately: the surface (pure black by
+// default, graphite, tinted by the cat, or light) and the accent (the cat's own colour, or
+// one you pick). Each window (main, Dock, switcher, walk, CatGPT, coach notes, the paw
+// handle) paints itself from the same variables, so switching cats recolours everything.
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -62,7 +62,7 @@ export function paletteVars(pal, dark) {
   return v;
 }
 
-export const PALETTE_KEYS = ['--bg', '--s1', '--s2', '--s3', '--line', '--tx', '--mu', '--cap', '--capb', '--ac', '--acs', '--act', '--aci'];
+export const PALETTE_KEYS = ['--bg', '--s1', '--s2', '--s3', '--line', '--tx', '--mu', '--cap', '--capb', '--ac', '--acs', '--act', '--aci', '--glow'];
 
 /** Put a palette on an element (or take it off again with null). */
 export function applyVars(el, vars) {
@@ -71,4 +71,43 @@ export function applyVars(el, vars) {
     if (vars && vars[k]) el.style.setProperty(k, vars[k]);
     else el.style.removeProperty(k);
   }
+}
+
+/** Each house cat's accent; every other cat brings its own palette. */
+export const HOUSE_ACCENT = { mochi: '#FF8CC6', kuro: '#B79CFF', tora: '#FFA963', sora: '#6EC3FF' };
+export const SURFACES = [['black', 'Black'], ['graphite', 'Graphite'], ['tinted', 'Cat tint'], ['light', 'Light']];
+
+function hueOf(hex) {
+  const [r, g, b] = rgb(hex).map((v) => v / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (!d) return 0;
+  const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+
+/**
+ * Every colour a window needs, from an accent and a surface.
+ * surface: "black" | "graphite" | "tinted" | "light" ("auto" is resolved before this).
+ * pal: the cat's palette (for the tint's hue), optional.
+ */
+export function lookVars(ac, surface, pal = null) {
+  if (!HEX.test(ac || '')) ac = HOUSE_ACCENT.mochi;
+  let v;
+  if (surface === 'light' || surface === 'tinted') {
+    const p = { ac, h: pal?.h ?? hueOf(ac), s: pal?.s ?? 22 };
+    v = paletteVars(p, surface === 'tinted');
+    v['--surf'] = surface;
+  } else {
+    const g = surface === 'graphite';
+    v = g
+      ? { '--bg': '#141416', '--s1': '#1B1B1E', '--s2': '#232327', '--s3': '#2B2B30', '--line': '#2F2F34', '--tx': '#F3F3F5', '--mu': '#A1A1AA', '--cap': '#26262A', '--capb': '#0C0C0E' }
+      : { '--bg': '#000000', '--s1': '#0B0B0C', '--s2': '#151517', '--s3': '#1E1E21', '--line': '#232326', '--tx': '#F5F5F6', '--mu': '#9B9BA3', '--cap': '#18181B', '--capb': '#000000' };
+    v['--ac'] = ac;
+    v['--acs'] = rgba(ac, 0.16);
+    v['--act'] = readable(mix(ac, '#ffffff', 0.3), v['--s1'], 6, '#ffffff');
+    v['--aci'] = contrast(ac, '#FFFFFF') >= 4.5 ? '#FFFFFF' : readable(mix(ac, '#000000', 0.82), ac, 5, '#000000');
+    v['--surf'] = surface;
+  }
+  v['--glow'] = rgba(ac, 0.35);
+  return v;
 }

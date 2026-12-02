@@ -2,36 +2,46 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Cat bow</title>
+<title>Cat paw</title>
 <style>
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; cursor: pointer; }
-/* The bow is drawn for the top edge; the box turns it to face whichever edge it sits on. */
-#box { position: fixed; left: 50%; top: 50%; width: 64px; height: 34px; margin: -17px 0 0 -32px; }
+/* The paw is drawn reaching down from the top edge; the box turns it to face whichever edge it sits on. */
+#box { position: fixed; left: 50%; top: 50%; width: 60px; height: 46px; margin: -23px 0 0 -30px; }
 body.bottom #box { transform: rotate(180deg); }
-body.left #box { transform: rotate(-90deg); }
-body.right #box { transform: rotate(90deg); }
-#bow { position: absolute; left: 0; top: 0; width: 64px; height: 34px; transform: translateY(-12px); transition: transform .28s cubic-bezier(.34,1.56,.64,1); filter: drop-shadow(0 2px 3px rgba(40,10,30,.35)); }
-body:hover #bow, body.peek #bow { transform: translateY(-2px) rotate(-4deg); }
-body:hover #bow .knot { animation: wiggle .5s ease-in-out 2; transform-origin: 32px 16px; }
-@keyframes wiggle { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-9deg); } 70% { transform: rotate(9deg); } }
-@media (prefers-reduced-motion: reduce) { #bow { transition: none; } body:hover #bow .knot { animation: none; } }
+body.left #box { transform: rotate(-90deg); width: 46px; height: 60px; margin: -30px 0 0 -23px; }
+body.right #box { transform: rotate(90deg); width: 46px; height: 60px; margin: -30px 0 0 -23px; }
+body.left #paw, body.right #paw { left: -7px; top: 7px; }
+/* Resting, only the toe beans peek out; hover and the paw reaches in with a little bap. */
+#paw { position: absolute; left: 0; top: 0; width: 60px; height: 46px; transform: translateY(-19px); transition: transform .34s cubic-bezier(.34,1.56,.64,1); filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+body:hover #paw, body.peek #paw { transform: translateY(-1px); }
+body:hover #paw .pad { animation: bap .6s cubic-bezier(.34,1.56,.64,1) 1; transform-origin: 30px 8px; }
+body:hover #paw .beans { animation: beans 1.2s ease-in-out .5s infinite; transform-origin: 30px 33px; }
+@keyframes bap { 0% { transform: rotate(0); } 35% { transform: rotate(-10deg) translateY(2px); } 70% { transform: rotate(6deg); } 100% { transform: rotate(0); } }
+@keyframes beans { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+body.calm #paw { transition: transform .2s ease; }
+body.calm:hover #paw .pad, body.calm:hover #paw .beans { animation: none; }
+@media (prefers-reduced-motion: reduce) { #paw { transition: none; } body:hover #paw .pad, body:hover #paw .beans { animation: none; } }
 </style>
 </head>
 <body class="top">
 <div id="box" aria-hidden="true">
-  <svg id="bow" viewBox="0 0 64 34">
-    <g class="knot">
-      <!-- the two loops -->
-      <path id="l" d="M32 17 C24 8 8 2 5 9 C2 16 6 27 14 27 C21 27 27 22 32 17 Z" fill="#FF8CC6" stroke="#7A2350" stroke-width="2.2" stroke-linejoin="round"/>
-      <path id="r" d="M32 17 C40 8 56 2 59 9 C62 16 58 27 50 27 C43 27 37 22 32 17 Z" fill="#FF8CC6" stroke="#7A2350" stroke-width="2.2" stroke-linejoin="round"/>
-      <!-- folds -->
-      <path d="M12 12 C16 14 21 16 25 18 M52 12 C48 14 43 16 39 18" fill="none" stroke="#7A2350" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
-      <!-- shine -->
-      <path d="M9 11 C11 8 15 8 17 9" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity=".8"/>
-      <!-- the knot -->
-      <ellipse id="k" cx="32" cy="17" rx="6" ry="7" fill="#FFC6E2" stroke="#7A2350" stroke-width="2.2"/>
-      <!-- tails -->
-      <path d="M29 23 L24 33 L28 31 L30 34 Z M35 23 L40 33 L36 31 L34 34 Z" fill="#FF8CC6" stroke="#7A2350" stroke-width="1.8" stroke-linejoin="round"/>
+  <svg id="paw" viewBox="0 0 60 46">
+    <g class="pad">
+      <!-- the arm, coming in from the edge -->
+      <path id="arm" d="M17 -6 L17 22 Q17 28 23 28 L37 28 Q43 28 43 22 L43 -6 Z" fill="#FFF7F0" stroke="#6B4A5E" stroke-width="2.2" stroke-linejoin="round"/>
+      <!-- fur stripes, only for striped cats -->
+      <path id="stripes" d="M17 6 L24 8 M43 6 L36 8 M17 14 L23 15.5 M43 14 L37 15.5" fill="none" stroke="#6B4A5E" stroke-width="2" stroke-linecap="round" opacity="0"/>
+      <!-- the paw -->
+      <ellipse id="mitt" cx="30" cy="30" rx="17" ry="13.5" fill="#FFF7F0" stroke="#6B4A5E" stroke-width="2.2"/>
+      <path d="M21 36 Q24 39 27 37 M33 37 Q36 39 39 36" fill="none" stroke="#6B4A5E" stroke-width="1.6" stroke-linecap="round" opacity=".45"/>
+      <g class="beans">
+        <ellipse id="b0" cx="30" cy="33.5" rx="6.4" ry="5" fill="#FF8CC6"/>
+        <ellipse class="toe" cx="19.5" cy="26.5" rx="3" ry="3.4" fill="#FF8CC6"/>
+        <ellipse class="toe" cx="25.5" cy="22.2" rx="3" ry="3.4" fill="#FF8CC6"/>
+        <ellipse class="toe" cx="34.5" cy="22.2" rx="3" ry="3.4" fill="#FF8CC6"/>
+        <ellipse class="toe" cx="40.5" cy="26.5" rx="3" ry="3.4" fill="#FF8CC6"/>
+        <ellipse cx="28" cy="31.6" rx="2.2" ry="1.2" fill="#fff" opacity=".55"/>
+      </g>
     </g>
   </svg>
 </div>

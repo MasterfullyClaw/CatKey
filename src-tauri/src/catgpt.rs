@@ -1153,16 +1153,7 @@ pub fn ci_test() {
         crate::log(&format!("catgpt: switcher after close shown {}", a.get_webview_window("switch").and_then(|w| w.is_visible().ok()).unwrap_or(false)));
     }
     ci_picture("after");
-    // 1.12: the retro screen, the cat bow and an animated pointer.
-    let mut fx = catkey_core::config::EffectsSettings { on: true, color: "amber".into(), grain_on: true, portal: true, ..Default::default() };
-    crate::effects::set_settings(&fx);
-    std::thread::sleep(Duration::from_secs(4));
-    crate::log(&format!("catgpt: effects shown {} portal {}", crate::effects::layers() > 0, vis("portal")));
-    ci_picture("fx");
-    fx.on = false;
-    crate::effects::set_settings(&fx);
-    std::thread::sleep(Duration::from_millis(1500));
-    crate::log(&format!("catgpt: effects after off shown {}", crate::effects::layers() > 0));
+    // 1.12: the cat bow and an animated pointer.
     // The Start menu's apps, read natively (no PowerShell): the test PC has Settings and friends.
     #[cfg(windows)]
     {

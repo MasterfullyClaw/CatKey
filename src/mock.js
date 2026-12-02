@@ -54,6 +54,7 @@ export function createMock() {
       launchAtStartup: true, adminMode: false, theme: params.get('theme') || 'dark', skin: params.get('skin') || 'mochi',
       catName: '', sounds: true, pauseHotkey: null, excludedApps: [], hidePowertoysTip: false,
       coach: true, coachChromium: false, coachMuted: [], purrVolume: 45,
+      look: { surface: params.get('surface') || 'black', accent: params.get('accent') || 'cat' }, paws: { on: true },
     },
     templates: params.get('mytpl') === '1'
       ? [{ id: 'tmine', name: 'Work laptop', description: '3 shortcuts, saved Nov 20.', builtin: false, rules: rulesFrom(STARTER.slice(0, 3), 'tm') }]

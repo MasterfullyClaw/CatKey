@@ -3,7 +3,7 @@
 
 import * as K from './keys.js';
 import { Mascot, SKINS, CATS, GEAR, RANKS, rankFor, gearById, catGroup, CAT_GROUPS } from './mascot.js';
-import { paletteVars, applyVars } from './theme.js';
+import { applyVars, lookVars, HOUSE_ACCENT, SURFACES } from './theme.js';
 import { sounds, setSoundsEnabled, setSoundParts, soundOn, PART_DEFAULTS, trainSounds, clickSound } from './sound.js';
 
 const backend = window.__TAURI__
@@ -14,6 +14,9 @@ const invoke = (cmd, args) => backend.invoke(cmd, args);
 // ------------------------------------------------------------------ icons
 
 const I = {
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.9 1.4-1.8-.4-1.1.4-2.2 1.6-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
+  sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  stethoscope: '<path d="M6 3v6a5 5 0 0 0 10 0V3M11 14v2a5 5 0 0 0 10 0v-2"/><circle cx="21" cy="12" r="2"/>',
   coffee: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>',
   coin: '<circle cx="12" cy="12" r="9"/><path d="M9.5 8h4a2 2 0 0 1 0 4h-4m0 0h4.5a2 2 0 0 1 0 4H9.5zm0-4V8m0 8v-4M11 6v2m0 8v2"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
@@ -339,22 +342,41 @@ async function refreshStatus() {
   }
 }
 
+// The look: a surface (black by default) and an accent (the cat's own colour, unless picked).
+const lookNow = () => ({ surface: 'black', accent: 'cat', reduceMotion: false, ...(S.config.settings.look || {}) });
+function surfaceNow() {
+  const sf = lookNow().surface;
+  if (sf === 'auto') return matchMedia('(prefers-color-scheme: dark)').matches ? 'black' : 'light';
+  return SURFACES.some(([id]) => id === sf) ? sf : 'black';
+}
+function catAccent(c = myCat()) {
+  return c?.pal?.ac || HOUSE_ACCENT[c?.theme || 'mochi'] || HOUSE_ACCENT.mochi;
+}
+function accentNow() {
+  const a = lookNow().accent;
+  return /^#[0-9a-f]{6}$/i.test(a || '') ? a : catAccent();
+}
 function applyLook() {
-  const s = S.config.settings;
-  const dark = s.theme === 'dark' || (s.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const surf = surfaceNow();
+  const dark = surf !== 'light';
   const app = $('#app');
   app.classList.toggle('dark', dark);
   app.classList.toggle('light', !dark);
+  for (const [id] of SURFACES) app.classList.toggle(`surf-${id}`, id === surf);
+  app.classList.toggle('calm', !!lookNow().reduceMotion);
   const theme = myCat().theme || 'mochi';
   for (const k of SKINS) app.classList.toggle(k.id, k.id === theme);
-  // Meme cats (and any cat with a palette) colour the whole app; the house cats keep their themes.
-  const vars = paletteVars(myCat().pal, dark);
+  const vars = lookVars(accentNow(), surf, myCat().pal);
   applyVars(app, vars);
-  document.body.style.background = vars?.['--bg'] || '';
+  document.body.style.background = vars['--bg'];
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
   hero?.setLook(myLook());
   hero?.setName(cat());
   E?.mini?.setLook(myLook());
   shareUi(dark, theme, vars);
+  // The parts drawn by Windows itself (the animated pointers) take the accent from here.
+  const look = lookNow();
+  if (look.ac !== vars['--ac']) S.config = { ...S.config, settings: { ...S.config.settings, look: { ...look, ac: vars['--ac'] } } };
   syncPawColors();
 }
 
@@ -363,7 +385,8 @@ const SKIN_PAWS = { mochi: ['#FFF7F0', '#6B4A5E', '#FFB8D2'], kuro: ['#2D2638', 
 function pawColors(look = myLook()) {
   const base = SKIN_PAWS[look.skin] || SKIN_PAWS.mochi;
   const c = look.colors || {};
-  return [c.fur || base[0], c.line || base[1], c.ear || base[2]];
+  // Fur and outline from the cat, toe beans in the accent: switch cats and the paws follow.
+  return [c.fur || base[0], c.line || base[1], accentNow() || c.ear || base[2]];
 }
 function syncPawColors() {
   const p = S.config.settings.paws || {};
@@ -422,7 +445,7 @@ const CAT_TOOLS = {
 function shareUi(dark, skin, vars = null) {
   const s = S.config.settings;
   try {
-    localStorage.setItem('catkey.ui.now', JSON.stringify({ look: myLook(), skin, dark, vars, pal: myCat().pal || null, name: cat(), sounds: s.sounds !== false, soundParts: s.soundParts || {} }));
+    localStorage.setItem('catkey.ui.now', JSON.stringify({ look: myLook(), skin, dark, vars, surface: surfaceNow(), calm: !!lookNow().reduceMotion, pal: myCat().pal || null, name: cat(), sounds: s.sounds !== false, soundParts: s.soundParts || {} }));
   } catch { /* the Dock keeps its last look */ }
 }
 
@@ -440,33 +463,56 @@ function renderAll() {
 
 // ------------------------------------------------------------------ tabs: your shortcuts | templates
 
-// The sidebar: a few sections, each with its pages (shown as tabs above the page).
+// The sidebar: the app's own pages on top, then every setting on a page of its own, with a
+// search that finds any setting from anywhere. Pages that belong together show as tabs.
 const SECTIONS = [
   { id: 'shortcuts', label: 'Shortcuts', ic: 'keyboard', pages: [['shortcuts', 'Your shortcuts', 'keyboard'], ['templates', 'Templates', 'layers']] },
-  { id: 'train', label: 'Train', ic: 'target', pages: [['train', 'Train', 'target'], ['warrior', 'Cat Warrior', 'star'], ['coach', 'Coach', 'sparkle']] },
-  { id: 'features', label: 'Features', ic: 'app', pages: [['features', 'Features', 'app'], ['catgpt', 'CatGPT', 'chat']] },
-  { id: 'styling', label: 'Styling', ic: 'wand', pages: [['styling', 'Styling', 'wand']] },
   { id: 'library', label: 'Library', ic: 'book', pages: [['library', 'Library', 'book'], ['ai', 'Cat Builder', 'wand']] },
+  { id: 'train', label: 'Train', ic: 'target', pages: [['train', 'Train', 'target'], ['warrior', 'Cat Warrior', 'star']] },
+  { id: 'catgpt', label: 'CatGPT', ic: 'chat', pages: [['catgpt', 'CatGPT', 'chat']] },
 ];
-const SECTIONS_FOOT = [
-  { id: 'support', label: 'Support', ic: 'coffee', pages: [['about', 'Support & about', 'coffee'], ['soon', 'Coming soon', 'sparkle']] },
-  { id: 'settings', label: 'Settings', ic: 'gear', pages: [['settings', 'Settings', 'gear']] },
+const SETTINGS_NAV = [
+  ['general', 'General', 'sliders', 'Startup, admin apps, the pause key, nap zones and updates.'],
+  ['appearance', 'Appearance', 'palette', 'Your cat, the background and the accent colour that every Cat Key window wears.'],
+  ['dock', 'Cat Dock', 'app', 'The cat on the edge of your screen: drop files, see what you copied, focus timers.'],
+  ['switcher', 'App switcher', 'paw', 'Rest the pointer in a corner, or on the paw, and your open windows show up.'],
+  ['pointer', 'Pointer & paws', 'select', 'Animated pointers, and the paw prints where you click, right-click and scroll.'],
+  ['sounds', 'Sounds', 'sound', 'Every sound Cat Key makes, and the cat keyboard.'],
+  ['coach', 'Coach', 'sparkle', 'Tips when you do something the long way.'],
+  ['data', 'Your data', 'folder', 'Import, export, backups and where Cat Key keeps things.'],
+  ['checkup', 'Checkup', 'stethoscope', 'Is everything working? Try a shortcut and see what Cat Key hears.'],
+  ['about', 'About', 'info', 'Who makes Cat Key, support, and what’s coming.'],
 ];
-const PREFS = ['settings', 'features', 'styling'];
-const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || SECTIONS[0];
+const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
+const PREFS = ['general', 'appearance', 'dock', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
+// Old page names (links, saved views) still land somewhere sensible.
+const VIEW_ALIAS = { settings: 'general', styling: 'appearance', features: 'dock' };
+const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || (view === 'search' ? { id: 'search', pages: [['search']] } : SECTIONS[0]);
+let FIND = '';
 
 function renderSide() {
   const box = $('#side');
   if (!box) return;
+  const hadFocus = document.activeElement?.id === 'side-find';
   box.textContent = '';
   const cur = sectionOf(S.view).id;
-  const item = (sec) => h('button', { class: 'side-item', type: 'button', 'aria-current': cur === sec.id ? 'page' : null,
-    onclick: () => setView(sec.pages[0][0]) }, h('span', { class: 'ic', html: icon(sec.ic) }), h('span', { text: sec.label }));
+  const item = (sec) => h('button', { class: 'side-item', type: 'button', 'aria-current': cur === sec.id ? 'page' : null, title: sec.label,
+    onclick: () => { FIND = ''; setView(sec.pages[0][0]); } }, h('span', { class: 'ic', html: icon(sec.ic) }), h('span', { class: 'lbl', text: sec.label }));
+  const find = h('input', { id: 'side-find', type: 'search', placeholder: 'Search settings', autocomplete: 'off', spellcheck: 'false', value: FIND, 'aria-label': 'Search settings',
+    oninput: (e) => { FIND = e.target.value; if (FIND.trim()) { if (S.view !== 'search') setView('search'); else renderSettings(); } else if (S.view === 'search') setView('general'); },
+    onkeydown: (e) => { if (e.key === 'Escape') { FIND = ''; e.target.value = ''; if (S.view === 'search') setView('general'); } } });
   const on = S.config.enabled;
-  box.append(...SECTIONS.map(item), h('div', { class: 'side-gap' }), ...SECTIONS_FOOT.map(item), sideUpdate(),
+  box.append(
+    h('label', { class: 'side-find' }, h('span', { class: 'ic', html: icon('search') }), find),
+    ...SECTIONS.map(item),
+    h('div', { class: 'side-label', text: 'Settings' }),
+    ...SECTIONS_FOOT.map(item),
+    h('div', { class: 'side-gap' }),
+    sideUpdate(),
     h('button', { class: `side-sleep${on ? '' : ' asleep'}`, type: 'button', role: 'switch', 'aria-checked': String(on), onclick: () => setMaster(!S.config.enabled) },
-      h('span', { text: on ? `${cat()} is awake` : `${cat()} is asleep` }),
+      h('span', { class: 'lbl', text: on ? `${cat()} is awake` : `${cat()} is asleep` }),
       h('span', { class: 'switch', 'aria-checked': String(on) }, h('span', { class: 'knob' }))));
+  if (hadFocus) { const f = $('#side-find'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
 }
 
 /** The update button, always in the sidebar: checks GitHub, and installs the new version in one click. */
@@ -497,7 +543,7 @@ function renderTabs() {
   }
 }
 
-const VIEW_BOX = { shortcuts: '#list', library: '#library', templates: '#templates', ai: '#aihelp', train: '#train', warrior: '#warrior', coach: '#coach-page', catgpt: '#catgpt-page', about: '#about-page', soon: '#soon-page', settings: '#prefs-page', features: '#prefs-page', styling: '#prefs-page' };
+const VIEW_BOX = { shortcuts: '#list', library: '#library', templates: '#templates', ai: '#aihelp', train: '#train', warrior: '#warrior', coach: '#coach-page', catgpt: '#catgpt-page', about: '#about-page', soon: '#soon-page', ...Object.fromEntries(PREFS.map((p) => [p, '#prefs-page'])) };
 function applyView() {
   for (const v of Object.keys(VIEW_BOX)) $('#app').classList.toggle(`view-${v}`, S.view === v);
   if (S.view !== 'shortcuts' && SEL.on) setSelecting(false);
@@ -520,6 +566,7 @@ function applyView() {
 }
 
 function setView(v) {
+  v = VIEW_ALIAS[v] || v;
   if (S.view === v) return;
   S.view = v;
   sounds.pop();
@@ -1211,11 +1258,6 @@ function wire() {
   $('#scrim').onclick = () => { if (E) closeEditor(); else if (PK) closePack(); else if (SETTINGS_OPEN) closeSettings(); };
 
   backend.listen('ck://fired', (e) => onFired(e.payload));
-  backend.listen('ck://fx-off', () => {
-    S.config = { ...S.config, settings: { ...S.config.settings, effects: { ...(S.config.settings.effects || {}), on: false, portal: false } } };
-    if (SETTINGS_OPEN) renderSettings();
-    toast('Screen effects are off.');
-  });
   backend.listen('ck://enabled', (e) => { S.config = { ...S.config, enabled: !!e.payload }; renderHero(); renderList(); });
   backend.listen('ck://error', (e) => toast(String(e.payload), { kind: 'err', ms: 7000 }));
   backend.listen('ck://record', (e) => {
@@ -2102,9 +2144,10 @@ async function importPowerToys() {
 let SETTINGS_OPEN = false;
 let settingMinis = [];
 
-function openSettings(page = 'settings') {
+function openSettings(page = 'general') {
   if (E) closeEditor();
-  setView(PREFS.includes(page) ? page : 'settings');
+  page = VIEW_ALIAS[page] || page;
+  setView(PREFS.includes(page) ? page : 'general');
 }
 
 /** Settings are pages now: nothing slides away. Finishes a pause-hotkey recording. */
@@ -2191,8 +2234,6 @@ function renderSettings() {
   settingMinis.push(new Mascot(holder, { size: 74, look: myLook() }));
   const purrVol = h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(s.purrVolume ?? 45), 'aria-label': 'Purr volume', class: 'range',
     onchange: (e) => commitSettings({ purrVolume: Number(e.target.value) }) });
-  const theme = h('div', { class: 'seg soft', role: 'group', 'aria-label': 'Theme' },
-    ...[['auto', PLAT() === 'mac' ? 'Match macOS' : 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(s.theme === v), text: l, onclick: () => commitSettings({ theme: v }) })));
 
   const pauseCtl = h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } });
   if (pauseListening) pauseCtl.append(h('button', { class: 'btn small dashed', type: 'button', onclick: () => stopRecording() }, h('span', { class: 'dot', style: { width: '9px', height: '9px', borderRadius: '5px', background: 'var(--ac)', animation: 'blink 1s infinite' } }), 'Press keys…'));
@@ -2225,8 +2266,7 @@ function renderSettings() {
         h('button', { class: 'link', type: 'button', text: 'Check again', onclick: () => { refreshStatusNow(); toast(`${cat()} checked everything again.`); } })),
         checkupEl(checkupRows())),
       h('section', {}, h('h2', { text: 'Try a shortcut' }), testPadEl()),
-      h('section', {}, h('h2', { text: 'Your cat' }), skins,
-        h('div', { class: 'row-between', style: { fontWeight: '800' } }, 'Theme', theme)),
+      h('section', {}, h('h2', { text: 'Your cat' }), skins),
       h('section', { style: { gap: '0' } }, h('h2', { text: 'How it behaves', style: { marginBottom: '4px' } }),
         mac
           ? settingRow('Open at login', 'Wakes up quietly in the menu bar when you log in.', switchEl(s.launchAtStartup, 'Open at login', () => commitSettings({ launchAtStartup: !s.launchAtStartup }).then(() => setTimeout(refreshStatusNow, 900))))
@@ -2257,8 +2297,8 @@ function renderSettings() {
         h('div', { class: 'row-between', style: { paddingTop: '10px' } },
           h('button', { class: 'btn small', type: 'button', html: `${icon('paw')}<span>Try it</span>`, onclick: () => invoke('switch_try').catch((e) => toast(String(e), { kind: 'warn' })) }),
           h('span', { class: 'hint', text: 'Want it on a key? Make a shortcut that opens “App switcher”.' })),
-        settingRow('Cat bow', `A little bow peeks out of the screen’s edge right where the switcher opens. Hover it and the switcher slides out.`,
-          switchEl(switcherNow().bow !== false, 'Cat bow', () => setSwitcher({ bow: switcherNow().bow === false })))),
+        settingRow('Cat paw', `${cat()}’s paw peeks in from the screen’s edge right where the switcher opens, toe beans in your accent colour. Hover it and the paw reaches in, and the switcher slides out.`,
+          switchEl(switcherNow().bow !== false, 'Cat paw', () => setSwitcher({ bow: switcherNow().bow === false })))),
       h('section', { style: { gap: '0' } }, h('h2', { text: 'Paws', style: { marginBottom: '4px' } }),
         settingRow('Paw prints where I click', `A little paw print in ${cat()}’s colours appears beside the pointer when you click, steps along when you drag, and fades at once. Clicks go straight through it, and it stays out of games and films.`,
           switchEl(!!s.paws?.on, 'Paw prints where I click', () => setPaws({ on: !s.paws?.on }).then(() => { if (!s.paws?.on) invoke('paws_try').catch(() => {}); }))),
@@ -2287,9 +2327,6 @@ function renderSettings() {
         h('div', { class: 'row-between', style: { paddingTop: '10px' } },
           h('button', { class: 'btn small', type: 'button', html: `${icon('paw')}<span>Try the ending</span>`, onclick: () => invoke('walk_test', { kind: end.mode === 'shuffle' ? null : end.mode }).catch((e) => toast(String(e), { kind: 'warn' })) }),
           h('span', { class: 'hint', text: 'Clicks go straight through it.' }))),
-      h('section', { style: { gap: '0' } }, h('h2', { text: 'Shortcut coach', style: { marginBottom: '4px' } }),
-        settingRow('Tips when you do it the long way', `Where tips appear, what you ignored, and what ${cat()} caught: all on the Coach page.`,
-          h('button', { class: 'btn small', type: 'button', html: `${icon('sparkle')}<span>Open the Coach page</span>`, onclick: () => { closeSettings(); setView('coach'); } }))),
       h('section', {}, h('h2', { text: 'Nap zones' }),
         h('p', { class: 'hint', style: { margin: '0', fontSize: '13px' }, text: `${cat()} naps while these apps are in front, so every key works as normal there.` }), nap),
       h('section', {}, h('h2', { text: 'Your shortcuts' }),
@@ -2311,29 +2348,93 @@ function renderSettings() {
       h('button', { class: 'btn small', type: 'button', text: 'Quit Cat Key', onclick: async () => {
         if (await confirmBox('Quit Cat Key?', 'Your shortcuts stop working until Cat Key starts again.', 'Quit', true)) invoke('quit_app');
       } })));
-  // One page each: Settings keeps the basics, Features the cat's tools, Styling the looks and sounds.
-  const KEEP = {
-    settings: ['Quick settings', 'Checkup', 'Try a shortcut', 'How it behaves', 'Nap zones', 'Your shortcuts', 'Your data and backups'],
-    features: ['Cat Dock', 'App switcher', 'Shortcut coach'],
-    styling: ['Your cat', 'Sounds', 'Paws'],
-  }[page];
+  // Every page keeps its own sections; search keeps whatever matches, from every page.
+  const PAGES = {
+    general: ['Quick settings', 'How it behaves', 'Nap zones', 'Updates'],
+    appearance: ['Preview', 'Your cat', 'Background', 'Accent colour', 'Motion'],
+    dock: ['Cat Dock'],
+    switcher: ['App switcher'],
+    pointer: ['Pointer', 'Paws'],
+    sounds: ['Sounds'],
+    data: ['Your shortcuts', 'Your data and backups'],
+    checkup: ['Checkup', 'Try a shortcut'],
+  };
   const body = $('.drawer-body', d);
-  for (const sec of [...body.children]) {
+  body.append(updatesBlock('h2'), ...lookSections(), pointerSection());
+  const pageOf = (title) => Object.keys(PAGES).find((k) => PAGES[k].includes(title));
+  const q = FIND.trim().toLowerCase();
+  // Each section in its page's order, so the pages read top to bottom the same way every time.
+  const sections = [...body.children].sort((x, y) => {
+    const tx = $('h2', x)?.textContent || '', ty = $('h2', y)?.textContent || '';
+    const px = page === 'search' ? Object.keys(PAGES).indexOf(pageOf(tx)) : 0, py = page === 'search' ? Object.keys(PAGES).indexOf(pageOf(ty)) : 0;
+    return px - py || ((PAGES[pageOf(tx)] || []).indexOf(tx) - (PAGES[pageOf(ty)] || []).indexOf(ty));
+  });
+  body.textContent = '';
+  let found = 0;
+  for (const sec of sections) {
     const title = $('h2', sec)?.textContent || '';
-    if (!KEEP.includes(title)) sec.remove();
+    const home = pageOf(title);
+    if (page !== 'search') { if (home === page) body.append(sec); continue; }
+    if (!home || title === 'Preview') continue;
+    const hit = (el) => el.textContent.toLowerCase().includes(q);
+    if (!hit($('h2', sec))) {
+      const rows = [...sec.querySelectorAll('.setting')];
+      const keep = rows.filter(hit);
+      if (!keep.length) continue;
+      for (const r of rows) if (!keep.includes(r)) r.remove();
+      for (const el of [...sec.children]) if (el.tagName !== 'H2' && !el.matches('.setting') && !el.querySelector('.setting')) el.remove();
+      found += keep.length;
+    } else found += 1;
+    const nav = SETTINGS_NAV.find(([id]) => id === home);
+    $('h2', sec).append(h('button', { class: 'in-page', type: 'button', text: nav[1], title: `Open ${nav[1]}`, onclick: () => { FIND = ''; setView(home); } }));
+    body.append(sec);
   }
-  $('#st-title', d).textContent = { settings: 'Settings', features: 'Features', styling: 'Styling' }[page];
+  const nav = SETTINGS_NAV.find(([id]) => id === page);
+  $('#st-title', d).textContent = page === 'search' ? `“${FIND.trim()}”` : nav?.[1] || 'Settings';
   $('.drawer-head .tbtn', d)?.remove();
-  $('.drawer-head', d).append(h('p', { class: 'hint', text: {
-    settings: 'Only the basics live here. Looks and sounds are in Styling, the cat’s tools in Features.',
-    features: 'Everything the cat can do outside this window. Switch each one on or off here.',
-    styling: 'Your cat, your colours, your sounds and your pointer.',
-  }[page] }));
-  if (page === 'settings') body.append(updatesBlock());
-  else $('.drawer-foot', d)?.remove();
-  if (page === 'features') body.append(...featureExtras());
-  if (page === 'styling') body.append(...stylingExtras());
-  d.classList.toggle('grid', page === 'features');
+  $('.drawer-head', d).prepend(h('div', { class: 'eyebrow', text: page === 'search' ? 'Search' : 'Settings' }));
+  $('.drawer-head', d).append(h('p', { class: 'hint', text: page === 'search'
+    ? (found ? `${found} match${found === 1 ? '' : 'es'}. Change them right here, or open their page.` : 'Nothing matches. Try another word, like “sound”, “paw” or “startup”.')
+    : nav?.[3] || '' }));
+  if (page !== 'general') $('.drawer-foot', d)?.remove();
+}
+
+// ---- Appearance: the cat, the surface and the accent, chosen separately
+const ACCENTS = ['#FF8CC6', '#B79CFF', '#6EC3FF', '#5EE3B0', '#FFD166', '#FFA963', '#FF6B6B', '#FFFFFF'];
+function setLook(patch) {
+  return commitSettings({ look: { ...lookNow(), ...patch } });
+}
+function lookSections() {
+  const look = lookNow();
+  const surf = surfaceNow();
+  const follow = !/^#[0-9a-f]{6}$/i.test(look.accent || '');
+  const mac = PLAT() === 'mac';
+  // A live preview in the colours you'd get: the cat, a note, a switch and a paw.
+  const pv = h('div', { class: 'look-preview', 'aria-hidden': 'true' });
+  const pvCat = h('span', { class: 'lp-cat' });
+  pv.append(h('div', { class: 'lp-glow' }), pvCat,
+    h('div', { class: 'lp-side' },
+      h('div', { class: 'lp-bubble', text: `Mrrp! ${cat()} is ready.` }),
+      h('div', { class: 'lp-row' }, h('span', { class: 'switch', 'aria-checked': 'true' }, h('span', { class: 'knob', html: icon('paw') })), h('span', { class: 'lp-pill', text: 'Ctrl C' }), h('span', { class: 'lp-paw', html: icon('paw') }))));
+  settingMinis.push(new Mascot(pvCat, { size: 96, look: myLook() }));
+  const tile = (id, label) => h('button', { class: `surf-tile surf-${id}`, type: 'button', role: 'radio', 'aria-checked': String(look.surface === id), onclick: () => setLook({ surface: id }) },
+    h('span', { class: 'sw' }, h('span', { class: 'sw-bar' }), h('span', { class: 'sw-dot' })), h('b', { text: label }));
+  const swatch = (c) => h('button', { class: 'acc-sw', type: 'button', role: 'radio', 'aria-checked': String(!follow && look.accent.toLowerCase() === c.toLowerCase()), title: c, style: { '--c': c }, onclick: () => setLook({ accent: c }) });
+  const custom = h('input', { type: 'color', class: 'acc-custom', value: accentNow(), title: 'Any colour', 'aria-label': 'Pick any accent colour', onchange: (e) => setLook({ accent: e.target.value }) });
+  return [
+    h('section', { class: 'look-pv-sec' }, h('h2', { text: 'Preview' }), pv),
+    h('section', {}, h('h2', { text: 'Background' }),
+      h('p', { class: 'hint', text: 'Behind everything Cat Key shows: this window, the Dock, the switcher, tips and the CatGPT wheel. Black is the default.' }),
+      h('div', { class: 'surf-grid', role: 'radiogroup', 'aria-label': 'Background' },
+        ...SURFACES.map(([id, label]) => tile(id, label)), tile('auto', mac ? 'Match macOS' : 'Match Windows'))),
+    h('section', { style: { gap: '0' } }, h('h2', { text: 'Accent colour', style: { marginBottom: '4px' } }),
+      settingRow('Follow my cat', `Every cat brings its own colour: switch cats and the whole app, the Dock, the switcher’s paw, tips and your paw prints change with it. ${follow ? `Now: ${cat()}’s colour.` : ''}`,
+        switchEl(follow, 'Follow my cat', () => setLook({ accent: follow ? accentNow() : 'cat' }))),
+      h('div', { class: `acc-row${follow ? ' muted' : ''}`, role: 'radiogroup', 'aria-label': 'Accent colour' }, ...ACCENTS.map(swatch), custom)),
+    h('section', { style: { gap: '0' } }, h('h2', { text: 'Motion', style: { marginBottom: '4px' } }),
+      settingRow('Calm motion', 'No bouncing or springs: things fade instead. Your system’s own “reduce motion” setting is always respected too.',
+        switchEl(!!look.reduceMotion, 'Calm motion', () => setLook({ reduceMotion: !look.reduceMotion })))),
+  ];
 }
 
 // ---- Features: the cat's tools that aren't settings of their own
@@ -2362,36 +2463,14 @@ function pointerSection() {
     onclick: () => pick(v) }, img || h('span', { class: 'cur-ic', html: icon(v === 'paw' ? 'paw' : 'select') }), h('b', { text: name }), h('span', { class: 'hint', text: note }));
   grid.append(tile('normal', 'Normal', 'Your own'), tile('paw', 'Paw arrow', `${cat()}’s colours`));
   for (const c of CURSOR_STYLES || []) grid.append(tile(c.style, c.name, 'Moves when you click', h('img', { src: c.png, alt: '', width: 48, height: 48, class: 'cur-img' })));
-  if (!CURSOR_STYLES) invoke('cursor_styles').then((list) => { CURSOR_STYLES = list || []; if (S.view === 'styling') renderSettings(); }).catch(() => { CURSOR_STYLES = []; });
+  if (!CURSOR_STYLES) invoke('cursor_styles').then((list) => { CURSOR_STYLES = list || []; if (S.view === 'pointer') renderSettings(); }).catch(() => { CURSOR_STYLES = []; });
   return h('section', {}, h('h2', { text: 'Pointer' }),
     h('p', { class: 'hint', text: mac ? 'macOS doesn’t let apps change the pointer everywhere, so these are for Windows.' : 'Every pointer has its own little animation when you left-click, right-click and let go. Your own pointer comes back when you pick Normal or quit Cat Key.' }),
     grid);
 }
 
-const FX_DEFAULT = { on: false, strength: 60, curveOn: true, curve: 50, crtOn: true, crt: 50, color: 'none', grainOn: false, grain: 30, portal: false };
-const fxNow = () => ({ ...FX_DEFAULT, ...(S.config.settings.effects || {}) });
-const setFx = (p) => commitSettings({ effects: { ...fxNow(), ...p } });
-function effectsSection() {
-  const fx = fxNow();
-  const range = (key, label) => h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(fx[key]), class: 'range', 'aria-label': label, onchange: (e) => setFx({ [key]: Number(e.target.value) }) });
-  const part = (onKey, title, desc, valKey) => settingRow(title, desc,
-    h('div', { class: 'row', style: { gap: '10px' } }, valKey ? range(valKey, title) : null, switchEl(!!fx[onKey], title, () => setFx({ [onKey]: !fx[onKey] }))));
-  const colors = h('div', { class: 'seg soft', role: 'group', 'aria-label': 'Colour' },
-    ...[['none', 'Natural'], ['amber', 'Amber'], ['green', 'Green'], ['mono', 'Mono'], ['sepia', 'Sepia'], ['cool', 'Cool'], ['warm', 'Warm']]
-      .map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(fx.color === v), text: l, onclick: () => setFx({ color: v }) })));
-  return h('section', { style: { gap: '0' } }, h('h2', { text: 'Screen effects', style: { marginBottom: '4px' } }),
-    settingRow('Retro screen', 'Turns your whole screen into an old glowing monitor. Clicks go straight through, and it hides while a game or film fills the screen. Off until you turn it on. To switch it off fast from anywhere: press Esc three times, or use Turn off screen effects in the tray menu.',
-      switchEl(fx.on, 'Retro screen', () => setFx({ on: !fx.on }))),
-    h('div', { class: `fx-more${fx.on ? '' : ' muted'}` },
-      settingRow('Strength', 'One slider for everything below.', range('strength', 'Strength')),
-      part('curveOn', 'Curved glass', 'Soft rounded edges, like a tube screen. Always centred.', 'curve'),
-      part('crtOn', 'CRT texture', 'Fine scan lines and the glowing colour grille.', 'crt'),
-      settingRow('Colour', 'The whole screen’s colours.', colors),
-      part('grainOn', 'Film grain', 'A still, fine grain over everything.', 'grain'),
-      part('portal', 'Mouse portal', 'A glowing lens follows your pointer.', null)));
-}
 function stylingExtras() {
-  return [pointerSection(), effectsSection()];
+  return [pointerSection()];
 }
 
 const ME = { name: 'Masterfully', github: 'https://github.com/MasterfullyClaw', x: 'https://x.com/MasterfullyClaw', site: 'https://masterfullyclaw.github.io/CatKey/' };
@@ -2427,17 +2506,17 @@ function updatesLine() {
     default: return [`Version ${v}.`, null];
   }
 }
-function updatesBlock() {
+function updatesBlock(tag = 'h3') {
   const [text, action] = updatesLine();
   const s = S.config.settings;
-  return h('section', { class: 'about-block upd-block' }, h('h3', { text: 'Updates' }),
+  return h('section', { class: `about-block upd-block${tag === 'h2' ? ' in-settings' : ''}` }, h(tag, { text: 'Updates' }),
     h('div', { class: 'row-between' }, h('span', { class: 'hint upd-text', text }),
       action || h('button', { class: 'btn small', type: 'button', disabled: UPD.state === 'checking' || UPD.state === 'installing', text: 'Check for updates', onclick: () => checkUpdates(false) })),
-    settingRow('Update by itself', 'Looks once a day and installs a new version while you’re away from the computer.',
+    settingRow('Update by itself', 'Looks when Cat Key opens and every few hours, and installs a new version while you’re away from the computer. The Update button in the sidebar does it right away.',
       switchEl(s.autoUpdate !== false, 'Update by itself', () => commitSettings({ autoUpdate: s.autoUpdate === false }))));
 }
 function redrawUpdates() {
-  for (const el of document.querySelectorAll('.upd-block')) el.replaceWith(updatesBlock());
+  for (const el of document.querySelectorAll('.upd-block')) el.replaceWith(updatesBlock(el.classList.contains('in-settings') ? 'h2' : 'h3'));
   $('.side-upd')?.replaceWith(sideUpdate());
 }
 

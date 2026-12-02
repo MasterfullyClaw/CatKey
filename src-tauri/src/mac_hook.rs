@@ -694,9 +694,6 @@ fn count_tracked(ctx: &mut Ctx, ev: &KeyEvent) {
     ctx.track_down[vk] = ev.down;
     if fresh && !ev.injected && !ctx.engine.is_recording() {
         crate::keysound::pressed(ev.vk, ctx.engine.held_mods());
-        if ev.vk == 0x1B {
-            crate::effects::esc_tap();
-        }
     }
     if !fresh || ev.injected || catkey_core::keys::is_modifier(ev.vk) || ctx.engine.is_recording() {
         return;

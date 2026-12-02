@@ -551,7 +551,7 @@ static BOW_BUSY: AtomicBool = AtomicBool::new(false);
 
 /// The bow's rectangle for `spot` on screen `full` (k = pixels per point), and its edge.
 fn bow_rect(spot: &str, full: Rect, k: f64) -> Option<(Rect, &'static str)> {
-    let (long, short) = (64.0 * k, 34.0 * k);
+    let (long, short) = (60.0 * k, 46.0 * k);
     let (x0, y0, x1, y1) = (full.x, full.y, full.right(), full.bottom());
     let (cx, cy) = (full.x + full.w / 2.0, full.y + full.h / 2.0);
     Some(match spot {

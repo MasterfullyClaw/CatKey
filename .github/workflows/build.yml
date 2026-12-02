@@ -75,7 +75,7 @@ jobs:
           if ($d.HasExited) { Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue; throw "Cat Key stopped with the Dock on (exit code $($d.ExitCode))" }
           "Dock check: still running after 48 s"
           Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue
-          Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'dock:|switch:|coach|catgpt|permissions|shape:|crash|effects|cursor:|key sounds|update' } | ForEach-Object { "::notice title=Windows log::$_" }
+          Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'dock:|switch:|coach|catgpt|permissions|shape:|crash|cursor:|key sounds|update' } | ForEach-Object { "::notice title=Windows log::$_" }
           Stop-Process -Id $d.Id -Force
           New-Item -ItemType Directory -Force -Path ci-pictures | Out-Null
           Copy-Item "$env:APPDATA\CatKey\ci\*.jpg" ci-pictures -ErrorAction SilentlyContinue

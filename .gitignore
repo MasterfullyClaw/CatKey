@@ -5,3 +5,7 @@
 *.log
 .DS_Store
 __pycache__/
+
+# screenshot working files
+scripts/screens/raw/
+scripts/screens/*.woff2
