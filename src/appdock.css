@@ -141,3 +141,93 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .solid .ear .o, .solid .tail .tl { fill: #000; stroke: rgba(255,255,255,.07); }
 .solid .tail .tl { fill: none; stroke: #000; }
 .solid .tile { background: #0E0E10; }
+
+/* ======================================================================================
+   The Cat Taskbar: in the Windows taskbar's place. A fixed, everyday size: Start (a cat's
+   eye that blinks) on the left, the apps, then the network, sound and battery, and the
+   clock. The wave still runs along the apps.
+   ====================================================================================== */
+.start, .sys, .clock { display: none; }
+.tb { --icon: 30px; }
+.tb .start, .tb .sys, .tb .clock { display: flex; }
+.tb .bar { gap: 8px; padding: 0 8px 8px; border-radius: 15px; }
+.tb.bottom .bar { bottom: 5px; height: 46px; }
+.tb.left .bar, .tb.right .bar { width: 46px; padding: 8px 0; gap: 8px; align-items: center; }
+.tb.left .bar { left: 5px; } .tb.right .bar { right: 5px; }
+.tb .apps { gap: 8px; }
+.tb.left .apps, .tb.right .apps { align-items: center; }
+.tb .app { border-radius: 9px; }
+.tb .app img, .tb .app .ph { filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); }
+.tb .app .run { width: 8px; height: 7px; }
+.tb.bottom .app .run { bottom: -7px; margin-left: -4px; }
+.tb .sep { width: 8px; height: 30px; gap: 3px; }
+.tb.left .sep, .tb.right .sep { width: 30px; height: 8px; }
+.tb .ear { width: 20px; height: 15px; }
+.tb.bottom .ear { top: -11px; }
+.tb.bottom .ear.l { left: 14px; } .tb.bottom .ear.r { right: 14px; }
+.tb.left .ear, .tb.right .ear { width: 15px; height: 20px; }
+.tb.left .ear { right: -11px; } .tb.right .ear { left: -11px; }
+.tb.left .ear svg, .tb.right .ear svg { width: 20px; height: 15px; margin: 2px 0 0 -2px; }
+.tb .tail { width: 22px; height: 40px; transform-origin: 3px 38px; }
+.tb.bottom .tail { right: -15px; bottom: 4px; }
+.tb.left .tail, .tb.right .tail { bottom: -38px; left: calc(50% - 3px); }
+/* tucked away (it hides itself): only the edge of the screen is left to point at */
+.tb.bottom.tucked .bar { transform: translate(-50%, calc(100% + 18px)); }
+.tb.bottom .catch { left: 0; width: 100%; height: 3px; transform: none; }
+.tb.left .catch, .tb.right .catch { top: 0; height: 100%; width: 3px; transform: none; }
+
+/* things on the bar that aren't apps sit in its middle */
+.tb .start, .tb .sys, .tb .clock, .tb .tile { align-self: center; }
+.tb.bottom .bar > .start, .tb.bottom .bar > .sys, .tb.bottom .bar > .clock, .tb.bottom .tiles { margin-top: 8px; }
+.tb .tile { height: 34px; padding: 0 9px 0 4px; border-radius: 10px; gap: 7px; }
+.tb .tile .art { width: 26px; height: 26px; border-radius: 7px; }
+.tb .tile .txt { max-width: 110px; }
+.tb .tile .txt b { font-size: 11.5px; } .tb .tile .txt span { font-size: 10.5px; }
+.tb .tile .pp { width: 24px; height: 24px; }
+.tb .tile .pp svg { width: 12px; height: 12px; }
+.tb .tile .ring { width: 26px; height: 26px; }
+.tb .tiles { align-items: center; gap: 6px; }
+
+/* ---------- Start: a cat's eye. It blinks now and then, and its pupil opens when you point at it */
+.start { width: 38px; height: 34px; border-radius: 10px; align-items: center; justify-content: center; flex: none; transition: background .15s; }
+.start:hover { background: rgba(255,255,255,.07); }
+.start.open { background: var(--acs); }
+.start svg { width: 30px; height: 30px; overflow: visible; }
+.start .eye { transform-origin: 16px 16px; animation: blink 6.5s infinite; }
+.start .lid { fill: #0b0b0e; }
+.start .rim { fill: none; stroke: var(--act); stroke-opacity: .55; stroke-width: 1.3; }
+.start .pupil { fill: #050507; transform-origin: 16px 16px; transition: transform .35s var(--spring); }
+.start .shine { fill: #fff; opacity: .9; }
+.start .iris { filter: drop-shadow(0 0 3px var(--glow)); }
+.start:hover .pupil, .start.open .pupil { transform: scaleX(2.6) scaleY(.92); }
+.start:active .eye { transform: scale(.9); }
+@keyframes blink { 0%, 91%, 100% { transform: scaleY(1); } 93.5% { transform: scaleY(.08); } 96% { transform: scaleY(1); } }
+
+/* ---------- the network, sound and battery: one button for Windows' quick settings */
+.sys { align-items: center; gap: 2px; flex: none; }
+.sys button { height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 8px; border-radius: 10px; color: var(--tx); transition: background .15s; }
+.sys button:hover { background: rgba(255,255,255,.07); }
+.sys svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.sys .up svg { width: 14px; height: 14px; color: var(--mu); }
+.sys .bat { display: flex; align-items: center; gap: 4px; font: 600 11px Geist, sans-serif; color: var(--mu); }
+.sys .bat svg { width: 20px; }
+.sys .bat .lvl { fill: currentColor; stroke: none; }
+.sys .bat.low { color: #FF6B6B; }
+.sys .bat.chg { color: #5EE3B0; }
+.tb.left .sys, .tb.right .sys { flex-direction: column; }
+.tb.left .sys button, .tb.right .sys button { flex-direction: column; height: auto; padding: 7px 0; width: 38px; justify-content: center; }
+.tb.left .sys .bat span, .tb.right .sys .bat span { display: none; }
+
+/* ---------- the clock: time over the date; opens the calendar and notifications */
+.clock { flex-direction: column; align-items: flex-end; justify-content: center; height: 34px; padding: 0 9px 0 8px; border-radius: 10px; flex: none; transition: background .15s; }
+.clock:hover { background: rgba(255,255,255,.07); }
+.clock b { font: 600 12px/1.2 Geist, sans-serif; font-variant-numeric: tabular-nums; }
+.clock span { font: 500 11px/1.2 Geist, sans-serif; color: var(--mu); font-variant-numeric: tabular-nums; }
+.tb.left .clock, .tb.right .clock { align-items: center; height: auto; padding: 6px 0; width: 38px; }
+.tb.left .clock b, .tb.right .clock b { font-size: 12.5px; text-align: center; white-space: pre; line-height: 1.1; }
+.tb.left .clock span, .tb.right .clock span { display: none; }
+.tb.left .bar > .clock, .tb.right .bar > .clock, .tb.left .bar > .sys, .tb.right .bar > .sys { margin-top: 0; }
+.calm .start .eye { animation: none; }
+.tb.left .tile, .tb.right .tile { height: auto; width: 38px; padding: 5px 0; gap: 5px; }
+.tb.left .tile .time, .tb.right .tile .time { font-size: 9.5px; }
+.tb.left .tail, .tb.right .tail { transform-origin: 50% 50%; bottom: -34px; }

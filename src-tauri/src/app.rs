@@ -543,7 +543,10 @@ pub fn run(args: Vec<String>) {
             crate::appdock::appdock_pin,
             crate::appdock::appdock_open_settings,
             crate::appdock::appdock_taskbar_settings,
+            crate::appdock::appdock_system,
+            crate::appdock::appdock_status,
             crate::widgets::widgets_info,
+            crate::widgets::widgets_cursor,
             crate::widgets::widgets_todos,
             crate::widgets::widgets_todos_save,
             crate::widgets::widgets_typing,
@@ -645,6 +648,7 @@ pub fn run(args: Vec<String>) {
             crate::switcher::start(&handle, &coach_settings.switcher);
             crate::ambience::start(&handle);
             crate::island::start(&handle, &settings.island);
+            crate::taskbar::recover();
             crate::appdock::start(&handle, &settings.app_dock);
             crate::widgets::start(&handle, &settings.widgets);
             crate::wallpaper::start(&handle, &settings.wallpaper);
@@ -750,6 +754,7 @@ pub fn run(args: Vec<String>) {
             crate::coach::flush(true);
             crate::ambience::stop_all();
             crate::wallpaper::stop();
+            crate::appdock::stop();
             std::thread::sleep(Duration::from_millis(60));
         }
         // Mac: clicking Cat Key in the Dock brings the window back.

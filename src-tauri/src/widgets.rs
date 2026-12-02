@@ -274,6 +274,30 @@ pub fn widgets_move(app: AppHandle, kind: String, x: f64, y: f64) {
     }
 }
 
+/// Where the pointer is, in the widgets window's own (CSS) pixels: the cat clock's eyes
+/// follow it. None while it can't be told.
+#[tauri::command]
+pub fn widgets_cursor(app: AppHandle) -> Option<(f64, f64)> {
+    let w = app.get_webview_window("widgets")?;
+    let k = w.scale_factor().ok()?;
+    let at = w.inner_position().ok()?;
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Foundation::POINT;
+        use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+        let mut p = POINT { x: 0, y: 0 };
+        if GetCursorPos(&mut p) == 0 {
+            return None;
+        }
+        Some(((p.x - at.x) as f64 / k, (p.y - at.y) as f64 / k))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (k, at);
+        None
+    }
+}
+
 /// The widgets' settings button: Cat Key on the Widgets page.
 #[tauri::command]
 pub fn widgets_open_settings(app: AppHandle) {

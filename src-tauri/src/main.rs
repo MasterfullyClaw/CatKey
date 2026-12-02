@@ -13,6 +13,7 @@ mod keysound;
 mod purr;
 mod ambience;
 mod appdock;
+mod taskbar;
 mod widgets;
 mod wallpaper;
 mod updater;
@@ -84,6 +85,8 @@ fn main() {
             .unwrap_or_else(|| "unknown problem".into());
         let thread = std::thread::current().name().unwrap_or("unnamed").to_string();
         log(&format!("crashed on thread {thread}{at}: {what}"));
+        // Never leave someone without a taskbar.
+        taskbar::restore_if_replacing();
         default_hook(info);
     }));
     let args: Vec<String> = std::env::args().collect();

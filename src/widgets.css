@@ -112,3 +112,40 @@ input { font: inherit; color: inherit; }
 .todo .foot button { color: var(--act); font-size: 11.5px; font-weight: 600; }
 
 .calm .w { animation: none; }
+
+/* ---------- the cat clock: a black cat's head; its eyes follow the pointer */
+.clock.cat { width: 380px; text-shadow: none; filter: drop-shadow(0 24px 40px rgba(0,0,0,.55)); }
+.cc-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.cc-ear .cc-head { fill: #121216; }
+.cc-head { stroke: rgba(255,255,255,.09); stroke-width: 1.5; stroke-linejoin: round; }
+.cc-in { fill: var(--bean, #FF8CC6); opacity: .5; }
+.cc-ear { transform-box: fill-box; transform-origin: 50% 100%; }
+.cc-ear.l.flick { animation: cc-flick-l .55s ease-in-out; }
+.cc-ear.r.flick { animation: cc-flick-r .55s ease-in-out; }
+@keyframes cc-flick-l { 0%, 100% { transform: none; } 35% { transform: rotate(-11deg) scaleY(.92); } 70% { transform: rotate(4deg); } }
+@keyframes cc-flick-r { 0%, 100% { transform: none; } 35% { transform: rotate(11deg) scaleY(.92); } 70% { transform: rotate(-4deg); } }
+.cc-white { fill: #08080B; }
+.cc-rim { fill: none; stroke: color-mix(in srgb, var(--tint) 50%, transparent); stroke-width: 1.6; }
+.cc-eye { transform-box: fill-box; transform-origin: 50% 50%; }
+.cc-eye.blink { animation: cc-blink .3s ease-in-out; }
+.cc-eye.slow { animation: cc-slow 1.3s ease-in-out; }
+@keyframes cc-blink { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(.06); } }
+@keyframes cc-slow { 0%, 100% { transform: scaleY(1); } 35%, 62% { transform: scaleY(.16); } }
+.cc-look { transition: transform .4s cubic-bezier(.22,1,.36,1); }
+.cc-pupil { fill: #030305; }
+.cc-shine { fill: #fff; }
+.cc-nose { fill: var(--bean, #FF8CC6); }
+.cc-mouth { fill: none; stroke: rgba(255,255,255,.3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cc-wh { fill: none; stroke: rgba(255,255,255,.2); stroke-width: 1.6; stroke-linecap: round; }
+.cc-stroke { fill: none; stroke: var(--tint); stroke-width: 7.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--tint) 40%, transparent)); }
+.cc-tip { fill: none; stroke: color-mix(in srgb, var(--tint) 30%, white); stroke-width: 7.6; stroke-linecap: round; stroke-dasharray: 13 200; stroke-dashoffset: -87; }
+.cc-stroke.draw { stroke-dasharray: 100 200; animation: cc-draw .9s cubic-bezier(.3,.9,.3,1) both; }
+.cc-tip.draw { animation: cc-tip .3s ease-out .7s both; }
+@keyframes cc-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes cc-tip { from { opacity: 0; } }
+.cc-colon ellipse { fill: var(--bean, #FF8CC6); }
+.cc-colon { transition: opacity .35s; }
+.cc-colon.dim { opacity: .3; }
+.cc-date { fill: var(--mu); font: 650 12.5px Geist, sans-serif; letter-spacing: .2em; }
+.calm .cc-eye, .calm .cc-ear, .calm .cc-stroke, .calm .cc-tip { animation: none !important; }
+.calm .cc-look { transition: none; }

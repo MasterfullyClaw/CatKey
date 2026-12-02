@@ -1,14 +1,14 @@
-## Cat Key 2.6: live wallpapers with your cat
+## Cat Key 2.7: the Cat Taskbar and the cat clock
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+).
 
-- **Live wallpapers** (Windows), behind your desktop icons where the wallpaper is. Tools → Live wallpaper.
-  - **Cat Key's own 3D scenes, with your cat in them** (in its own fur), in dark, moody light, made live, so they loop forever:
-    - **Moon roof**: your cat on a rooftop ledge in the rain, watching a big moon over the glowing city, fairy lights along the ledge. Its outline glows in the moonlight; it breathes, blinks, flicks an ear, looks around, and its tail sways.
-    - **Firefly glade**: your cat asleep on a mossy rock in a beam of moonlight, fireflies drifting and the grass swaying.
-  - **Any video or picture of yours**: MP4, WebM or MOV (it loops, without sound), or JPG, PNG or GIF. Add a file, or paste a direct link and Cat Key downloads it. Lively's gallery of 4K cat videos is one click away.
-  - It **pauses** while a window is maximized or a game fills the screen, so it never takes your graphics card. Turned off, your own wallpaper comes straight back.
-  - Sharp, balanced or light drawing, and a rain switch.
-- From 2.5: desktop widgets (big date and time, calendar, computer, timer, to-do list), Gemini in CatGPT, the solid black Cat Dock.
+- **The Cat Taskbar** (Windows) takes the Windows taskbar's place. Tools → Cat Taskbar.
+  - Windows' taskbar hides while it's on and **comes straight back** when you turn it off or quit Cat Key (or the next time Cat Key starts, if it was ever force-closed). No Windows setting is changed.
+  - A fixed, everyday size. **Start is a cat's eye** that blinks (right-click it for Search, Task Manager, Windows settings, the desktop). Then your apps, rising in a wave as you slide along; the song and a running focus timer; the **network, sound and battery** (click for Windows' quick settings, scroll for volume); the **clock** (click for the calendar and notifications); and a **^** that shows the Windows taskbar for a moment, for its tray icons.
+  - Windows maximize above it. **Hide it when the pointer's away** is off by default: turn it on and it slides away until you point at the edge.
+  - Left or right edge too; or turn off "In the taskbar's place" to keep the floating dock and the Windows taskbar.
+- **The cat clock** (Widgets): a black cat's head on your desktop. Its eyes follow your pointer and blink, the pupils open wide at night and close to slits at noon, an ear flicks now and then, and the time is written in strokes like a cat's tail, with two toe beans keeping the seconds. The other clock styles are still there.
+- **Live wallpapers**: **Rainy alley**, a new scene drawn anime style, not 3D: your cat on a step under an awning, watching the rain fall down a lit-up alley. And **your pictures come to life**: a slow drift, their lights breathing, rain over them and a subtle film grain (switches for each).
+- **Every cat under your cat**: on the main page and in Appearance, all the cats are right there. Click one and it's yours, no picker to open.
 
 **Mac, first open:** Cat Key isn't notarized by Apple yet. Open it once, then System Settings → Privacy & Security → **Open Anyway**. If that goes round in circles, paste this into Terminal: `xattr -dr com.apple.quarantine "/Applications/Cat Key.app" && open "/Applications/Cat Key.app"`.

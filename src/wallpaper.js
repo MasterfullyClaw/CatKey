@@ -1,12 +1,14 @@
-// The live wallpaper: Cat Key's own 3D scenes (with your cat in them) or a video or picture
-// of yours. Rust puts this window behind the desktop icons and says when to pause.
+// The live wallpaper: Cat Key's own scenes (with your cat in them) or a video or picture of
+// yours. A picture comes to life (scenes/life.js): a slow drift, its lights breathing, rain
+// over it and a little grain. Rust puts this window behind the desktop icons and says when
+// to pause.
 
 import { catColours } from './scenes/kit.js';
 
 const T = window.__TAURI__;
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__wallMock?.(cmd, args) ?? null));
 const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : null);
-export const SCENES = ['moonroof', 'fireflies'];
+export const SCENES = ['moonroof', 'fireflies', 'alley'];
 
 const S = { settings: null, live: null, video: null, paused: false, key: '' };
 
@@ -25,7 +27,7 @@ async function show() {
   const s = S.settings;
   if (!s) return;
   const u = look();
-  const key = `${s.source}|${s.quality}|${s.rain}|${JSON.stringify(catColours(u))}`;
+  const key = `${s.source}|${s.quality}|${s.rain}|${s.life}|${s.grain}|${JSON.stringify(catColours(u))}`;
   if (key === S.key) return;
   S.key = key;
   clear();
@@ -39,11 +41,23 @@ async function show() {
       document.body.append(v);
       S.video = v;
       if (S.paused) v.pause();
+    } else if (s.life !== false) {
+      const canvas = document.createElement('canvas');
+      canvas.className = 'fade';
+      document.body.append(canvas);
+      try {
+        const { start } = await import('./scenes/life.js');
+        const live = await start(canvas, { src: url, quality: s.quality, rain: s.rain !== false, grain: s.grain !== false });
+        if (S.key !== key) { live.stop(); return; }
+        S.live = live;
+        if (S.paused) S.live.pause();
+      } catch (e) {
+        console.error('living picture', e);
+        canvas.remove();
+        still(url);
+      }
     } else {
-      const img = document.createElement('img');
-      img.src = url;
-      img.className = 'fade';
-      document.body.append(img);
+      still(url);
     }
     return;
   }
@@ -53,11 +67,19 @@ async function show() {
   document.body.append(canvas);
   try {
     const mod = await import(`./scenes/${id}.js`);
+    if (S.key !== key) return;
     S.live = mod.start(canvas, { quality: s.quality, rain: s.rain !== false, colours: catColours(u) });
     if (S.paused) S.live.pause();
   } catch (e) {
     console.error('wallpaper scene', e);
   }
+}
+
+function still(url) {
+  const img = document.createElement('img');
+  img.src = url;
+  img.className = 'fade';
+  document.body.append(img);
 }
 
 function pause(p) {

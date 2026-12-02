@@ -1,5 +1,7 @@
-//! The Cat Dock: a black-glass bar of apps along the bottom (or a side) of the screen, with
-//! a cat's ears on its ends and a tail hanging off it. Your pinned apps and the ones that
+//! The Cat Taskbar (the Cat Dock): a black bar of apps along the bottom (or a side) of the
+//! screen, with a cat's ears on its ends and a tail hanging off it. By default it takes the
+//! Windows taskbar's place (see taskbar.rs): Start on the left, your apps, then the network,
+//! sound, battery and the clock on the right. Your pinned apps and the ones that
 //! are open, a paw print under each open one, a wave of magnification as the pointer slides
 //! along it, and the song playing and a running focus timer as little tiles. Click an app
 //! to open it or bring it to the front.
@@ -20,6 +22,9 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 
 /// How deep the window is (CSS pixels): the bar, plus room for the icons to grow and the labels.
 const DEPTH: f64 = 168.0;
+/// In the taskbar's place, how much of the edge is kept free for it (CSS pixels): the bar
+/// (46) and a little air on each side of it.
+const ROOM: f64 = 56.0;
 
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static NOW: Mutex<Option<AppDockSettings>> = Mutex::new(None);
@@ -71,8 +76,10 @@ pub fn set_settings(s: &AppDockSettings) {
     }
     let _ = app.emit_to("appdock", "ck://appdock-settings", s);
     let moved = before.as_ref().map(|b| b.edge != s.edge).unwrap_or(true);
+    let replaced = before.as_ref().map(|b| (b.replace, b.autohide) != (s.replace, s.autohide)).unwrap_or(true);
     if s.on {
         let app2 = app.clone();
+        let s2 = s.clone();
         std::thread::spawn(move || {
             let w = match app2.get_webview_window("appdock") {
                 Some(w) => w,
@@ -81,15 +88,29 @@ pub fn set_settings(s: &AppDockSettings) {
                     None => return,
                 },
             };
-            if moved || !w.is_visible().unwrap_or(false) {
+            // The taskbar's place first, so the bar lands at the very edge of the screen.
+            let k = w.scale_factor().unwrap_or(1.0);
+            let room = (!s2.autohide).then(|| (s2.edge.clone(), (ROOM * k).round() as i32));
+            crate::taskbar::apply(s2.replace, room);
+            if moved || replaced || !w.is_visible().unwrap_or(false) {
                 place(&w);
             }
             reveal(&w);
             push(true);
         });
         watch();
-    } else if let Some(w) = app.get_webview_window("appdock") {
-        crate::shape::hide(&w);
+    } else {
+        crate::taskbar::apply(false, None);
+        if let Some(w) = app.get_webview_window("appdock") {
+            crate::shape::hide(&w);
+        }
+    }
+}
+
+/// Cat Key is quitting: the Windows taskbar back, as it was.
+pub fn stop() {
+    if crate::taskbar::replacing() {
+        crate::taskbar::restore();
     }
 }
 
@@ -158,7 +179,13 @@ fn work_area(w: &WebviewWindow) -> Option<(f64, f64, f64, f64, f64)> {
 
 /// Along the chosen edge of the main screen's work area, the full length of it.
 pub fn place(w: &WebviewWindow) {
-    let Some((x, y, ww, hh, k)) = work_area(w) else { return };
+    let Some((mut x, mut y, mut ww, mut hh, k)) = work_area(w) else { return };
+    // In the taskbar's place it sits right on the edge of the screen, in the room kept for it.
+    if settings().replace {
+        if let Some((l, t, r, b)) = crate::taskbar::monitor_rect() {
+            (x, y, ww, hh) = (l as f64, t as f64, (r - l) as f64, (b - t) as f64);
+        }
+    }
     let d = DEPTH * k;
     let (px, py, pw, ph) = match settings().edge.as_str() {
         "left" => (x, y, d, hh),
@@ -207,6 +234,9 @@ fn apps(s: &AppDockSettings) -> Vec<DockApp> {
 fn should_tuck(s: &AppDockSettings) -> bool {
     #[cfg(windows)]
     unsafe {
+        if s.replace {
+            return s.autohide || crate::coach::full_screen_app();
+        }
         match s.hide.as_str() {
             "never" => false,
             "always" => true,
@@ -244,12 +274,19 @@ fn watch() {
     }
     std::thread::Builder::new()
         .name("catkey-appdock".into())
-        .spawn(|| loop {
-            std::thread::sleep(Duration::from_millis(700));
-            if !settings().on {
-                continue;
+        .spawn(|| {
+            let mut n = 0u32;
+            loop {
+                std::thread::sleep(Duration::from_millis(240));
+                if !settings().on {
+                    continue;
+                }
+                crate::taskbar::tick();
+                n += 1;
+                if n % 3 == 0 {
+                    push(false);
+                }
             }
-            push(false);
         })
         .ok();
 }
@@ -398,6 +435,46 @@ pub fn appdock_pin(app: AppHandle, path: String, name: String, pin: bool, at: Op
 pub fn appdock_open_settings(app: AppHandle) {
     crate::app::show_main(&app);
     let _ = app.emit_to("main", "ck://goto", "appdock");
+}
+
+/// The right end of the Cat Taskbar, and its Start button: "quick" (Wi-Fi, sound and
+/// battery: Windows' quick settings), "notes" (the calendar and notifications), "start"
+/// (Windows' own Start), "menu" (Start's right-click menu), "search", "desktop",
+/// "taskmgr", "settings", "volup", "voldown", "mute", or "tray" (Windows' taskbar for a
+/// moment, for its tray icons).
+#[tauri::command]
+pub fn appdock_system(what: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        const WIN: u16 = 0x5B;
+        match what.as_str() {
+            "quick" => crate::taskbar::chord(&[WIN, 0x41]),
+            "notes" => crate::taskbar::chord(&[WIN, 0x4E]),
+            "start" => crate::taskbar::chord(&[WIN]),
+            "menu" => crate::taskbar::chord(&[WIN, 0x58]),
+            "search" => crate::taskbar::chord(&[WIN, 0x53]),
+            "desktop" => crate::taskbar::chord(&[WIN, 0x44]),
+            "taskmgr" => crate::taskbar::chord(&[0x11, 0x10, 0x1B]),
+            "volup" => crate::taskbar::chord(&[0xAF]),
+            "voldown" => crate::taskbar::chord(&[0xAE]),
+            "mute" => crate::taskbar::chord(&[0xAD]),
+            "tray" => crate::taskbar::peek(),
+            "settings" => return crate::win::open_url("ms-settings:"),
+            _ => return Err("Unknown.".into()),
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = what;
+        Err("That's for Windows.".into())
+    }
+}
+
+/// The network and the battery, for the right end of the Cat Taskbar.
+#[tauri::command]
+pub async fn appdock_status() -> crate::taskbar::SysStatus {
+    tauri::async_runtime::spawn_blocking(crate::taskbar::status).await.unwrap_or_default()
 }
 
 /// "Hide the taskbar" lives in Windows' own settings: open that page.

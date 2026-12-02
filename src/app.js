@@ -292,7 +292,9 @@ async function boot() {
   $('#btn-soon').innerHTML = `${icon('sparkle')}<span>Coming soon</span>`;
   paintPurr();
   paintDock();
-  $('#cat-switch').innerHTML = `${icon('swap')}<span>Switch cat</span>`;
+  $('#cat-switch').innerHTML = `${icon('star')}<span>Dress up</span>`;
+  $('#cat-switch').title = 'Outfits, and making your own cat';
+  $('#cat-switch').setAttribute('aria-label', 'Dress up your cat');
   $('#btn-min').innerHTML = icon('minus');
   $('#btn-close').innerHTML = icon('x');
   $('#ico-search').outerHTML = icon('search');
@@ -386,6 +388,7 @@ function applyLook() {
   hero?.setLook(myLook());
   hero?.setName(cat());
   E?.mini?.setLook(myLook());
+  renderCatStrip();
   shareUi(dark, theme, vars);
   // The parts drawn by Windows itself (the animated pointers) take the accent from here.
   const look = lookNow();
@@ -496,9 +499,9 @@ const SETTINGS_NAV = [
   ['general', 'General', 'sliders', 'Startup, admin apps, the pause key, nap zones and updates.'],
   ['appearance', 'Appearance', 'palette', 'Your cat, the background and the accent colour that every Cat Key window wears.'],
   ['island', 'Cat Island', 'island', 'A little black notch with cat ears, hanging from the top of your screen: what’s playing, ambience, your shelf, what you copied, the focus timer and how hard your computer works.'],
-  ['appdock', 'Cat Dock', 'dockbar', 'Your apps in a black-glass bar along the bottom of the screen, with a cat’s ears and tail. Slide along it and the icons rise in a wave; the song and the focus timer sit at its end.'],
+  ['appdock', 'Cat Taskbar', 'dockbar', 'In the Windows taskbar’s place: Start (a cat’s eye), your apps with a cat’s ears and tail, then the network, sound, battery and clock. Slide along it and the icons rise in a wave.'],
   ['widgets', 'Widgets', 'widgets', 'On your desktop: the date and time in big letters, a calendar, how hard your computer works, the focus timer and a to-do list. Drag them anywhere.'],
-  ['wallpaper', 'Live wallpaper', 'image', 'A living wallpaper behind your desktop icons: Cat Key’s own 3D scenes with your cat, or any video you like (Lively’s 4K cat videos, say).'],
+  ['wallpaper', 'Live wallpaper', 'image', 'A living wallpaper behind your desktop icons: Cat Key’s own scenes with your cat (3D, or drawn anime style), any picture brought to life with rain, glow and grain, or any video you like (Lively’s 4K cat videos, say).'],
   ['ambience', 'Ambience', 'waves', 'Sounds to work to: the purr, rain, a storm, a fire, wind, waves and a summer night. Mix as many as you like.'],
   ['switcher', 'App Switcher', 'paw', 'Rest the pointer in a corner, or on the paw, and your open windows show up.'],
   ['pointer', 'Pointer & Paws', 'select', 'Animated pointers, and the paw prints where you click, right-click and scroll.'],
@@ -651,6 +654,50 @@ function renderHero() {
 }
 
 /** The fun part, one click from the top: pick another cat right next to her. */
+// Every cat, right under the hero cat: click one and it's yours (no picker to open).
+const STRIP = { key: '', minis: [] };
+function catButtons(size, cls, minis, after) {
+  const me = myCat();
+  const out = [];
+  for (const [g, label] of CAT_GROUPS) {
+    const cats = allCats().filter((c) => catGroup(c) === g);
+    if (!cats.length) continue;
+    out.push({ group: g, label, cats: cats.map((c) => {
+      const mini = h('span', { class: 'mini' });
+      const b = h('button', { class: `${cls}${c.id === me.id ? ' on' : ''}`, type: 'button', role: 'radio', 'data-cat': c.id, title: c.tag ? `${c.full} · ${c.tag}` : c.full, 'aria-checked': String(c.id === me.id), 'aria-label': c.full,
+        onclick: () => chooseCat(c).then(() => { floatHearts($('#cushion')); after?.(c); }) },
+        mini, h('span', { class: 'nm', text: catTitle(c) }));
+      minis.push(new Mascot(mini, { size, look: myLook(c) }));
+      return b;
+    }) });
+  }
+  return out;
+}
+function renderCatStrip() {
+  const el = $('#cat-strip');
+  if (!el || typeof allCats !== 'function') return;
+  const me = myCat();
+  const key = allCats().map((c) => `${c.id}:${JSON.stringify(myLook(c).gear || [])}`).join(',');
+  if (key === STRIP.key && el.childElementCount) {
+    for (const b of el.querySelectorAll('[data-cat]')) { const on = b.dataset.cat === me.id; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+    el.querySelector('.cs-cat.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    return;
+  }
+  STRIP.key = key;
+  STRIP.minis.forEach((m) => m.destroy());
+  STRIP.minis = [];
+  el.textContent = '';
+  const row = h('div', { class: 'cs-row' });
+  catButtons(46, 'cs-cat', STRIP.minis).forEach((grp, i) => {
+    if (i) row.append(h('span', { class: 'cs-group', title: grp.label, 'aria-hidden': 'true' }));
+    row.append(...grp.cats);
+  });
+  row.append(h('button', { class: 'cs-more', type: 'button', html: `${icon('wand')}<span>Make your own</span>`, onclick: () => { W.editor = true; setView('warrior'); setTimeout(() => $('#wr-cats')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); } }));
+  row.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); row.scrollLeft += e.deltaY; } }, { passive: false });
+  el.append(row);
+  requestAnimationFrame(() => row.querySelector('.cs-cat.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }));
+}
+
 function catQuickPicker(anchor) {
   const me = myCat();
   const grid = h('div', { class: 'qp-grid' });
@@ -1230,7 +1277,7 @@ function wire() {
     S.config = { ...S.config, settings: { ...S.config.settings, dock: e.payload.dock, purrVolume: e.payload.purrVolume, ambience: e.payload.ambience } };
     if (SETTINGS_OPEN) renderSettings();
   });
-  $('#cat-switch').onclick = (e) => catQuickPicker(e.currentTarget);
+  $('#cat-switch').onclick = () => { setView('warrior'); setTimeout(() => $('.wardrobe')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); };
   $('#hero-profile').onclick = () => setView('warrior');
   $('#btn-purr').oncontextmenu = (e) => { e.preventDefault(); purrMenu(e.currentTarget); };
   backend.listen('ck://purr', (e) => { PURR.on = !!e.payload; paintPurr(); });
@@ -2263,9 +2310,15 @@ function renderSettings() {
 
   const me = myCat();
   const holder = h('span', {});
-  const skins = h('div', { class: 'cat-now' }, holder,
-    h('div', { class: 'txt' }, h('b', { text: me.full || me.name }), h('span', { class: 'hint', text: `${rankFor(xpBreakdown().total).name} · ${xpBreakdown().total.toLocaleString()} XP` })),
-    h('button', { class: 'btn small', type: 'button', html: `${icon('star')}<span>Change cat or outfit</span>`, onclick: () => { closeSettings(); setView('warrior'); } }));
+  // Your cat now, and every cat beneath it: click one and it's yours.
+  const pick = h('div', { class: 'ap-cats', role: 'radiogroup', 'aria-label': 'Pick your cat' });
+  for (const grp of catButtons(60, 'qp-cat', settingMinis, () => renderSettings())) pick.append(h('div', { class: 'cat-shelf', text: grp.label }), ...grp.cats);
+  const skins = h('div', { class: 'cat-pick' },
+    h('div', { class: 'cat-now' }, holder,
+      h('div', { class: 'txt' }, h('b', { text: me.full || me.name }), h('span', { class: 'hint', text: `${rankFor(xpBreakdown().total).name} · ${xpBreakdown().total.toLocaleString()} XP` })),
+      h('button', { class: 'btn small', type: 'button', html: `${icon('star')}<span>Dress up</span>`, onclick: () => { closeSettings(); setView('warrior'); } })),
+    h('p', { class: 'hint', text: 'Click a cat below and it’s yours: the app, the island, the switcher and your paw prints all take its colour. Your rank and stats stay yours.' }),
+    pick);
   settingMinis.push(new Mascot(holder, { size: 74, look: myLook() }));
 
   const pauseCtl = h('div', { style: { display: 'flex', gap: '6px', alignItems: 'center' } });
@@ -2395,7 +2448,7 @@ function renderSettings() {
     island: ['Cat Island', 'Copies, timer and computer'],
     switcher: ['App switcher'],
     pointer: ['Pointer', 'Paws'],
-    appdock: ['Cat Dock'],
+    appdock: ['Cat Taskbar', 'Cat Dock', 'taskbar'],
     widgets: ['Widgets'],
     wallpaper: ['Live wallpaper'],
     ambience: ['Ambience'],
@@ -2470,7 +2523,7 @@ function islandSection() {
 }
 
 // ---- The Cat Dock: your apps in a bar along an edge of the screen (Windows)
-const appDockNow = () => ({ on: true, edge: 'bottom', pinned: [], magnify: true, hide: 'maximized', running: true, tiles: true, ...(S.config.settings.appDock || {}) });
+const appDockNow = () => ({ on: true, edge: 'bottom', pinned: [], magnify: true, hide: 'maximized', running: true, tiles: true, replace: true, autohide: false, ...(S.config.settings.appDock || {}) });
 const setAppDock = (p) => commitSettings({ appDock: { ...appDockNow(), ...p } });
 function appDockSection() {
   const d = appDockNow();
@@ -2483,40 +2536,42 @@ function appDockSection() {
       h('button', { class: 'x', type: 'button', 'aria-label': `Take ${p.name} off the dock`, html: icon('x'), onclick: () => setAppDock({ pinned: d.pinned.filter((x) => x.path !== p.path) }) })));
   }
   pins.append(h('button', { class: 'btn dashed', type: 'button', html: `${icon('plus')}<span>Add app</span>`,
-    onclick: (e) => appPicker(e.currentTarget, { title: 'Keep which app on the Cat Dock?', exclude: [],
+    onclick: (e) => appPicker(e.currentTarget, { title: 'Keep which app on the Cat Taskbar?', exclude: [],
       onPick: (a) => { if (!a.path) { toast('Pick an app from the list (Cat Key needs to know where it lives).', { kind: 'warn' }); return; } setAppDock({ pinned: [...(d.pinned || []).filter((x) => x.path.toLowerCase() !== a.path.toLowerCase()), { path: a.path, name: a.name || appName(a.exe) }] }); } }) }));
   if (mac) {
-    return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Dock', style: { marginBottom: '4px' } }),
-      h('p', { class: 'hint', text: 'The Cat Dock is for Windows: a Mac has its own Dock.' }));
+    return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Taskbar', style: { marginBottom: '4px' } }),
+      h('p', { class: 'hint', text: 'The Cat Taskbar is for Windows: a Mac has its own Dock.' }));
   }
-  return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Dock', style: { marginBottom: '4px' } }),
-    settingRow('Show the Cat Dock', 'Your apps in a black-glass bar, with a cat’s ears on its ends and a tail hanging off it. Click an app to open it or bring it to the front (clicked again, its next window, or it tucks away). Right-click for more; drag your apps to put them in order.',
-      switchEl(d.on, 'Show the Cat Dock', () => setAppDock({ on: !d.on }))),
+  const rep = d.replace !== false;
+  return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Taskbar', style: { marginBottom: '4px' } }),
+    settingRow('Show the Cat Taskbar', 'A black bar with a cat’s ears and tail: Start (a cat’s eye that blinks), your apps, then the network, sound, battery and the clock. Click an app to open it or bring it to the front (clicked again, its next window, or it tucks away). Right-click for more; drag your apps to put them in order.',
+      switchEl(d.on, 'Show the Cat Taskbar', () => setAppDock({ on: !d.on }))),
+    settingRow('In the taskbar’s place', rep ? 'Windows’ taskbar hides while the Cat Taskbar is on, and windows maximize above it. Turn this off, or quit Cat Key, and the Windows taskbar comes straight back. Its tray icons are a click away: the ^ on the right shows it for a moment.' : 'Off: the Cat Taskbar floats over the screen as a dock, and the Windows taskbar stays.',
+      switchEl(rep, 'In the taskbar’s place', () => setAppDock({ replace: !rep }))),
+    rep ? settingRow('Hide it when the pointer’s away', d.autohide ? 'It slides away while your pointer isn’t on it; point at the edge of the screen and it comes back. Windows get the whole screen.' : 'Off: it’s always there (it still steps aside for a game or a full-screen video).',
+      switchEl(!!d.autohide, 'Hide it when the pointer’s away', () => setAppDock({ autohide: !d.autohide }))) : null,
     settingRow('Where', 'Along the bottom of the screen, or upright against the left or right edge.',
       seg('Where', d.edge, [['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']], (v) => setAppDock({ edge: v }))),
-    settingRow('Tuck it away', d.hide === 'always' ? 'Hidden until you point at the edge of the screen.' : d.hide === 'never' ? 'Always there.' : 'While a window is maximized or a game fills the screen, it slides out of the way. Point at the edge and it comes back.',
+    rep ? null : settingRow('Tuck it away', d.hide === 'always' ? 'Hidden until you point at the edge of the screen.' : d.hide === 'never' ? 'Always there.' : 'While a window is maximized or a game fills the screen, it slides out of the way. Point at the edge and it comes back.',
       seg('Tuck it away', d.hide, [['maximized', 'Over full windows'], ['always', 'Always'], ['never', 'Never']], (v) => setAppDock({ hide: v }))),
-    settingRow('The wave', 'Icons rise as the pointer slides along the dock, the one under it most.',
+    settingRow('The wave', 'Icons rise as the pointer slides along the bar, the one under it most.',
       switchEl(d.magnify !== false, 'The wave', () => setAppDock({ magnify: d.magnify === false }))),
     settingRow('Open apps too', 'Apps you have open show up after your own, with a paw print under them. Off: only your apps.',
       switchEl(d.running !== false, 'Open apps too', () => setAppDock({ running: d.running === false }))),
-    settingRow('Song and timer', 'What’s playing (with play and pause) and a running focus timer, as little tiles at the end of the dock.',
+    settingRow('Song and timer', 'What’s playing (with play and pause) and a running focus timer, as little tiles after your apps.',
       switchEl(d.tiles !== false, 'Song and timer', () => setAppDock({ tiles: d.tiles === false }))),
-    h('div', { class: 'setting', style: { display: 'block' } }, h('div', { class: 't1', text: 'Your apps', style: { marginBottom: '8px' } }), pins),
-    h('div', { class: 'row-between', style: { paddingTop: '10px' } },
-      h('span', { class: 'hint', text: 'Want it instead of the taskbar? Let Windows hide the taskbar until you point at it.' }),
-      h('button', { class: 'btn small', type: 'button', text: 'Taskbar settings', onclick: () => invoke('appdock_taskbar_settings').catch((e) => toast(String(e), { kind: 'warn' })) })));
+    h('div', { class: 'setting', style: { display: 'block' } }, h('div', { class: 't1', text: 'Your apps', style: { marginBottom: '8px' } }), pins));
 }
 
 // ---- Desktop widgets (Windows)
 const WIDGET_KINDS = [
-  ['clock', 'Date and time', 'The day, the date and the time in big letters, in your colour.'],
+  ['clock', 'Date and time', 'A cat clock whose eyes follow your pointer, or the date and time in big letters, in your colour.'],
   ['calendar', 'Calendar', 'This month, today marked with a paw, and the week number.'],
   ['computer', 'Your computer', 'Processor, graphics and memory, with a little line of the last two minutes.'],
   ['timer', 'Focus timer', 'Start a focus timer right from the desktop (the same one the island has).'],
   ['todo', 'To do', 'Your to-do list: add, tick off, clear. It’s kept in your data folder (todo.json).'],
 ];
-const widgetsNow = () => ({ on: true, clock: 'big', color: 'accent', items: [], ...(S.config.settings.widgets || {}) });
+const widgetsNow = () => ({ on: true, clock: 'cat', color: 'accent', items: [], ...(S.config.settings.widgets || {}) });
 const setWidgets = (p) => commitSettings({ widgets: { ...widgetsNow(), ...p } });
 function widgetsSection() {
   const w = widgetsNow();
@@ -2531,8 +2586,8 @@ function widgetsSection() {
       switchEl(w.on, 'Widgets on the desktop', () => setWidgets({ on: !w.on }))),
     ...WIDGET_KINDS.map(([k, title, desc]) => settingRow(title, desc,
       switchEl(!!item(k)?.on, title, () => setWidgets({ items: w.items.map((i) => (i.kind === k ? { ...i, on: !i.on } : i)) })))),
-    settingRow('Date and time style', w.clock === 'clock' ? 'The time, very large, with the date under it.' : w.clock === 'minimal' ? 'The time and date, small and quiet.' : 'The day number in huge letters, with the weekday, month and time beside it.',
-      seg('Date and time style', w.clock, [['big', 'Big date'], ['clock', 'Big time'], ['minimal', 'Minimal']], (v) => setWidgets({ clock: v }))),
+    settingRow('Date and time style', w.clock === 'clock' ? 'The time, very large, with the date under it.' : w.clock === 'minimal' ? 'The time and date, small and quiet.' : w.clock === 'big' ? 'The day number in huge letters, with the weekday, month and time beside it.' : 'A black cat’s head: its eyes follow your pointer and blink, the pupils open wide at night, and the time is written in strokes like a cat’s tail, with two toe beans keeping the seconds.',
+      seg('Date and time style', w.clock, [['cat', 'Cat clock'], ['big', 'Big date'], ['clock', 'Big time'], ['minimal', 'Minimal']], (v) => setWidgets({ clock: v }))),
     settingRow('Colour', 'For the date and time, today on the calendar and the timer.',
       h('div', { class: 'acc-row', role: 'radiogroup', 'aria-label': 'Widget colour' }, ...COLORS.map(([v, c, t]) =>
         h('button', { class: 'acc-sw', type: 'button', role: 'radio', 'aria-checked': String(w.color === v), title: t, style: { '--c': c }, onclick: () => setWidgets({ color: v }) })))));
@@ -2542,9 +2597,10 @@ function widgetsSection() {
 const WALL_SCENES = [
   ['moonroof', 'Moon roof', 'Your cat on a rooftop under a big moon, the city glowing below.', 'linear-gradient(160deg,#0b1430,#1d2340 55%,#3a2a3a)'],
   ['fireflies', 'Firefly glade', 'Your cat asleep on a mossy rock, fireflies drifting in the moonlight.', 'linear-gradient(160deg,#03100c,#0d2a22 55%,#2f4a2a)'],
+  ['alley', 'Rainy alley', 'Drawn, anime style: your cat on a step under an awning, watching the rain fall down a lit-up alley.', 'linear-gradient(160deg,#0b1020,#1d2a4a 55%,#3a1a2a)'],
 ];
 const WALL = { files: null, busy: '' };
-const wallNow = () => ({ on: false, source: 'scene:moonroof', quality: 'auto', pauseCovered: true, rain: true, ...(S.config.settings.wallpaper || {}) });
+const wallNow = () => ({ on: false, source: 'scene:moonroof', quality: 'auto', pauseCovered: true, rain: true, life: true, grain: true, ...(S.config.settings.wallpaper || {}) });
 const setWall = (p) => commitSettings({ wallpaper: { ...wallNow(), ...p } });
 async function wallFiles(force) {
   if (WALL.files && !force) return WALL.files;
@@ -2577,7 +2633,7 @@ function wallpaperSection() {
     h('div', { class: 'wall-grid' }, ...WALL_SCENES.map(([id, t, sub]) => card(`scene:${id}`, t, sub, `assets/wall/${id}.jpg`))),
     h('div', { class: 'setting', style: { display: 'block' } },
       h('div', { class: 't1', text: 'Your videos and pictures', style: { marginBottom: '4px' } }),
-      h('div', { class: 't2', text: 'Any MP4, WebM or MOV video (it loops, without sound) or a picture. Lively’s gallery has lovely 4K cat ones: download one, then add it here.' }),
+      h('div', { class: 't2', text: 'Any MP4, WebM or MOV video (it loops, without sound) or a picture. A picture comes to life: a slow drift, its lights breathing, rain falling over it and a little grain. Lively’s gallery has lovely 4K cat ones: download one, then add it here.' }),
       h('div', { class: 'wall-files' }, ...mine),
       h('div', { class: 'row', style: { gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
         h('button', { class: 'btn small strong', type: 'button', disabled: !!WALL.busy, html: `${icon('plus')}<span>${WALL.busy === 'file' ? 'Adding…' : 'Add a file'}</span>`, onclick: () => add(() => invoke('wallpaper_pick'), 'file') }),
@@ -2585,9 +2641,11 @@ function wallpaperSection() {
         h('button', { class: 'btn small', type: 'button', html: `${icon('folder')}<span>Open the folder</span>`, onclick: () => invoke('wallpaper_open_folder').catch(() => {}) })),
       h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, link,
         h('button', { class: 'btn small', type: 'button', disabled: !!WALL.busy, text: WALL.busy === 'link' ? 'Downloading…' : 'Download', onclick: () => link.value.trim() && add(() => invoke('wallpaper_download', { url: link.value.trim() }), 'link') }))),
-    settingRow('Sharpness', 'For Cat Key’s 3D scenes. Sharper looks finer and works the graphics card a little harder.',
+    settingRow('Sharpness', 'For Cat Key’s scenes and living pictures. Sharper looks finer and works the graphics card a little harder.',
       seg('Sharpness', w.quality, [['high', 'Sharp'], ['auto', 'Balanced'], ['low', 'Light']], (v) => setWall({ quality: v }))),
-    settingRow('Rain', 'Rain falls in the scenes that have it (Moon roof).', switchEl(w.rain !== false, 'Rain', () => setWall({ rain: w.rain === false }))),
+    settingRow('Bring pictures to life', 'Your pictures drift slowly, their lights breathe and flicker, and rain falls over them. Off: they stay still.', switchEl(w.life !== false, 'Bring pictures to life', () => setWall({ life: w.life === false }))),
+    settingRow('Rain', 'Rain over pictures brought to life, and in the scenes that have it (Moon roof, Rainy alley).', switchEl(w.rain !== false, 'Rain', () => setWall({ rain: w.rain === false }))),
+    settingRow('Film grain', 'A subtle grain over pictures brought to life, like film.', switchEl(w.grain !== false, 'Film grain', () => setWall({ grain: w.grain === false }))),
     settingRow('Pause behind full windows', 'While a window is maximized or a game fills the screen, the wallpaper stops, so it never takes the graphics card from you.',
       switchEl(w.pauseCovered !== false, 'Pause behind full windows', () => setWall({ pauseCovered: w.pauseCovered === false }))));
 }

@@ -19,8 +19,8 @@ const tilesEl = $('#tiles');
 const tip = $('#tip');
 const menu = $('#menu');
 
-const S = { settings: { on: true, edge: 'bottom', magnify: true, hide: 'maximized', running: true, tiles: true, pinned: [] }, apps: [], tucked: false,
-  hover: false, media: null, timer: null, calm: false, icons: new Map() };
+const S = { settings: { on: true, edge: 'bottom', magnify: true, hide: 'maximized', running: true, tiles: true, pinned: [], replace: true, autohide: false }, apps: [], tucked: false,
+  hover: false, media: null, timer: null, calm: false, icons: new Map(), sys: { net: 'wifi', battery: null, charging: false } };
 
 const ICON = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
@@ -30,7 +30,18 @@ const ICON = {
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>',
+  up: '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
+  wifi: '<svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.5a9.5 9.5 0 0 1 13 0"/><path d="M8.7 16a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19.2" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  wired: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></svg>',
+  none: '<svg viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0" opacity=".35"/><path d="M5.5 12.5a9.5 9.5 0 0 1 13 0" opacity=".35"/><path d="M4 4l16 16"/></svg>',
+  sound: '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>',
+  task: '<svg viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
+  desk: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/></svg>',
+  settings: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  power: '<svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.6a8 8 0 1 0 11.4 0"/></svg>',
 };
+const battery = (p, chg) => `<svg viewBox="0 0 28 16"><rect x="1" y="2" width="22" height="12" rx="3"/><path d="M25.5 6v4"/><rect class="lvl" x="3.2" y="4.2" width="${(17.6 * Math.max(0.06, Math.min(1, p / 100))).toFixed(1)}" height="7.6" rx="1.6"/>${chg ? '<path d="M13.5 3.5l-3 5h3.2l-2.2 4" stroke="#000" stroke-width="1.6"/>' : ''}</svg>`;
 
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -68,6 +79,8 @@ window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.n
 
 // The window is clipped to the bar (and its ears, tail, name bubble and menu).
 const shape = autoShape([['#bar', 0], ['.app', 0], ['.ear', 0], ['.tail', 2], ['#tip.on', 2], ['#menu', 0], ['.tucked #catch', 0]]);
+const tb = () => S.settings.replace !== false;
+const dockName = () => (tb() ? 'Cat Taskbar' : 'Cat Dock');
 
 // ------------------------------------------------------------------ drawing the apps
 
@@ -88,7 +101,7 @@ function iconFor(a) {
 
 /** The dock's edge, and whether it's tucked away or being pointed at. */
 function paintState() {
-  dock.className = `dock ${['left', 'right'].includes(S.settings.edge) ? S.settings.edge : 'bottom'}${S.tucked && !S.hover ? ' tucked' : ''}${S.hover ? ' hover' : ''}`;
+  dock.className = `dock ${['left', 'right'].includes(S.settings.edge) ? S.settings.edge : 'bottom'}${S.settings.replace !== false ? ' tb' : ''}${S.tucked && !S.hover ? ' tucked' : ''}${S.hover ? ' hover' : ''}`;
   shape.now(900);
 }
 
@@ -114,6 +127,7 @@ function render() {
     appsEl.append(el);
   }
   renderTiles();
+  renderSys();
   kickWave();
 }
 
@@ -137,7 +151,8 @@ function stepWave() {
     let goal = 1;
     if (magnify && wave.x != null) {
       const d = wave.x - c;
-      goal = 1 + (MAX - 1) * Math.exp(-(d * d) / (2 * SPREAD * SPREAD / 2.2));
+      const max = tb() ? 1.62 : MAX, spread = tb() ? 70 : SPREAD;
+      goal = 1 + (max - 1) * Math.exp(-(d * d) / (2 * spread * spread / 2.2));
     }
     const key = el.dataset.key;
     const now = wave.cur.get(key) ?? 1;
@@ -189,12 +204,12 @@ function openMenu(a, el) {
   const item = (ic, text, fn) => h('button', { type: 'button', role: 'menuitem', html: `${ICON[ic]}<span>${text}</span>`, onclick: () => { closeMenu(); fn(); } });
   menu.append(h('div', { class: 'hd', text: a.name }));
   if (a.path) {
-    menu.append(a.pinned ? item('unpin', 'Remove from the Cat Dock', () => invoke('appdock_pin', { path: a.path, name: a.name, pin: false }))
-      : item('pin', 'Keep in the Cat Dock', () => invoke('appdock_pin', { path: a.path, name: a.name, pin: true })));
+    menu.append(a.pinned ? item('unpin', `Remove from the ${dockName()}`, () => invoke('appdock_pin', { path: a.path, name: a.name, pin: false }))
+      : item('pin', `Keep in the ${dockName()}`, () => invoke('appdock_pin', { path: a.path, name: a.name, pin: true })));
     menu.append(item('plus', 'Open a new window', () => invoke('appdock_new', { path: a.path }).catch(() => {})));
   }
   if (a.windows.length) menu.append(item('x', a.windows.length > 1 ? `Close ${a.windows.length} windows` : 'Close', () => invoke('appdock_close', { key: a.key })));
-  menu.append(h('hr'), item('gear', 'Cat Dock settings', () => invoke('appdock_open_settings')));
+  menu.append(h('hr'), item('gear', `${dockName()} settings`, () => invoke('appdock_open_settings')));
   menu.hidden = false;
   const r = el.getBoundingClientRect();
   const m = menu.getBoundingClientRect();
@@ -205,7 +220,85 @@ function openMenu(a, el) {
 }
 function closeMenu() { menu.hidden = true; shape.now(400); }
 document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
-bar.addEventListener('contextmenu', (e) => { if (e.target === bar || e.target === appsEl) { e.preventDefault(); openMenu({ name: 'Cat Dock', windows: [], path: '' }, bar); } });
+bar.addEventListener('contextmenu', (e) => { if (e.target === bar || e.target === appsEl) { e.preventDefault(); openMenu({ name: tb() ? 'Cat Taskbar' : 'Cat Dock', windows: [], path: '' }, bar); } });
+
+// ------------------------------------------------------------------ Start, the system icons and the clock (in the taskbar's place)
+
+const sysDo = (what) => invoke('appdock_system', { what }).catch(() => {});
+const startBtn = $('#start');
+startBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); invoke('catstart_toggle').catch(() => sysDo('start')); });
+startBtn.addEventListener('pointerenter', (e) => showTip('Start', e.currentTarget));
+startBtn.addEventListener('pointerleave', hideTip);
+startBtn.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  openList('Start', [
+    ['search', 'Search', () => sysDo('search')],
+    ['task', 'Task Manager', () => sysDo('taskmgr')],
+    ['settings', 'Windows settings', () => sysDo('settings')],
+    ['desk', 'Show the desktop', () => sysDo('desktop')],
+    ['power', 'More (Windows’ own menu)', () => sysDo('menu')],
+    null,
+    ['gear', 'Cat Taskbar settings', () => invoke('appdock_open_settings')],
+  ], startBtn);
+});
+
+/** A small menu of [icon, text, fn] (null: a line). */
+function openList(title, items, el) {
+  hideTip();
+  menu.textContent = '';
+  menu.append(h('div', { class: 'hd', text: title }));
+  for (const it of items) {
+    if (!it) { menu.append(h('hr')); continue; }
+    const [ic, text, fn] = it;
+    menu.append(h('button', { type: 'button', role: 'menuitem', html: `${ICON[ic]}<span>${text}</span>`, onclick: () => { closeMenu(); fn(); } }));
+  }
+  menu.hidden = false;
+  const r = el.getBoundingClientRect();
+  const m = menu.getBoundingClientRect();
+  if (S.settings.edge === 'left') { menu.style.left = `${r.right + 10}px`; menu.style.top = `${Math.max(6, Math.min(innerHeight - m.height - 6, r.top))}px`; }
+  else if (S.settings.edge === 'right') { menu.style.left = `${r.left - m.width - 10}px`; menu.style.top = `${Math.max(6, Math.min(innerHeight - m.height - 6, r.top))}px`; }
+  else { menu.style.left = `${Math.max(6, Math.min(innerWidth - m.width - 6, r.left + r.width / 2 - m.width / 2))}px`; menu.style.top = `${Math.max(4, r.top - m.height - 10)}px`; }
+  shape.now(500);
+}
+
+const sysEl = $('#sys');
+function renderSys() {
+  sysEl.textContent = '';
+  if (!tb()) return;
+  const st = S.sys || {};
+  const tray = h('button', { class: 'up', type: 'button', 'aria-label': 'Tray icons', html: ICON.up,
+    onclick: () => { hideTip(); sysDo('tray'); }, onpointerenter: (e) => showTip('Tray icons', e.currentTarget), onpointerleave: hideTip });
+  const net = st.net === 'none' ? 'none' : st.net === 'wired' ? 'wired' : 'wifi';
+  const quick = h('button', { class: 'quick', type: 'button', 'aria-label': 'Network, sound and battery',
+    onclick: () => { hideTip(); sysDo('quick'); },
+    onpointerenter: (e) => showTip(st.battery != null ? `${net === 'none' ? 'No internet' : 'Connected'} · ${st.battery}%${st.charging ? ' (charging)' : ''} · scroll for volume` : `${net === 'none' ? 'No internet' : 'Connected'} · scroll for volume`, e.currentTarget),
+    onpointerleave: hideTip },
+    h('span', { html: ICON[net] }), h('span', { html: ICON.sound }),
+    st.battery != null ? h('span', { class: `bat${st.charging ? ' chg' : st.battery <= 15 ? ' low' : ''}`, html: `${battery(st.battery, st.charging)}<span>${st.battery}%</span>` }) : null);
+  quick.addEventListener('wheel', (e) => { e.preventDefault(); sysDo(e.deltaY < 0 ? 'volup' : 'voldown'); }, { passive: false });
+  sysEl.append(tray, quick);
+  paintClock();
+  shape.now(400);
+}
+
+const clockEl = $('#clock');
+clockEl.addEventListener('click', () => { hideTip(); sysDo('notes'); });
+function paintClock() {
+  const d = new Date();
+  const v = vertical();
+  const hh = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  clockEl.querySelector('b').textContent = v ? `${String(d.getHours()).padStart(2, '0')}\n${String(d.getMinutes()).padStart(2, '0')}` : hh;
+  clockEl.querySelector('span').textContent = d.toLocaleDateString([], { day: 'numeric', month: 'numeric', year: 'numeric' });
+  clockEl.title = d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+paintClock();
+setInterval(paintClock, 5000);
+async function sysStatus() {
+  if (!tb()) return;
+  const st = await invoke('appdock_status').catch(() => null);
+  if (st && JSON.stringify(st) !== JSON.stringify(S.sys)) { S.sys = st; renderSys(); }
+}
+setInterval(sysStatus, 15000);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 
 // ------------------------------------------------------------------ dragging pinned apps into a new order
@@ -308,6 +401,7 @@ function take(info) {
 
 async function boot() {
   take(await invoke('appdock_info').catch(() => null));
+  sysStatus();
   S.media = await invoke('media_now').catch(() => null);
   const d = await invoke('dock_info').catch(() => null);
   if (d) S.timer = d.timer || null;
@@ -319,4 +413,4 @@ async function boot() {
 }
 boot();
 
-if (MOCK) window.__dock = { S, take, render, renderTiles, openMenu, wave, kickWave, setHover };
+if (MOCK) window.__dock = { S, take, render, renderTiles, renderSys, openMenu, openList, wave, kickWave, setHover };

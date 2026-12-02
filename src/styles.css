@@ -1463,3 +1463,27 @@ body, .ck { font-family: var(--sans); }
 .wall-file.on { box-shadow: inset 0 0 0 2px var(--ac); }
 .wall-file-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 12px; text-align: left; }
 .wall-file-main .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+
+/* Every cat under the hero cat: click one and it's yours */
+.cat-strip { flex: 1 0 100%; min-width: 0; margin: -6px -6px -4px; }
+.cs-row { display: flex; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 6px 6px 4px; scrollbar-width: none; scroll-behavior: smooth;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 28px), transparent); }
+.cs-row::-webkit-scrollbar { display: none; }
+.cs-group { flex: none; width: 1px; height: 40px; margin: 0 6px; background: var(--line); }
+.cs-cat { flex: none; width: 62px; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 2px 5px; border-radius: 14px; border: 1.5px solid transparent; background: transparent; color: var(--tx); cursor: pointer;
+  transition: transform .25s var(--spring, cubic-bezier(.34,1.56,.64,1)), border-color .15s, background .15s; }
+.cs-cat:hover { transform: translateY(-2px); background: var(--s2); }
+.cs-cat.on { border-color: var(--ac); background: var(--acs); }
+.cs-cat .mini { height: 48px; display: flex; align-items: flex-end; pointer-events: none; }
+.cs-cat .nm { font-size: 10.5px; font-weight: 800; line-height: 1.1; max-width: 58px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-more { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; margin-left: 6px; border-radius: 17px; border: 1px dashed var(--line); background: transparent; color: var(--mu); font-weight: 800; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.cs-more:hover { color: var(--tx); border-color: var(--ac); }
+.cs-more svg { width: 14px; height: 14px; }
+.ap-cats { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.ap-cats .qp-cat .mini { height: 62px; }
+
+.cat-pick { display: flex; flex-direction: column; gap: 10px; align-self: stretch; width: 100%; text-align: left; }
+.cat-pick .cat-now { align-self: stretch; }
+.cat-pick > .hint { margin: 0; }
+.ap-cats .cat-shelf { padding-top: 6px; }
+.cat-pick .cat-now .txt { align-items: flex-start; text-align: left; }

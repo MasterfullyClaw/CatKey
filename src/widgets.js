@@ -4,6 +4,8 @@
 // to the widgets, so the desktop icons around them still work.
 
 import { autoShape } from './shape.js';
+import { furOf } from './fur.js';
+import { catClock, startCatClock, catClockNow, setCalm } from './catclock.js';
 
 const T = window.__TAURI__;
 const MOCK = !T;
@@ -45,7 +47,9 @@ function dress() {
   const v = u.vars || {};
   for (const k of ['--ac', '--act', '--acs', '--glow']) if (v[k]) document.documentElement.style.setProperty(k, v[k]);
   S.calm = !!u.calm;
+  setCalm(S.calm);
   document.documentElement.classList.toggle('calm', S.calm);
+  document.documentElement.style.setProperty('--bean', furOf(u).bean);
   document.documentElement.classList.toggle('glass', (u.surface || 'black') !== 'black');
   tint();
 }
@@ -73,7 +77,8 @@ function isoWeek(d) {
 
 function clockW() {
   const d = new Date();
-  const style = S.settings?.clock || 'big';
+  const style = S.settings?.clock || 'cat';
+  if (style === 'cat') return catClock();
   if (style === 'clock' || style === 'minimal') {
     return h('div', { class: `clock ${style === 'clock' ? 'only' : 'minimal'}` },
       h('div', { class: 'tm', text: time(d) }),
@@ -270,10 +275,18 @@ function draggable(el, it) {
 
 // The clock and the running timer tick; the rest changes when told.
 setInterval(() => {
-  if (new Date().getSeconds() === 0) { repaint('clock'); repaint('calendar'); }
+  const cc = catClockNow();
+  if (cc && !S.dragging) cc.update();
+  if (new Date().getSeconds() === 0) { if (!cc) repaint('clock'); repaint('calendar'); }
   if (S.timer?.state === 'running') repaint('timer');
 }, 1000);
 window.addEventListener('resize', () => paint());
+
+// The cat clock's eyes follow the pointer (Rust says where it is; the window lets most
+// of the pointer's moves through to the desktop, so it can't see them itself).
+const pointer = { x: null, y: null };
+window.addEventListener('pointermove', (e) => { pointer.x = e.clientX; pointer.y = e.clientY; });
+startCatClock(() => (MOCK ? Promise.resolve(pointer.x == null ? null : [pointer.x, pointer.y]) : invoke('widgets_cursor').catch(() => null)));
 
 async function boot() {
   S.settings = await invoke('widgets_info').catch(() => null);

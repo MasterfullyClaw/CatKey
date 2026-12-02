@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 /// 2 = 1.0.2: Alt+T (new tab) joined the starter set; user templates.
 /// 3 = 1.2.0: cat sounds are on by default.
-pub const CONFIG_VERSION: u32 = 8;
+pub const CONFIG_VERSION: u32 = 9;
 
 fn yes() -> bool {
     true
@@ -278,9 +278,15 @@ pub struct WallpaperSettings {
     /// Pause while a window is maximized or a game fills the screen.
     #[serde(default = "yes")]
     pub pause_covered: bool,
-    /// Rain over the 3D scenes that have it.
+    /// Rain over the 3D scenes that have it, and over pictures brought to life.
     #[serde(default = "yes")]
     pub rain: bool,
+    /// Pictures come to life: a slow drift, their lights breathing, rain and a little grain.
+    #[serde(default = "yes")]
+    pub life: bool,
+    /// A subtle film grain over pictures brought to life.
+    #[serde(default = "yes")]
+    pub grain: bool,
 }
 
 fn wall_source() -> String {
@@ -292,7 +298,7 @@ fn wall_quality() -> String {
 
 impl Default for WallpaperSettings {
     fn default() -> Self {
-        Self { on: false, source: wall_source(), quality: wall_quality(), pause_covered: true, rain: true }
+        Self { on: false, source: wall_source(), quality: wall_quality(), pause_covered: true, rain: true, life: true, grain: true }
     }
 }
 
@@ -333,7 +339,7 @@ fn widget_items() -> Vec<WidgetItem> {
         .collect()
 }
 fn widget_clock() -> String {
-    "big".into()
+    "cat".into()
 }
 fn widget_color() -> String {
     "accent".into()
@@ -373,6 +379,12 @@ pub struct AppDockSettings {
     /// The starter apps were put on it once (File Explorer and your browser).
     #[serde(default)]
     pub seeded: bool,
+    /// It takes the Windows taskbar's place (the taskbar is hidden while it's on).
+    #[serde(default = "yes")]
+    pub replace: bool,
+    /// In the taskbar's place, it slides away while the pointer isn't on it.
+    #[serde(default)]
+    pub autohide: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -391,7 +403,7 @@ fn dock_hide() -> String {
 
 impl Default for AppDockSettings {
     fn default() -> Self {
-        Self { on: true, edge: dock_bottom(), pinned: Vec::new(), magnify: true, hide: dock_hide(), running: true, tiles: true, seeded: false }
+        Self { on: true, edge: dock_bottom(), pinned: Vec::new(), magnify: true, hide: dock_hide(), running: true, tiles: true, seeded: false, replace: true, autohide: false }
     }
 }
 
@@ -1021,6 +1033,15 @@ impl Config {
             self.settings.dock.on = false;
             changed = true;
         }
+        if self.version < 9 {
+            // 2.7: the Cat Taskbar takes the Windows taskbar's place, and the clock is a cat.
+            self.settings.app_dock.replace = true;
+            self.settings.app_dock.autohide = false;
+            if self.settings.widgets.clock == "big" {
+                self.settings.widgets.clock = "cat".into();
+            }
+            changed = true;
+        }
         changed
     }
 
@@ -1347,7 +1368,7 @@ mod tests {
         assert_eq!(cfg.settings.look.accent, "cat");
         assert!(cfg.settings.paws.on);
         // Turned off after that, they stay off.
-        let mut cfg: Config = serde_json::from_str(r#"{"version":8,"settings":{"paws":{"on":false},"look":{"surface":"light"}}}"#).unwrap();
+        let mut cfg: Config = serde_json::from_str(r#"{"version":9,"settings":{"paws":{"on":false},"look":{"surface":"light"}}}"#).unwrap();
         assert!(!cfg.migrate());
         assert!(!cfg.settings.paws.on);
         assert_eq!(cfg.settings.look.surface, "light");
@@ -1382,7 +1403,7 @@ mod tests {
             assert!(cfg.settings.dock.clipboard, "the copies stay kept");
         }
         // Turned back on after that, it stays on.
-        let mut cfg: Config = serde_json::from_str(r#"{"version":8,"settings":{"dock":{"on":true}}}"#).unwrap();
+        let mut cfg: Config = serde_json::from_str(r#"{"version":9,"settings":{"dock":{"on":true}}}"#).unwrap();
         assert!(!cfg.migrate());
         assert!(cfg.settings.dock.on);
         assert!(!Config::default().settings.dock.on);
@@ -1390,6 +1411,25 @@ mod tests {
         assert_eq!(Config::default().settings.widgets.items.len(), 5);
         let d = Config::default().settings.app_dock;
         assert!(d.on && d.edge == "bottom" && d.magnify && d.hide == "maximized" && !d.seeded);
+    }
+
+    #[test]
+    fn two_point_seven_has_the_cat_taskbar_and_the_cat_clock() {
+        let d = Config::default().settings.app_dock;
+        assert!(d.replace && !d.autohide);
+        assert_eq!(Config::default().settings.widgets.clock, "cat");
+        // An older config gets both; a clock style someone picked stays theirs.
+        let mut cfg: Config = serde_json::from_str(r#"{"version":8,"settings":{"appDock":{"on":true,"replace":false},"widgets":{"clock":"big"}}}"#).unwrap();
+        assert!(cfg.migrate());
+        assert!(cfg.settings.app_dock.replace);
+        assert_eq!(cfg.settings.widgets.clock, "cat");
+        let mut cfg: Config = serde_json::from_str(r#"{"version":8,"settings":{"widgets":{"clock":"minimal"}}}"#).unwrap();
+        cfg.migrate();
+        assert_eq!(cfg.settings.widgets.clock, "minimal");
+        // After that, turning it off stays off.
+        let mut cfg: Config = serde_json::from_str(r#"{"version":9,"settings":{"appDock":{"replace":false,"autohide":true}}}"#).unwrap();
+        assert!(!cfg.migrate());
+        assert!(!cfg.settings.app_dock.replace && cfg.settings.app_dock.autohide);
     }
 
     #[test]
