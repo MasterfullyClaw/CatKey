@@ -1,7 +1,8 @@
-## Cat Key 2.8: Cat Start, Cat Finder, and the island's control centre and web
+## Cat Key 2.8.1: Cat Start, Cat Finder, and the island's control centre and web
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+).
 
+- **New in 2.8.1:** a **CatGPT** pill on the Cat Taskbar, beside Start (it opens the Cat Island on CatGPT), and Cat Start opens on the very first click.
 - **Cat Start** (Windows): the Cat Taskbar's own Start. Click the cat's eye, or press the **Windows key on its own** (Win + E and the other shortcuts still go to Windows; there's a switch for it in Tools → Cat Taskbar).
   - A cat's eye at the top that blinks, watches your pointer and opens its pupil at what you point at.
   - Search as you type: apps, recent files, and "search the web". Arrows and Enter work.

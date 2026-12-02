@@ -120,7 +120,8 @@ pub fn toggle() {
     }
     // Clicking the Start button while it's open first takes the focus away (which hides it):
     // that click mustn't open it again.
-    if now_ms().saturating_sub(HIDDEN_AT.load(Ordering::SeqCst)) < 250 {
+    let hid = HIDDEN_AT.load(Ordering::SeqCst);
+    if hid != 0 && now_ms().saturating_sub(hid) < 250 {
         return;
     }
     place(&w);
@@ -138,7 +139,7 @@ pub fn toggle() {
 
 fn hide_window(w: &WebviewWindow) {
     let _ = w.hide();
-    HIDDEN_AT.store(now_ms(), Ordering::SeqCst);
+    HIDDEN_AT.store(now_ms().max(1), Ordering::SeqCst);
     if let Some(app) = app_handle() {
         let _ = app.emit_to("appdock", "ck://catstart", false);
     }
