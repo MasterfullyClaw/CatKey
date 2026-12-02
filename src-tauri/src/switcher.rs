@@ -323,7 +323,14 @@ fn open_inner(app: &AppHandle, how: How) {
     let Some(spot) = with(|s| s.settings.spot.clone()) else { return };
     let Some((px, py)) = crate::win::pointer() else { return };
     let Some(scr) = crate::win::screen_at(px, py) else { return };
-    let at = if how == How::Keys || !geo::is_spot(&spot) { "center".to_string() } else { spot };
+    let spots = geo::spot_list(&spot);
+    // It grows out of the spot the pointer rested in (with several, the one it was in).
+    let hit = HIT.lock().ok().and_then(|h| h.clone()).filter(|h| spots.contains(&h.as_str()));
+    let at = match (how, spots.first()) {
+        (How::Keys, _) | (_, None) => "center".to_string(),
+        (How::Spot, Some(first)) => hit.unwrap_or_else(|| first.to_string()),
+        (_, Some(first)) => first.to_string(),
+    };
     let work = work_area(app, &scr, px, py);
     let items = crate::win::switch_windows();
     let k = scr.scale;
@@ -498,8 +505,14 @@ fn watch() {
         let Some((px, py)) = crate::win::pointer() else { continue };
         let Some(scr) = crate::win::screen_at(px, py) else { continue };
         let k = scr.scale.max(1.0);
-        let on_bow = s.bow && BOW.lock().ok().and_then(|b| *b).map(|(r, _)| r.contains(px, py)).unwrap_or(false);
-        let hot = s.on && (geo::in_spot(&s.spot, scr.full, px, py, 2.0 * k) || on_bow);
+        let on_bow = if s.bow { BOW.lock().ok().and_then(|b| b.iter().find(|(r, _, _)| r.contains(px, py)).map(|(_, _, sp)| sp.clone())) } else { None };
+        let hit = geo::spot_at(&s.spot, scr.full, px, py, 2.0 * k).map(str::to_string).or(on_bow);
+        let hot = s.on && hit.is_some();
+        if let (Some(h), false) = (hit, is_open) {
+            if let Ok(mut g) = HIT.lock() {
+                *g = Some(h);
+            }
+        }
         if !is_open && t0.elapsed().as_millis() as u64 / 2000 != BOW_TICK.load(Ordering::Relaxed) {
             // Now and then: keep the bow where the screen's edge is (and out of games' way).
             BOW_TICK.store(t0.elapsed().as_millis() as u64 / 2000, Ordering::Relaxed);
@@ -544,10 +557,21 @@ fn watch() {
 
 // ------------------------------------------------------------------ the cat bow
 
-/// Where the bow is (system units) and which edge it peeks from.
-static BOW: Mutex<Option<(Rect, &'static str)>> = Mutex::new(None);
+/// Where the bows are (system units): each one's rectangle, the edge it peeks from and its
+/// spot. The first is the window "bow", the others "bow-1", "bow-2"…
+static BOW: Mutex<Vec<(Rect, &'static str, String)>> = Mutex::new(Vec::new());
+/// The spot the pointer last rested in (with several spots, the panel grows out of it).
+static HIT: Mutex<Option<String>> = Mutex::new(None);
 static BOW_TICK: AtomicU64 = AtomicU64::new(0);
 static BOW_BUSY: AtomicBool = AtomicBool::new(false);
+
+fn bow_label(i: usize) -> String {
+    if i == 0 {
+        "bow".into()
+    } else {
+        format!("bow-{i}")
+    }
+}
 
 /// The bow's rectangle for `spot` on screen `full` (k = pixels per point), and its edge.
 fn bow_rect(spot: &str, full: Rect, k: f64) -> Option<(Rect, &'static str)> {
@@ -576,7 +600,7 @@ fn place_bow_later() {
     });
 }
 
-/// Show the bow at the spot (on the main screen), or put it away.
+/// Show a bow at each spot (on the main screen), or put them away.
 fn place_bow() {
     let Some(app) = app_handle() else { return };
     let Some(s) = with(|st| st.settings.clone()) else { return };
@@ -585,61 +609,86 @@ fn place_bow() {
     #[cfg(not(windows))]
     let hidden_by_game = false;
     let want = s.on && s.bow && !hidden_by_game;
-    let spot_rect = crate::win::screen_at(1.0, 1.0).and_then(|scr| bow_rect(&s.spot, scr.full, scr.scale.max(1.0)));
-    let Some((rect, edge)) = spot_rect.filter(|_| want) else {
-        if let Ok(mut b) = BOW.lock() {
-            *b = None;
-        }
-        if let Some(w) = app.get_webview_window("bow") {
+    let scr = crate::win::screen_at(1.0, 1.0);
+    let wanted: Vec<(Rect, &'static str, String)> = if want {
+        geo::spot_list(&s.spot)
+            .into_iter()
+            .filter_map(|sp| scr.and_then(|scr| bow_rect(sp, scr.full, scr.scale.max(1.0))).map(|(r, e)| (r, e, sp.to_string())))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let before = BOW.lock().map(|b| b.clone()).unwrap_or_default();
+    if let Ok(mut b) = BOW.lock() {
+        *b = wanted.clone();
+    }
+    // Bows no longer wanted go away.
+    for i in wanted.len()..before.len().max(wanted.len()).max(8) {
+        if let Some(w) = app.get_webview_window(&bow_label(i)) {
             if w.is_visible().unwrap_or(false) {
                 crate::shape::hide(&w);
             }
         }
-        return;
-    };
-    let same = BOW.lock().ok().and_then(|b| *b).map(|(r, e)| r == rect && e == edge).unwrap_or(false);
-    let w = match app.get_webview_window("bow") {
-        Some(w) => w,
-        None => {
-            let b = WebviewWindowBuilder::new(&app, "bow", WebviewUrl::App("bow.html".into()))
-                .title("Cat bow")
-                .inner_size(64.0, 34.0)
-                .decorations(false)
-                .see_through()
-                .shadow(false)
-                .always_on_top(true)
-                .skip_taskbar(true)
-                .resizable(false)
-                .focused(false)
-                .visible(false);
-            #[cfg(windows)]
-            let b = b.disable_drag_drop_handler();
-            let Ok(w) = b.build().map_err(|e| crate::log(&format!("bow window: {e}"))) else { return };
-            #[cfg(windows)]
-            crate::dock_drop::tool_window(&w);
-            #[cfg(target_os = "macos")]
-            let _ = w.set_visible_on_all_workspaces(true);
-            std::thread::sleep(Duration::from_millis(300));
-            w
-        }
-    };
-    if let Ok(mut b) = BOW.lock() {
-        *b = Some((rect, edge));
     }
-    if !same || !w.is_visible().unwrap_or(false) {
-        set_rect(&w, rect);
-        let _ = w.emit("ck://bow", edge);
-        show(&w, false);
+    for (i, (rect, edge, _)) in wanted.iter().enumerate() {
+        let label = bow_label(i);
+        let same = before.get(i).map(|(r, e, _)| r == rect && e == edge).unwrap_or(false);
+        let w = match app.get_webview_window(&label) {
+            Some(w) => w,
+            None => {
+                let b = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("bow.html".into()))
+                    .title("Cat bow")
+                    .inner_size(64.0, 34.0)
+                    .decorations(false)
+                    .see_through()
+                    .shadow(false)
+                    .always_on_top(true)
+                    .skip_taskbar(true)
+                    .resizable(false)
+                    .focused(false)
+                    .visible(false);
+                #[cfg(windows)]
+                let b = b.disable_drag_drop_handler();
+                let Ok(w) = b.build().map_err(|e| crate::log(&format!("bow window: {e}"))) else { continue };
+                #[cfg(windows)]
+                crate::dock_drop::tool_window(&w);
+                #[cfg(target_os = "macos")]
+                let _ = w.set_visible_on_all_workspaces(true);
+                std::thread::sleep(Duration::from_millis(300));
+                w
+            }
+        };
+        if !same || !w.is_visible().unwrap_or(false) {
+            set_rect(&w, *rect);
+            let _ = w.emit("ck://bow", *edge);
+            show(&w, false);
+        }
     }
 }
 
-/// The bow's page asks which edge it is on.
+/// A bow's page asks which edge it is on.
 #[tauri::command]
-pub fn bow_edge() -> String {
-    BOW.lock().ok().and_then(|b| *b).map(|(_, e)| e.to_string()).unwrap_or_else(|| "top".into())
+pub fn bow_edge(window: tauri::WebviewWindow) -> String {
+    let label = window.label().to_string();
+    let i = if label == "bow" { 0 } else { label.trim_start_matches("bow-").parse::<usize>().unwrap_or(0) };
+    BOW.lock().ok().and_then(|b| b.get(i).map(|(_, e, _)| e.to_string())).unwrap_or_else(|| "top".into())
 }
 
 // ------------------------------------------------------------------ commands
+
+/// The panel's header buttons: "desktop" (show the desktop) or "finder" (Cat Finder).
+#[tauri::command]
+pub fn switch_do(app: AppHandle, what: String) {
+    hide_panel();
+    #[cfg(windows)]
+    match what.as_str() {
+        "desktop" => crate::taskbar::chord(&[0x5B, 0x44]),
+        "finder" => crate::finder::open(&app, None),
+        _ => {}
+    }
+    #[cfg(not(windows))]
+    let _ = (app, what);
+}
 
 /// The page (re)loaded: what to show.
 #[tauri::command]

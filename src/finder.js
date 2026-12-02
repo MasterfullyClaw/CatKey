@@ -602,6 +602,8 @@ listen('ck://finder-go', (e) => go(e.payload));
   const at = new URLSearchParams(location.search).get('at');
   await go(at || S.places[0]?.path || '');
   pane.focus();
+  window.__pageLog?.(`ready in ${Math.round(performance.now())} ms, ${S.entries?.length ?? 0} things in ${S.path || 'nowhere'}`);
 })();
+window.__pageReady = true;
 
 if (MOCK) window.__finder = { S, go, render, rename, openMenu };

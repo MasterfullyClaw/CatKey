@@ -1,9 +1,9 @@
 /* The Cat Island. Always black (it sits on top of anything), with the app's accent:
    resting it's a small pill with cat ears; rest the pointer on it and it springs open. */
 
-@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
-@font-face { font-family: 'Geist Mono'; src: url('assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
-@font-face { font-family: 'Fredoka'; src: url('assets/fonts/fredoka.woff2') format('woff2'); font-weight: 300 700; font-display: block; }
+@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: fallback; }
+@font-face { font-family: 'Geist Mono'; src: url('assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: fallback; }
+@font-face { font-family: 'Fredoka'; src: url('assets/fonts/fredoka.woff2') format('woff2'); font-weight: 300 700; font-display: fallback; }
 
 :root { --ac: #FF8CC6; --act: #FFC6E2; --acs: rgba(255,140,198,.16); --glow: rgba(255,140,198,.35);
   --bg: #000; --s1: #0F0F11; --s2: #18181B; --s3: #222226; --line: rgba(255,255,255,.09); --tx: #F5F5F6; --mu: #9B9BA3;
@@ -71,14 +71,14 @@ svg.i.fill { fill: currentColor; stroke: none; }
 .isl:not(.notch).dragover .ear.r { transform: rotate(26deg) scale(1.1); }
 .isl.noears .ear, .isl.noears .tail, .isl.noears .paw { display: none; }
 
-/* the cat's front paws, draped over the island's edge in the cat's own fur */
-.paw { position: absolute; top: calc(100% - 9px); width: 30px; height: 18.5px; z-index: 3; pointer-events: none;
+/* the cat's front paws, coming out from behind the island, pads towards you: a soft pad
+   and four toe beans, in the cat's own fur and bean colour */
+.paw { position: absolute; top: calc(100% - 8px); width: 24px; height: 26px; z-index: -1; pointer-events: none;
   transition: left .55s var(--spring), right .55s var(--spring), transform .45s var(--spring), opacity .25s; }
-.paw.l { left: calc(32% - 15px); } .paw.r { right: calc(32% - 15px); }
+.paw.l { left: calc(32% - 12px); } .paw.r { right: calc(32% - 12px); }
 .paw svg { width: 100%; height: 100%; display: block; overflow: visible; transform-origin: 50% 0; }
-.paw .fur { fill: var(--fur, #FFF7F0); stroke: var(--furline, #6B4A5E); stroke-width: 1.3; stroke-linejoin: round; }
-.paw .toe { fill: none; stroke: var(--furline, #6B4A5E); stroke-width: 1.1; stroke-linecap: round; opacity: .7; }
-.paw .stripe { fill: none; stroke: var(--furline, #6B4A5E); stroke-width: 1.3; stroke-linecap: round; opacity: var(--stripes, 0); }
+.paw .fur { fill: var(--fur, #FFF7F0); stroke: var(--furline, #6B4A5E); stroke-width: 1.2; stroke-linejoin: round; }
+.paw .pad { fill: var(--bean, #FF8CC6); }
 .paw .bean { fill: var(--bean, #FF8CC6); }
 .isl.open .paw { transform: scale(1.12); }
 .isl.dragover .paw { transform: translateY(6px) scale(1.1); }

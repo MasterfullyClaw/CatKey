@@ -181,8 +181,24 @@ pub fn radio(kind: &str, set: Option<bool>) -> Option<bool> {
 }
 
 pub fn all() -> Controls {
-    let (volume, muted) = volume(None, None);
-    Controls { volume, muted, brightness: brightness(None), wifi: radio("wifi", None), bluetooth: radio("bluetooth", None) }
+    // Each one on its own, with a time limit: a screen that doesn't answer (DDC/CI) or radios
+    // that never reply mustn't hold up the rest (or the island's control centre).
+    let vol = within(1500, || volume(None, None));
+    let bright = within(1500, || brightness(None));
+    let wifi = within(1500, || radio("wifi", None));
+    let bt = within(1500, || radio("bluetooth", None));
+    let (volume, muted) = vol.unwrap_or((None, false));
+    Controls { volume, muted, brightness: bright.flatten(), wifi: wifi.flatten(), bluetooth: bt.flatten() }
+}
+
+/// Run `f` on its own thread; its answer if it comes within `ms` (otherwise None, and it's
+/// left to finish by itself).
+fn within<T: Send + 'static>(ms: u64, f: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(f());
+    });
+    rx.recv_timeout(std::time::Duration::from_millis(ms)).ok()
 }
 
 // ------------------------------------------------------------------ commands

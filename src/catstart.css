@@ -1,8 +1,8 @@
 /* Cat Start: black, rounded, rising above the Cat Taskbar. A cat's eye at the top that
    blinks and watches the pointer; then search, pinned apps, recent files, and the power. */
 
-@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
-@font-face { font-family: 'Geist Mono'; src: url('assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: fallback; }
+@font-face { font-family: 'Geist Mono'; src: url('assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: fallback; }
 
 :root { --ac: #FF8CC6; --act: #FFC6E2; --acs: rgba(255,140,198,.16); --glow: rgba(255,140,198,.35);
   --irl: color-mix(in srgb, var(--ac) 35%, white); --ird: color-mix(in srgb, var(--ac) 40%, black);

@@ -438,12 +438,21 @@ function spotNote(spot, mac) {
       'bottom-left': 'Start lives there: a quick click still opens Start.', 'bottom-right': 'Show desktop lives there: a quick click still works.' };
   return notes[spot] || '';
 }
+/** The spots in the setting: one ("top-left") or several ("top-left,bottom-right"). */
+const spotList = (v) => [...new Set(String(v || 'top-left').split(',').map((x) => x.trim()).filter((x) => SPOTS.some(([id]) => id === x)))];
+const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
+/** Tap spots on and off: it opens from any of them (at least one stays). */
 function spotPicker(cur, mac, onPick) {
-  const box = h('div', { class: `spotpick${mac ? ' mac' : ''}`, role: 'radiogroup', 'aria-label': 'Where the pointer rests' },
+  const on = spotList(cur);
+  const box = h('div', { class: `spotpick${mac ? ' mac' : ''}`, role: 'group', 'aria-label': 'Where the pointer rests' },
     h('span', { class: 'sp-screen', 'aria-hidden': 'true' }, h('span', { class: 'sp-bar' })));
   for (const [id, label] of SPOTS) {
-    box.append(h('button', { type: 'button', class: `sp-dot sp-${id}`, role: 'radio', 'aria-checked': String(cur === id), title: label, 'aria-label': label,
-      html: cur === id ? icon('paw') : '', onclick: () => onPick(id) }));
+    const lit = on.includes(id);
+    box.append(h('button', { type: 'button', class: `sp-dot sp-${id}`, role: 'checkbox', 'aria-checked': String(lit), title: lit ? `${label} (tap to take it away)` : `${label} (tap to add it)`, 'aria-label': label,
+      html: lit ? icon('paw') : '', onclick: () => {
+        const next = lit ? on.filter((x) => x !== id) : [...on, id];
+        if (next.length) onPick(SPOTS.map(([v]) => v).filter((v) => next.includes(v)).join(','));
+      } }));
   }
   return box;
 }
@@ -2375,12 +2384,15 @@ function renderSettings() {
         settingRow(mac ? 'Rest in a corner to switch apps' : 'Rest in a corner to switch windows',
           mac ? `Rest the pointer in a corner and ${cat()} shows your open apps right there. Click one to bring it to the front. Move away and it goes. It never takes the keyboard.`
             : `Rest the pointer in a corner and ${cat()} shows your open windows right there, newest first. Click one to jump to it, middle-click to close it. Move away and it goes. It never takes the keyboard.`,
-          switchEl(!!switcherNow().on, 'App switcher', () => setSwitcher({ on: !switcherNow().on }).then(() => { if (switcherNow().on) toast(`Rest the pointer in the ${SPOTS.find(([v]) => v === switcherNow().spot)?.[1].toLowerCase() || 'corner'}.`); }))),
+          switchEl(!!switcherNow().on, 'App switcher', () => setSwitcher({ on: !switcherNow().on }).then(() => { if (switcherNow().on) toast(spotList(switcherNow().spot).length > 1 ? 'Rest the pointer in any of your spots.' : `Rest the pointer in the ${SPOTS.find(([v]) => v === spotList(switcherNow().spot)[0])?.[1].toLowerCase() || 'corner'}.`); }))),
         h('div', { class: 'spot-row' },
           spotPicker(switcherNow().spot, mac, (spot) => setSwitcher({ spot })),
           h('div', { class: 'spot-side' },
-            h('b', { text: SPOTS.find(([v]) => v === switcherNow().spot)?.[1] || 'Top-left corner' }),
-            h('span', { class: 'hint', text: spotNote(switcherNow().spot, mac) }),
+            h('b', { text: spotList(switcherNow().spot).length > 1 ? `${spotList(switcherNow().spot).length} spots` : SPOTS.find(([v]) => v === spotList(switcherNow().spot)[0])?.[1] || 'Top-left corner' }),
+            h('span', { class: 'hint', text: spotList(switcherNow().spot).length > 1 ? 'Tap the spots on the little screen to add or take away. It opens from whichever one the pointer rests in, and grows out of it.' : `${spotNote(spotList(switcherNow().spot)[0], mac)} Tap more spots to open it from several.` }),
+            h('div', { class: 'seg soft', role: 'group', 'aria-label': 'Which spots' },
+              h('button', { type: 'button', 'aria-pressed': String(spotList(switcherNow().spot).length === 1), text: 'One spot', onclick: () => setSwitcher({ spot: spotList(switcherNow().spot)[0] || 'top-left' }) }),
+              h('button', { type: 'button', 'aria-pressed': String(CORNERS.every((c) => spotList(switcherNow().spot).includes(c)) && spotList(switcherNow().spot).length === 4), text: 'Every corner', onclick: () => setSwitcher({ spot: CORNERS.join(',') }) })),
             h('div', { class: 'seg soft', role: 'group', 'aria-label': 'How long the pointer rests first' },
               ...[[0, 'Instant'], [150, 'Quick'], [300, 'Calm'], [600, 'Slow']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String((switcherNow().delayMs ?? 150) === v), text: l,
                 title: v ? `Opens after the pointer rests for ${v / 1000} s` : 'Opens as soon as the pointer gets there', onclick: () => setSwitcher({ delayMs: v }) }))))),
@@ -2523,7 +2535,7 @@ function islandSection() {
 }
 
 // ---- The Cat Dock: your apps in a bar along an edge of the screen (Windows)
-const appDockNow = () => ({ on: true, edge: 'bottom', pinned: [], magnify: true, hide: 'maximized', running: true, tiles: true, replace: true, autohide: false, winKey: true, ...(S.config.settings.appDock || {}) });
+const appDockNow = () => ({ on: true, edge: 'bottom', pinned: [], magnify: true, hide: 'maximized', running: true, tiles: true, replace: true, autohide: false, winKey: true, tray: true, winNumbers: true, finder: true, desktop: true, windowsPins: false, ...(S.config.settings.appDock || {}) });
 const setAppDock = (p) => commitSettings({ appDock: { ...appDockNow(), ...p } });
 function appDockSection() {
   const d = appDockNow();
@@ -2546,12 +2558,20 @@ function appDockSection() {
   return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Taskbar', style: { marginBottom: '4px' } }),
     settingRow('Show the Cat Taskbar', 'A black bar with a cat’s ears and tail: Start (a cat’s eye that blinks: click it for Cat Start), your apps, then the network, sound, battery and the clock. Click an app to open it or bring it to the front (clicked again, its next window, or it tucks away). Right-click for more; drag your apps to put them in order.',
       switchEl(d.on, 'Show the Cat Taskbar', () => setAppDock({ on: !d.on }))),
-    settingRow('In the taskbar’s place', rep ? 'Windows’ taskbar hides while the Cat Taskbar is on, and windows maximize above it. Turn this off, or quit Cat Key, and the Windows taskbar comes straight back. Its tray icons are a click away: the ^ on the right shows it for a moment.' : 'Off: the Cat Taskbar floats over the screen as a dock, and the Windows taskbar stays.',
+    settingRow('In the taskbar’s place', rep ? 'Windows’ taskbar stays out of sight while the Cat Taskbar is on, and windows maximize right up to the top of the bar, with its ears over them. Turn this off, or quit Cat Key, and the Windows taskbar comes straight back, just as it was.' : 'Off: the Cat Taskbar floats over the screen as a dock, and the Windows taskbar stays.',
       switchEl(rep, 'In the taskbar’s place', () => setAppDock({ replace: !rep }))),
     rep ? settingRow('Hide it when the pointer’s away', d.autohide ? 'It slides away while your pointer isn’t on it; point at the edge of the screen and it comes back. Windows get the whole screen.' : 'Off: it’s always there (it still steps aside for a game or a full-screen video).',
       switchEl(!!d.autohide, 'Hide it when the pointer’s away', () => setAppDock({ autohide: !d.autohide }))) : null,
     rep ? settingRow('The Windows key opens Cat Start', d.winKey !== false ? 'Press the Windows key on its own and Cat Start opens: your pinned apps, recent files, every app and search, under a cat’s eye. Shortcuts like Win + E still go to Windows.' : 'Off: the Windows key opens Windows’ own Start. The cat’s eye on the Cat Taskbar still opens Cat Start.',
       switchEl(d.winKey !== false, 'The Windows key opens Cat Start', () => setAppDock({ winKey: d.winKey === false }))) : null,
+    rep ? settingRow('Windows key + a number', d.winNumbers !== false ? 'Win + 1 opens (or switches to) the first app on the Cat Taskbar, Win + 2 the second, and so on to Win + 0 for the tenth, like Windows’ own taskbar.' : 'Off: Win + a number goes to Windows.',
+      switchEl(d.winNumbers !== false, 'Windows key + a number', () => setAppDock({ winNumbers: d.winNumbers === false }))) : null,
+    rep ? settingRow('Tray icons', d.tray !== false ? 'The little icons apps keep in the tray (chat apps, cloud drives, game launchers…) sit on the Cat Taskbar: the ones Windows shows on its taskbar right there, the rest behind the ^. Click, right-click and double-click work as usual. Windows keeps its own copy of every one, so nothing is lost if you turn this off.' : 'Off: the ^ shows Windows’ own taskbar for a moment, for its tray icons.',
+      switchEl(d.tray !== false, 'Tray icons', () => setAppDock({ tray: d.tray === false }))) : null,
+    rep ? settingRow('Cat Finder button', 'A folder with cat’s ears next to Start opens Cat Finder (right-click it for File Explorer).',
+      switchEl(d.finder !== false, 'Cat Finder button', () => setAppDock({ finder: d.finder === false }))) : null,
+    rep ? settingRow('The tail shows the desktop', 'Click the cat’s tail at the right end and every window steps aside; click it again and they come back.',
+      switchEl(d.desktop !== false, 'The tail shows the desktop', () => setAppDock({ desktop: d.desktop === false }))) : null,
     settingRow('Where', 'Along the bottom of the screen, or upright against the left or right edge.',
       seg('Where', d.edge, [['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']], (v) => setAppDock({ edge: v }))),
     rep ? null : settingRow('Tuck it away', d.hide === 'always' ? 'Hidden until you point at the edge of the screen.' : d.hide === 'never' ? 'Always there.' : 'While a window is maximized or a game fills the screen, it slides out of the way. Point at the edge and it comes back.',
@@ -2562,7 +2582,11 @@ function appDockSection() {
       switchEl(d.running !== false, 'Open apps too', () => setAppDock({ running: d.running === false }))),
     settingRow('Song and timer', 'What’s playing (with play and pause) and a running focus timer, as little tiles after your apps.',
       switchEl(d.tiles !== false, 'Song and timer', () => setAppDock({ tiles: d.tiles === false }))),
-    h('div', { class: 'setting', style: { display: 'block' } }, h('div', { class: 't1', text: 'Your apps', style: { marginBottom: '8px' } }), pins));
+    h('div', { class: 'setting', style: { display: 'block' } }, h('div', { class: 't1', text: 'Your apps', style: { marginBottom: '8px' } }),
+      h('p', { class: 'hint', style: { margin: '0 0 10px' }, text: 'Pinned apps stay on the bar when they’re closed: click one to open it. Right-click any app on the bar to keep it there or take it off. Too many for the bar? It scrolls: the wheel, two fingers on a trackpad, dragging, or resting near either end.' }),
+      pins,
+      rep ? h('button', { class: 'btn ghost', type: 'button', style: { marginTop: '10px' }, html: `${icon('down')}<span>Bring over the apps pinned to Windows’ taskbar</span>`,
+        onclick: () => setAppDock({ windowsPins: false }).then(() => toast('Bringing over your Windows taskbar’s apps…')) }) : null));
 }
 
 // ---- Desktop widgets (Windows)
@@ -2573,7 +2597,16 @@ const WIDGET_KINDS = [
   ['timer', 'Focus timer', 'Start a focus timer right from the desktop (the same one the island has).'],
   ['todo', 'To do', 'Your to-do list: add, tick off, clear. It’s kept in your data folder (todo.json).'],
 ];
-const widgetsNow = () => ({ on: true, clock: 'cat', color: 'accent', items: [], ...(S.config.settings.widgets || {}) });
+const widgetsNow = () => ({ on: true, clock: 'cat', color: 'accent', items: [], locked: false, ...(S.config.settings.widgets || {}) });
+const CLOCK_NOTES = {
+  cat: 'A black cat’s head: its eyes follow your pointer and blink, the pupils open wide at night, and the time is written in strokes like a cat’s tail, with two toe beans keeping the seconds.',
+  big: 'The day number in huge letters, with the weekday, month and time beside it.',
+  clock: 'The time, very large, with the date under it.',
+  minimal: 'The time and date, quiet.',
+  eye: 'Small: the time and date beside a little see-through cat’s eye that watches your pointer and blinks now and then.',
+  tail: 'Small: the time with a cat’s tail curling off the last number (it swishes now and then), the date under it.',
+  line: 'Small: the time and date on one line, with a paw between them.',
+};
 const setWidgets = (p) => commitSettings({ widgets: { ...widgetsNow(), ...p } });
 function widgetsSection() {
   const w = widgetsNow();
@@ -2588,8 +2621,12 @@ function widgetsSection() {
       switchEl(w.on, 'Widgets on the desktop', () => setWidgets({ on: !w.on }))),
     ...WIDGET_KINDS.map(([k, title, desc]) => settingRow(title, desc,
       switchEl(!!item(k)?.on, title, () => setWidgets({ items: w.items.map((i) => (i.kind === k ? { ...i, on: !i.on } : i)) })))),
-    settingRow('Date and time style', w.clock === 'clock' ? 'The time, very large, with the date under it.' : w.clock === 'minimal' ? 'The time and date, small and quiet.' : w.clock === 'big' ? 'The day number in huge letters, with the weekday, month and time beside it.' : 'A black cat’s head: its eyes follow your pointer and blink, the pupils open wide at night, and the time is written in strokes like a cat’s tail, with two toe beans keeping the seconds.',
-      seg('Date and time style', w.clock, [['cat', 'Cat clock'], ['big', 'Big date'], ['clock', 'Big time'], ['minimal', 'Minimal']], (v) => setWidgets({ clock: v }))),
+    settingRow('Date and time style', CLOCK_NOTES[w.clock] || CLOCK_NOTES.cat,
+      h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-end' } },
+        seg('Big clocks', w.clock, [['cat', 'Cat clock'], ['big', 'Big date'], ['clock', 'Big time'], ['minimal', 'Minimal']], (v) => setWidgets({ clock: v })),
+        seg('Small clocks', w.clock, [['eye', 'Little eye'], ['tail', 'Tail'], ['line', 'One line']], (v) => setWidgets({ clock: v })))),
+    settingRow('Lock the widgets', w.locked ? 'Locked: the mouse can’t move them. Their buttons (the timer, the to-do list) still work. Turn this off to move them again.' : 'Off: drag any widget where you like.',
+      switchEl(!!w.locked, 'Lock the widgets', () => setWidgets({ locked: !w.locked }))),
     settingRow('Colour', 'For the date and time, today on the calendar and the timer.',
       h('div', { class: 'acc-row', role: 'radiogroup', 'aria-label': 'Widget colour' }, ...COLORS.map(([v, c, t]) =>
         h('button', { class: 'acc-sw', type: 'button', role: 'radio', 'aria-checked': String(w.color === v), title: t, style: { '--c': c }, onclick: () => setWidgets({ color: v }) })))));

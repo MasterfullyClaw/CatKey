@@ -6,6 +6,7 @@
     "main",
     "editor",
     "bow",
+    "bow-*",
     "coach",
     "dock",
     "walk",

@@ -1234,6 +1234,23 @@ pub fn ci_test() {
     let d = crate::appdock::appdock_info();
     crate::log(&format!("catgpt: appdock shown {} apps {} open {}", vis("appdock"), d.apps.len(), d.apps.iter().filter(|a| !a.windows.is_empty()).count()));
     ci_picture("appdock");
+    // 2.9: Windows keeps the bar's room itself (no fighting over the work area), the apps'
+    // tray icons come to Cat Key's own tray, and the apps pinned to Windows' taskbar come over.
+    #[cfg(windows)]
+    {
+        std::thread::sleep(Duration::from_secs(2));
+        let icons = crate::systray::list();
+        crate::log(&format!(
+            "catgpt: taskbar replaced {} screen {:?} work area {:?} tray {} icons {} [{}] windows pins [{}]",
+            crate::taskbar::replacing(),
+            crate::taskbar::monitor_rect(),
+            crate::taskbar::work_rect(),
+            crate::systray::active(),
+            icons.len(),
+            icons.iter().map(|i| format!("{} ({}{})", i.tip.lines().next().unwrap_or(""), i.exe, if i.icon.is_some() { ", icon" } else { "" })).collect::<Vec<_>>().join("; "),
+            crate::appdock::windows_taskbar_pins().iter().map(|p| p.name.clone()).collect::<Vec<_>>().join(", ")
+        ));
+    }
     // 2.5: the desktop widgets (at the back, so only what the windows leave uncovered shows).
     crate::widgets::set_settings(&catkey_core::config::WidgetSettings::default());
     std::thread::sleep(Duration::from_secs(3));

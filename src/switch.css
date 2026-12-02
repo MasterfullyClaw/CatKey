@@ -80,3 +80,11 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   #sw.on .sw-panel, .sw-row { animation: none; }
 }
+
+/* Show the desktop, and Cat Finder, right from the panel */
+.sw-acts { display: flex; gap: 4px; margin-left: auto; }
+.sw-act { width: 28px; height: 28px; border-radius: 9px; border: 0; background: rgba(255,255,255,.05); color: var(--mu, #9B9BA3); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s, color .15s; }
+.sw-act:hover { background: var(--acs, rgba(255,140,198,.16)); color: var(--act, #FFC6E2); }
+.sw-act svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mac .sw-acts { display: none; }
+.sw-acts[hidden] { display: none; }

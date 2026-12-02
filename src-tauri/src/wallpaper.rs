@@ -403,31 +403,51 @@ mod win {
         1
     }
 
-    /// The window behind the desktop icons where the wallpaper is drawn.
-    unsafe fn wallpaper_layer() -> HWND {
+    /// Windows 11 24H2 and later draw the desktop differently ("Progman" has no picture of
+    /// its own any more, the icons are a see-through layer, and the wallpaper is a WorkerW
+    /// under them, all inside Progman). Then the wallpaper window goes inside Progman too,
+    /// right under the icons and over Windows' own wallpaper.
+    unsafe fn raised_desktop(progman: HWND) -> bool {
+        GetWindowLongPtrW(progman, GWL_EXSTYLE) as u32 & WS_EX_NOREDIRECTIONBITMAP != 0
+    }
+
+    /// The window behind the desktop icons where the wallpaper is drawn (older Windows), or
+    /// Progman and its icon layer (24H2 and later).
+    unsafe fn wallpaper_layer() -> (HWND, Option<(HWND, HWND)>) {
         let progman = FindWindowW(wide("Progman").as_ptr(), null());
         if progman.is_null() {
-            return std::ptr::null_mut();
+            return (std::ptr::null_mut(), None);
         }
         // Ask the desktop to split the wallpaper into its own layer (what every live-wallpaper app does).
         let mut res: usize = 0;
         SendMessageTimeoutW(progman, 0x052C, 0xD, 0x1, SMTO_NORMAL, 1000, &mut res);
         SendMessageTimeoutW(progman, 0x052C, 0, 0, SMTO_NORMAL, 1000, &mut res);
-        // Windows 11 24H2 and later: the layer is a child of Progman.
+        if raised_desktop(progman) {
+            let icons = FindWindowExW(progman, std::ptr::null_mut(), wide("SHELLDLL_DefView").as_ptr(), null());
+            let worker = FindWindowExW(progman, std::ptr::null_mut(), wide("WorkerW").as_ptr(), null());
+            return (progman, Some((icons, worker)));
+        }
+        // Windows 11 before 24H2 with the layer inside Progman.
         let child = FindWindowExW(progman, std::ptr::null_mut(), wide("WorkerW").as_ptr(), null());
         if !child.is_null() {
-            return child;
+            return (child, None);
         }
         let mut found: HWND = std::ptr::null_mut();
         EnumWindows(Some(find_worker), &mut found as *mut HWND as LPARAM);
-        found
+        (found, None)
+    }
+
+    /// The new desktop: don't redraw Windows' wallpaper (that would take its layer away).
+    pub unsafe fn new_desktop() -> bool {
+        let progman = FindWindowW(wide("Progman").as_ptr(), null());
+        !progman.is_null() && raised_desktop(progman)
     }
 
     /// Put the wallpaper window into that layer, over the main screen.
     pub unsafe fn attach(w: &WebviewWindow) {
         let Ok(h) = w.hwnd() else { return };
         let hwnd = h.0 as HWND;
-        let layer = wallpaper_layer();
+        let (layer, raised) = wallpaper_layer();
         if layer.is_null() {
             crate::log("wallpaper: no wallpaper layer found");
             return;
@@ -435,7 +455,15 @@ mod win {
         let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
         SetWindowLongPtrW(hwnd, GWL_STYLE, (style & !((WS_POPUP | WS_CAPTION | WS_THICKFRAME) as isize)) | WS_CHILD as isize);
         let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize);
+        let mut ex2 = ex | (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize;
+        if raised.is_some() {
+            // A layered child, fully opaque: what the new desktop composes under its icons.
+            ex2 |= WS_EX_LAYERED as isize;
+        }
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex2);
+        if raised.is_some() {
+            SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA);
+        }
         SetParent(hwnd, layer);
         // The layer spans every screen, from the left-most one: the main screen sits at (0,0)
         // of the virtual screen, so its place inside the layer is minus that origin.
@@ -443,12 +471,29 @@ mod win {
         let vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
         let (mw, mh) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
         SetWindowPos(hwnd, std::ptr::null_mut(), -vx, -vy, mw, mh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        if let Some((icons, worker)) = raised {
+            // Right under the icons, and Windows' wallpaper (the WorkerW) at the very back.
+            if !icons.is_null() {
+                SetWindowPos(hwnd, icons, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            if !worker.is_null() {
+                SetWindowPos(worker, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+        }
         ShowWindow(hwnd, SW_SHOWNA);
-        crate::log(&format!("wallpaper: in the desktop layer, {mw}x{mh} at {},{}", -vx, -vy));
+        crate::log(&format!(
+            "wallpaper: in the desktop layer{}, {mw}x{mh} at {},{}",
+            if raised.is_some() { " (the new desktop: inside Progman, under the icons)" } else { "" },
+            -vx,
+            -vy
+        ));
     }
 
     /// Redraw the desktop's own wallpaper (after ours goes away).
     pub unsafe fn repaint_desktop() {
+        if new_desktop() {
+            return;
+        }
         let mut buf = [0u16; 1024];
         if SystemParametersInfoW(SPI_GETDESKWALLPAPER, buf.len() as u32, buf.as_mut_ptr() as *mut _, 0) != 0 {
             SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, buf.as_mut_ptr() as *mut _, 0);

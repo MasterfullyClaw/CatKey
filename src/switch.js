@@ -125,6 +125,7 @@ function render() {
   root.dataset.how = keys ? 'keys' : 'spot';
   $('#search-wrap').hidden = !keys;
   $('#title').textContent = isMac() ? 'Your apps' : 'Your windows';
+  $('#acts').hidden = isMac();
   const shown = S.items.filter((it) => matches(it, S.q));
   S.shown = shown;
   $('#count').textContent = String(shown.length);
@@ -280,3 +281,8 @@ listen('ck://switch-items', (e) => update(e.payload));
 listen('ck://switch-icons', (e) => addIcons(e.payload));
 listen('ck://switch-close', () => close());
 invoke('switch_state').then((p) => { if (p) { open(p); } });
+
+// Show the desktop, or Cat Finder, from the panel's header (Windows).
+for (const [id, what] of [['go-desk', 'desktop'], ['go-finder', 'finder']]) {
+  document.getElementById(id)?.addEventListener('click', () => { if (window.__TAURI__) window.__TAURI__.core.invoke('switch_do', { what }).catch(() => {}); });
+}

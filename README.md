@@ -1,35 +1,39 @@
 <div align="center">
 
-<img src="docs/cat.svg" width="132" alt="Cat Key's cat">
+<a href="https://masterfullyclaw.github.io/CatKey/"><img src="docs/screens/hero.jpg" width="920" alt="Cat Key: forty cats to pick from, and the download buttons with cats sitting on them"></a>
 
 # Cat Key
 
-### The app that makes you use shortcuts. With a cat.
+### Your desktop, but it's a cat.
 
-A shortcut **manager and trainer**. Like a password manager, but for shortcuts: every shortcut of every app, on Windows and Mac, in one place. Keep them, change them, share them, borrow other people's. Then Cat Key gets them into your hands: a game trains you until you know them by heart, and when you do something the long way, the cat shows you the shortcut. Less mouse, faster work.
-
-<sub>Every cat walks across a keyboard. This one presses the right keys.</sub>
+**The Cat Island** hangs from the top of your screen. **The Cat Taskbar** takes Windows' taskbar's place, with ears, a wave of apps and a tail that shows the desktop. **Cat Start** blinks at you, **Cat Finder** keeps your files in black, a **cat clock** watches your mouse, and **live wallpapers** rain behind your icons. Underneath it all: the app that gets **shortcuts** into your hands. Forty cats, and each one dresses all of it in its colour.
 
 <br>
 
 [![Download for Windows](https://img.shields.io/badge/⬇%20Download%20for%20Windows-free-ff8cc6?style=for-the-badge)](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-Setup-x64.exe)
 &nbsp;
 [![Download for Mac](https://img.shields.io/badge/⬇%20Download%20for%20Mac-free-b79cff?style=for-the-badge)](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-mac.dmg)
+&nbsp;
+[![Website](https://img.shields.io/badge/🐾%20See%20it%20live-website-111111?style=for-the-badge)](https://masterfullyclaw.github.io/CatKey/)
 
 [![Support on Ko-fi](https://img.shields.io/badge/☕%20Ko--fi-support-ff5e5b?style=flat-square)](https://ko-fi.com/masterfully)
 [![CryptoCoffee](https://img.shields.io/badge/🪙%20CryptoCoffee-support-f7b955?style=flat-square)](https://cryptocoffee.dev/u/masterfully)
 
-<sub>Windows 10 and 11 · macOS 11 or later (Apple Silicon and Intel) · free and open source · no account, no internet needed · <a href="https://masterfullyclaw.github.io/CatKey/">website</a></sub>
+<sub>Windows 10 and 11 · macOS 11 or later (Apple Silicon and Intel) · free and open source · no account, no internet needed</sub>
 
 </div>
 
 ---
 
-## See it
+<p align="center"><img src="docs/screens/island.gif" width="820" alt="The Cat Island opening: CatGPT, music, the control centre and the focus timer, with its paws peeking out from behind it, toe beans and all"></p>
+<p align="center"><sub><b>The Cat Island.</b> Point at it and it opens: CatGPT, what's playing, a control centre, a focus timer, ambience, the web and a shelf.</sub></p>
 
-<p align="center"><img src="docs/screens/shortcuts.jpg" width="820" alt="Cat Key: every shortcut in one place"></p>
+<p align="center"><img src="docs/screens/taskbar-live.jpg" width="820" alt="The Cat Taskbar: a cat's eye for Start, Cat Finder, CatGPT, apps rising in a wave, tray icons, the clock, and a tail"></p>
+<p align="center"><sub><b>The Cat Taskbar.</b> Start is a cat's eye, your apps rise in a wave, your tray icons sit by the clock, and the tail shows the desktop.</sub></p>
 
-<p align="center"><img src="docs/screens/island.jpg" width="820" alt="The Cat Island: CatGPT, what's playing, ambience, the shelf, copies and a focus timer"></p>
+<p align="center"><img src="docs/screens/clocks.jpg" width="720" alt="The cat clock, whose eyes follow your mouse, and three small clocks"></p>
+
+## See it in the app
 
 <p align="center"><img src="docs/screens/dock.jpg" width="820" alt="The Cat Taskbar in the Windows taskbar's place, and the cat clock on the desktop"></p>
 
@@ -39,13 +43,15 @@ A shortcut **manager and trainer**. Like a password manager, but for shortcuts: 
 
 <p align="center"><img src="docs/screens/wallpaper.jpg" width="820" alt="A live wallpaper: your cat on a rooftop under the moon"></p>
 
+<p align="center"><img src="docs/screens/shortcuts.jpg" width="820" alt="Cat Key: every shortcut in one place"></p>
+
 | | |
 |---|---|
-| <img src="docs/screens/train.jpg" alt="Train: learn any app's shortcuts"> | <img src="docs/screens/features.jpg" alt="The app switcher, with a paw on the screen edge"> |
-| <img src="docs/screens/styling.jpg" alt="Appearance: your cat sets the colour"> | <img src="docs/screens/catgpt.jpg" alt="CatGPT: ask about your screen"> |
-| <img src="docs/screens/library.jpg" alt="Library: packs for every app"> | <img src="docs/screens/support.jpg" alt="Support: updates and problem reports"> |
+| <img src="docs/screens/island.jpg" alt="The Cat Island in the app"> | <img src="docs/screens/train.jpg" alt="Train: learn any app's shortcuts"> |
+| <img src="docs/screens/features.jpg" alt="The app switcher, with a paw on the screen edge"> | <img src="docs/screens/catgpt.jpg" alt="CatGPT: ask about your screen"> |
+| <img src="docs/screens/styling.jpg" alt="Appearance: your cat sets the colour"> | <img src="docs/screens/library.jpg" alt="Library: packs for every app"> |
 
-<sub>These pictures are made from the app itself with every release.</sub>
+<sub>The pictures from the app are made from the app itself with every release; the ones above them are from the website, drawn live.</sub>
 
 ## What it's for
 
@@ -72,14 +78,14 @@ Each app keeps its own shortcuts. Cat Key only adds yours on top, and you can sw
 | ⚔️ **Cat Warrior** | Ranks from Kitten to Nine Lives Legend, XP for training and for every shortcut you use, the time saved vs. the time lost to the mouse (Keystroke-Level Model), a wardrobe of hats, capes and belts, Cat Cards and a leaderboard. |
 | ⌨️ **Touch typing** | Home row first, a new key only when you're accurate and quick, lines built around your weakest key, and a *no peeking* mode where the cat lies on the keyboard. |
 | 🐈 **Your cat** | Forty cats: the four house cats, **29 meme cats** (the crying thumbs-up cat, the dinner-table cat, the "we're so back" pilot, the cat in a suit, the money cat, the ballerina, the fur-hat cat, the knight, the screaming cat, the confused maths cat, "get in", the burrito kitten and more, each drawn as our own cartoon cat with the look or prop that made it famous) and the warriors of the meme (Ya'qub Qamar Ad-Din Dibiazah, Khalid Kashmiri, Khidir Karawita, Ismail Ahmad Kanabawi, Usman Abdul Jalil Sisha, Sumbul) with Jasmine the kitten. **Every cat recolours the whole app**: the window, the island, the switcher's paw, the tips, your paw prints and the timer's ending. Switch cats right under the cat at the top, or make your own, by hand or with an AI. Pet the cat and she makes biscuits on her keyboard. |
-| 🏝️ **Cat Island** | A little black notch hanging from the top of your screen, like a cat peeking over the edge: big ears that flick now and then, front paws draped over the edge (they make biscuits while it purrs), and a tail that swishes (or a floating island, if you prefer). Resting, it shows the song that's playing, the ambience, a running focus timer, or what you just copied. Rest the pointer on it, or press a shortcut, and it springs open: **CatGPT** (screenshot, draw on the screen, record, add files, then ask Claude or ChatGPT in one click), **music** with artwork, play, skip and a **string of yarn** for the song, **ambience**, **the shelf** (drop files, links or text on the island, drag them back out anywhere), **what you copied**, the **focus timer** (it ends with your cat walking across the screen or **spinning and singing its own little song**), and **how hard your computer works** (the cat's eyes get serious when it does). Over a maximized window it slims to a thin strip. Clicks around it go straight through, it never takes the keyboard, and it steps aside for games and films. |
-| 🐈‍⬛ **Cat Taskbar** (Windows) | In the Windows taskbar's place (it hides while the Cat Taskbar is on, and comes straight back when you turn it off or quit): a black bar with a cat's ears and tail. **Start is a cat's eye** that blinks, with a **CatGPT** pill beside it; then your apps, rising in a wave as you slide along, each open one with a paw print under it (click to open or bring to the front, right-click to keep, open a new window or close, drag to put them in order); the song playing and a running focus timer; then the **network, sound and battery** (Windows' quick settings; scroll for volume), the **clock** (calendar and notifications) and a ^ that shows the tray icons. A fixed, everyday size; windows maximize above it. It can hide itself while the pointer's away, sit on the left or right instead, or float as a dock with the Windows taskbar kept. |
+| 🏝️ **Cat Island** | A little black notch hanging from the top of your screen, like a cat peeking over the edge: big ears that flick now and then, small front paws peeking out from behind it, **toe beans towards you** (they make biscuits while it purrs), and a tail that swishes (or a floating island, if you prefer). Resting, it shows the song that's playing, the ambience, a running focus timer, or what you just copied. Rest the pointer on it, or press a shortcut, and it springs open: **CatGPT** (screenshot, draw on the screen, record, add files, then ask Claude or ChatGPT in one click), **music** with artwork, play, skip and a **string of yarn** for the song, **ambience**, **the shelf** (drop files, links or text on the island, drag them back out anywhere), **what you copied**, the **focus timer** (it ends with your cat walking across the screen or **spinning and singing its own little song**), and **how hard your computer works** (the cat's eyes get serious when it does). Over a maximized window it slims to a thin strip. Clicks around it go straight through, it never takes the keyboard, and it steps aside for games and films. |
+| 🐈‍⬛ **Cat Taskbar** (Windows) | In the Windows taskbar's place (it hides while the Cat Taskbar is on, and comes straight back when you turn it off or quit): a black bar with a cat's ears and tail. **Start is a cat's eye** that blinks, with a **CatGPT** pill beside it; then your apps, rising in a wave as you slide along, each open one with a paw print under it (click to open or bring to the front, right-click to keep, open a new window or close, drag to put them in order); the song playing and a running focus timer; then the apps' **tray icons** (the ones Windows shows on its taskbar, the rest behind the ^; click, right-click and double-click as usual), the **network, sound and battery** (Cat Key's control centre; scroll for volume), and the **clock** (calendar and notifications). **Click the tail to show the desktop.** A **Cat Finder** button next to Start. The apps pinned to Windows' taskbar come over in the same order, pinned apps stay when closed, and **Win + 1, 2 … 0** open them in order. Lots of apps? It keeps a sensible length and scrolls (wheel, trackpad, drag, or rest near an end). Windows keep its strip free, so maximized windows stop at the top of the bar with its ears over them; nothing ever fights over the screen. It can hide itself while the pointer's away, sit on the left or right instead, or float as a dock with the Windows taskbar kept. |
 | 👁️ **Cat Start** (Windows) | What the Cat Taskbar's Start opens, and the Windows key on its own (Win + E and the other shortcuts still go to Windows): a cat's eye that blinks and watches your pointer, a search box (type anywhere: apps, recent files, or the web), your **pinned apps** (right-click any app to pin it), **recent files**, **every app A–Z**, and Lock, Sleep, Sign out, Restart and Shut down. |
 | 🗂️ **Cat Finder** | Your files in black: folders with cat ears, colour-coded icons for pictures, videos, sounds, documents, code, archives and more, and thumbnails of your pictures. A path bar you click through, your places and drives (with how full they are), grid or list, sort, search the folder, and a status bar. Open, **copy, cut and paste** (with File Explorer and Finder too: it's the same clipboard), rename, new folder, drag onto a folder to move, and delete to the Recycle Bin. From Cat Start, or the tray. |
-| 🗓️ **Widgets** (Windows) | On your desktop, under every window: **a cat clock** (a black cat's head whose eyes follow your pointer and blink, pupils wide at night and slits at noon, the time written in strokes like a cat's tail, two toe beans keeping the seconds) or the date and time in big letters, a calendar with today marked by a paw, how hard your computer works (with a line of the last two minutes), the focus timer, and **a to-do list** you type into right on the widget. Drag them anywhere; they come forward when you look at the desktop. |
+| 🗓️ **Widgets** (Windows) | On your desktop, under every window: **a cat clock** (a black cat's head whose eyes follow your pointer and blink, pupils wide at night and slits at noon, the time written in strokes like a cat's tail, two toe beans keeping the seconds) or the date and time in big letters, or **small clocks** (a little see-through cat's eye beside the time, a tail curling off the numbers, or one line), a calendar with today marked by a paw, how hard your computer works (with a line of the last two minutes), the focus timer, and **a to-do list** you type into right on the widget. Drag them anywhere, or **lock** them so the mouse can't move them; they come forward when you look at the desktop. |
 | 🌙 **Live wallpapers** (Windows) | Behind your desktop icons, where the wallpaper is, with **your cat** in them (in its own fur): **Rainy alley**, drawn anime style (your cat on a step under an awning, watching the rain fall down a lit-up alley: a red lantern swaying, a neon paw sign, a glowing drinks machine, ripples and drips); and two 3D scenes, **Moon roof** and **Firefly glade**. Or **any video or picture** of yours (MP4, WebM, MOV, JPG, PNG, GIF: Lively's 4K cat videos, say), from a file or a link. **Pictures come to life**: a slow drift, their lights breathing and flickering, rain falling over them and a subtle film grain. It pauses while a window is maximized or a game runs, and your own wallpaper comes straight back when it's off. |
 | 🌧️ **Ambience** | Sounds to work to, mixed the way you like: **the purr**, rain on the window, a storm with far thunder, a crackling fire, wind, waves on a beach and a summer night of crickets (with an owl now and then). Everything but the purr is made as it plays, so nothing ever loops. From the island, Settings, the paw button or the tray; it keeps going with the window closed. |
-| 🔀 **App Switcher** | Your cat's paw presses in from the screen's edge, toe beans and all (or the curve of its back peeks in, with its tail curling out). Rest on it, or in a corner (you pick which, or the middle of an edge), and your open windows pop up right there, newest first: click one to jump to it, middle-click to close it, move away and it's gone. It never takes the keyboard. Or put it on a shortcut and pick with the arrows, Enter, a number, or by typing. On a Mac it lists your apps, like ⌘Tab. Off unless you want it. |
+| 🔀 **App Switcher** | Your cat's paw presses in from the screen's edge, toe beans and all (or the curve of its back peeks in, with its tail curling out). Rest on it, or in a corner (you pick which, **or several, or every corner**, or the middle of an edge), and your open windows pop up right there, newest first, with **Show desktop** and **Cat Finder** a click away: click one to jump to it, middle-click to close it, move away and it's gone. It never takes the keyboard. Or put it on a shortcut and pick with the arrows, Enter, a number, or by typing. On a Mac it lists your apps, like ⌘Tab. Off unless you want it. |
 | 🐾 **Paws** | Little paw prints where you click (a print), right-click (a print with claw marks), drag and scroll (a trail of toe beans), in your cat's outline with beans in the accent colour, fading at once and never in the way. On by default, and so is the moving cat-paw pointer on Windows. |
 | 🔮 **Coming soon** | The gadgets on the drawing board: Cat Keycaps (a Bluetooth pad with a screen in every key) and the Cat Desk Companion (a little cat with a screen for a face). |
 | 🔊 **Cat sounds** | Soft paw taps, mews, chirps and trills, with a switch for each part (clicks, the cat's voice, the training game, coach tips, the island) and one volume for them all, 25% to start, so they stay subtle. |

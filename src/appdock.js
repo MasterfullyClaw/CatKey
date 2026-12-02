@@ -20,7 +20,7 @@ const tip = $('#tip');
 const menu = $('#menu');
 
 const S = { settings: { on: true, edge: 'bottom', magnify: true, hide: 'maximized', running: true, tiles: true, pinned: [], replace: true, autohide: false }, apps: [], tucked: false,
-  hover: false, media: null, timer: null, calm: false, icons: new Map(), sys: { net: 'wifi', battery: null, charging: false } };
+  hover: false, media: null, timer: null, calm: false, icons: new Map(), sys: { net: 'wifi', battery: null, charging: false }, tray: { active: false, icons: [] } };
 
 const ICON = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
@@ -101,17 +101,18 @@ function iconFor(a) {
 
 /** The dock's edge, and whether it's tucked away or being pointed at. */
 function paintState() {
-  dock.className = `dock ${['left', 'right'].includes(S.settings.edge) ? S.settings.edge : 'bottom'}${S.settings.replace !== false ? ' tb' : ''}${S.tucked && !S.hover ? ' tucked' : ''}${S.hover ? ' hover' : ''}`;
+  dock.className = `dock ${['left', 'right'].includes(S.settings.edge) ? S.settings.edge : 'bottom'}${S.settings.replace !== false ? ' tb' : ''}${S.tucked && !S.hover ? ' tucked' : ''}${S.hover ? ' hover' : ''}${S.settings.finder === false ? ' nofinder' : ''}${S.settings.desktop === false ? ' nodesk' : ''}`;
   shape.now(900);
 }
 
 function render() {
   paintState();
   appsEl.textContent = '';
+  const track = h('div', { class: 'track' });
   let sepDone = false;
   for (const a of S.apps) {
     if (!a.pinned && !sepDone && S.apps.some((x) => x.pinned)) {
-      appsEl.append(h('span', { class: 'sep', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
+      track.append(h('span', { class: 'sep', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')));
       sepDone = true;
     }
     const url = iconFor(a);
@@ -124,12 +125,114 @@ function render() {
     // Keep its place in the wave across redraws.
     const s0 = wave.cur.get(a.key);
     if (s0) el.style.setProperty('--s', s0.toFixed(3));
-    appsEl.append(el);
+    track.append(el);
   }
+  appsEl.append(track, h('span', { class: 'sbar', 'aria-hidden': 'true' }, h('i')));
   renderTiles();
   renderSys();
+  fitApps();
   kickWave();
 }
+
+// ------------------------------------------------------------------ lots of apps: the row scrolls
+
+const scroll = { on: false, off: 0, max: 0, view: 0, edge: 0, raf: 0, idle: 0 };
+const along = (e) => (vertical() ? e.clientY : e.clientX);
+/** The longest the row of apps may get, so the whole bar stays a sensible length. */
+function appsLimit() {
+  const long = vertical() ? innerHeight : innerWidth;
+  const barMax = Math.min(long - 80, Math.max(560, long * (tb() ? 0.72 : 0.82)));
+  const barLen = vertical() ? bar.offsetHeight : bar.offsetWidth;
+  const appsLen = vertical() ? appsEl.offsetHeight : appsEl.offsetWidth;
+  return Math.max(140, barMax - (barLen - appsLen));
+}
+function fitApps() {
+  const track = appsEl.querySelector('.track');
+  if (!track) return;
+  appsEl.classList.remove('scroll');
+  appsEl.style.width = appsEl.style.height = '';
+  const natural = vertical() ? track.scrollHeight : track.scrollWidth;
+  const limit = appsLimit();
+  scroll.on = natural > limit + 1;
+  if (scroll.on) {
+    appsEl.classList.add('scroll');
+    appsEl.style[vertical() ? 'height' : 'width'] = `${Math.round(limit)}px`;
+    scroll.view = limit;
+    scroll.max = natural - limit;
+  } else {
+    scroll.max = 0;
+  }
+  scrollTo(scroll.off, true);
+}
+function scrollTo(v, live) {
+  const track = appsEl.querySelector('.track');
+  if (!track) return;
+  scroll.off = scroll.on ? Math.max(0, Math.min(scroll.max, v)) : 0;
+  track.classList.toggle('live', !!live);
+  track.style.transform = scroll.on ? `translate${vertical() ? 'Y' : 'X'}(${(-scroll.off).toFixed(1)}px)` : '';
+  const sb = appsEl.querySelector('.sbar');
+  const thumb = sb?.querySelector('i');
+  if (scroll.on && thumb) {
+    const L = vertical() ? sb.clientHeight : sb.clientWidth;
+    const len = Math.max(16, (L * scroll.view) / (scroll.view + scroll.max));
+    const pos = (L - len) * (scroll.max ? scroll.off / scroll.max : 0);
+    thumb.style[vertical() ? 'height' : 'width'] = `${len.toFixed(1)}px`;
+    thumb.style[vertical() ? 'top' : 'left'] = `${pos.toFixed(1)}px`;
+    appsEl.classList.add('moving');
+    clearTimeout(scroll.idle);
+    scroll.idle = setTimeout(() => appsEl.classList.remove('moving'), 800);
+  }
+  kickWave();
+  shape.now(300);
+}
+// The wheel, or two fingers on a trackpad (either way).
+appsEl.addEventListener('wheel', (e) => {
+  if (!scroll.on) return;
+  e.preventDefault();
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  scrollTo(scroll.off + d * (e.deltaMode === 1 ? 36 : 1), true);
+}, { passive: false });
+// Hold and drag along the row (from an open app or between them; pinned ones drag to reorder).
+appsEl.addEventListener('pointerdown', (e) => {
+  if (!scroll.on || e.button !== 0) return;
+  const appEl = e.target.closest('.app');
+  if (appEl && S.apps.find((a) => a.key === appEl.dataset.key)?.pinned) return;
+  const p0 = along(e);
+  const o0 = scroll.off;
+  let going = false;
+  const mv = (ev) => {
+    const p = along(ev);
+    if (!going && Math.abs(p - p0) < 6) return;
+    going = true;
+    drag.moved = true;
+    hideTip();
+    scrollTo(o0 - (p - p0), true);
+  };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); setTimeout(() => { drag.moved = false; }, 50); };
+  addEventListener('pointermove', mv);
+  addEventListener('pointerup', up);
+});
+// Resting near either end of the row slides it along.
+function edgeNudge(p) {
+  if (!scroll.on) { scroll.edge = 0; return; }
+  const r = appsEl.getBoundingClientRect();
+  const a = vertical() ? r.top : r.left;
+  const b = vertical() ? r.bottom : r.right;
+  const zone = 26;
+  let v = 0;
+  if (p >= a && p < a + zone && scroll.off > 0) v = -(1 - (p - a) / zone);
+  else if (p <= b && p > b - zone && scroll.off < scroll.max) v = 1 - (b - p) / zone;
+  scroll.edge = v * 7;
+  if (scroll.edge && !scroll.raf) scroll.raf = requestAnimationFrame(nudgeStep);
+}
+function nudgeStep() {
+  scroll.raf = 0;
+  if (!scroll.edge || !scroll.on) return;
+  const before = scroll.off;
+  scrollTo(scroll.off + scroll.edge, true);
+  if (scroll.off !== before) scroll.raf = requestAnimationFrame(nudgeStep);
+}
+addEventListener('resize', () => fitApps());
 
 // ------------------------------------------------------------------ the wave
 
@@ -137,8 +240,8 @@ const wave = { x: null, raf: 0, cur: new Map() };
 const BASE = 48;
 const MAX = 1.72;
 const SPREAD = 92;
-bar.addEventListener('pointermove', (e) => { wave.x = vertical() ? e.clientY : e.clientX; kickWave(); });
-bar.addEventListener('pointerleave', () => { wave.x = null; kickWave(); });
+bar.addEventListener('pointermove', (e) => { wave.x = vertical() ? e.clientY : e.clientX; kickWave(); edgeNudge(wave.x); });
+bar.addEventListener('pointerleave', () => { wave.x = null; scroll.edge = 0; kickWave(); });
 function kickWave() { if (!wave.raf) wave.raf = requestAnimationFrame(stepWave); }
 function stepWave() {
   wave.raf = 0;
@@ -164,6 +267,15 @@ function stepWave() {
     if (!done) moving = true;
   }
   if (moving) wave.raf = requestAnimationFrame(stepWave);
+  // While icons grow, the row grows too: keep how far it can scroll up to date.
+  if (scroll.on) {
+    const track = appsEl.querySelector('.track');
+    if (track) {
+      const natural = vertical() ? track.scrollHeight : track.scrollWidth;
+      scroll.max = Math.max(0, natural - scroll.view);
+      if (scroll.off > scroll.max) scroll.off = scroll.max;
+    }
+  }
   shape.now(250);
   if (tip.classList.contains('on') && tip._el) placeTip(tip._el);
 }
@@ -198,8 +310,21 @@ async function click(a, el) {
   try { await invoke('appdock_click', { key: a.key }); } catch (e) { showTip(String(e).slice(0, 60), el); setTimeout(hideTip, 2200); }
 }
 
+/** Put the menu next to `el` (above it, on the bottom edge) and tell Cat Key it's open. */
+function placeMenu(el) {
+  menu.hidden = false;
+  const r = el.getBoundingClientRect();
+  const m = menu.getBoundingClientRect();
+  if (S.settings.edge === 'left') { menu.style.left = `${r.right + 10}px`; menu.style.top = `${Math.max(6, Math.min(innerHeight - m.height - 6, r.top))}px`; }
+  else if (S.settings.edge === 'right') { menu.style.left = `${r.left - m.width - 10}px`; menu.style.top = `${Math.max(6, Math.min(innerHeight - m.height - 6, r.top))}px`; }
+  else { menu.style.left = `${Math.max(6, Math.min(innerWidth - m.width - 6, r.left + r.width / 2 - m.width / 2))}px`; menu.style.top = `${Math.max(4, r.top - m.height - 10)}px`; }
+  shape.now(500);
+  invoke('appdock_menu', { open: true }).catch(() => {});
+}
+
 function openMenu(a, el) {
   hideTip();
+  menu.className = 'menu';
   menu.textContent = '';
   const item = (ic, text, fn) => h('button', { type: 'button', role: 'menuitem', html: `${ICON[ic]}<span>${text}</span>`, onclick: () => { closeMenu(); fn(); } });
   menu.append(h('div', { class: 'hd', text: a.name }));
@@ -210,17 +335,16 @@ function openMenu(a, el) {
   }
   if (a.windows.length) menu.append(item('x', a.windows.length > 1 ? `Close ${a.windows.length} windows` : 'Close', () => invoke('appdock_close', { key: a.key })));
   menu.append(h('hr'), item('gear', `${dockName()} settings`, () => invoke('appdock_open_settings')));
-  menu.hidden = false;
-  const r = el.getBoundingClientRect();
-  const m = menu.getBoundingClientRect();
-  if (S.settings.edge === 'left') { menu.style.left = `${r.right + 10}px`; menu.style.top = `${Math.max(6, Math.min(innerHeight - m.height - 6, r.top))}px`; }
-  else if (S.settings.edge === 'right') { menu.style.left = `${r.left - m.width - 10}px`; menu.style.top = `${Math.max(6, Math.min(innerHeight - m.height - 6, r.top))}px`; }
-  else { menu.style.left = `${Math.max(6, Math.min(innerWidth - m.width - 6, r.left + r.width / 2 - m.width / 2))}px`; menu.style.top = `${Math.max(4, r.top - m.height - 10)}px`; }
-  shape.now(500);
+  placeMenu(el);
 }
-function closeMenu() { menu.hidden = true; shape.now(400); }
+function closeMenu() {
+  const was = !menu.hidden;
+  menu.hidden = true;
+  shape.now(400);
+  if (was) invoke('appdock_menu', { open: false }).catch(() => {});
+}
 document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
-bar.addEventListener('contextmenu', (e) => { if (e.target === bar || e.target === appsEl) { e.preventDefault(); openMenu({ name: tb() ? 'Cat Taskbar' : 'Cat Dock', windows: [], path: '' }, bar); } });
+bar.addEventListener('contextmenu', (e) => { if (e.target === bar || e.target === appsEl || e.target.classList?.contains('track')) { e.preventDefault(); openMenu({ name: tb() ? 'Cat Taskbar' : 'Cat Dock', windows: [], path: '' }, bar); } });
 
 // ------------------------------------------------------------------ Start, the system icons and the clock (in the taskbar's place)
 
@@ -246,9 +370,33 @@ startBtn.addEventListener('contextmenu', (e) => {
   ], startBtn);
 });
 
+const finderBtn = $('#finder');
+finderBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); invoke('appdock_finder').catch(() => {}); });
+finderBtn.addEventListener('pointerenter', (e) => showTip('Cat Finder', e.currentTarget));
+finderBtn.addEventListener('pointerleave', hideTip);
+finderBtn.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  openList('Cat Finder', [
+    ['desk', 'File Explorer', () => invoke('appdock_new', { path: 'explorer.exe' }).catch(() => {})],
+    null,
+    ['gear', 'Cat Taskbar settings', () => invoke('appdock_open_settings')],
+  ], finderBtn);
+});
+// The tail at the far end shows the desktop (and again brings the windows back).
+const tailEl = document.querySelector('.tail');
+tailEl.addEventListener('click', () => {
+  if (!tb() || S.settings.desktop === false) return;
+  hideTip();
+  tailEl.classList.remove('flick-d'); void tailEl.offsetWidth; tailEl.classList.add('flick-d');
+  sysDo('desktop');
+});
+tailEl.addEventListener('pointerenter', (e) => { if (tb() && S.settings.desktop !== false) showTip('Show the desktop', e.currentTarget); });
+tailEl.addEventListener('pointerleave', hideTip);
+
 /** A small menu of [icon, text, fn] (null: a line). */
 function openList(title, items, el) {
   hideTip();
+  menu.className = 'menu';
   menu.textContent = '';
   menu.append(h('div', { class: 'hd', text: title }));
   for (const it of items) {
@@ -256,13 +404,35 @@ function openList(title, items, el) {
     const [ic, text, fn] = it;
     menu.append(h('button', { type: 'button', role: 'menuitem', html: `${ICON[ic]}<span>${text}</span>`, onclick: () => { closeMenu(); fn(); } }));
   }
-  menu.hidden = false;
-  const r = el.getBoundingClientRect();
-  const m = menu.getBoundingClientRect();
-  if (S.settings.edge === 'left') { menu.style.left = `${r.right + 10}px`; menu.style.top = `${Math.max(6, Math.min(innerHeight - m.height - 6, r.top))}px`; }
-  else if (S.settings.edge === 'right') { menu.style.left = `${r.left - m.width - 10}px`; menu.style.top = `${Math.max(6, Math.min(innerHeight - m.height - 6, r.top))}px`; }
-  else { menu.style.left = `${Math.max(6, Math.min(innerWidth - m.width - 6, r.left + r.width / 2 - m.width / 2))}px`; menu.style.top = `${Math.max(4, r.top - m.height - 10)}px`; }
-  shape.now(500);
+  placeMenu(el);
+}
+
+// ------------------------------------------------------------------ the tray: the apps' little icons
+
+function trayClick(i, what) {
+  closeMenu();
+  hideTip();
+  invoke('appdock_tray_click', { key: i.key, what }).catch(() => {});
+}
+function trayIcon(i, inPanel) {
+  const name = i.tip || i.exe.replace(/\.exe$/, '') || 'App';
+  return h('button', { class: inPanel ? null : 'tray-i', type: 'button', 'aria-label': name, title: inPanel ? name : null,
+    onclick: () => trayClick(i, 'left'), ondblclick: () => trayClick(i, 'double'),
+    oncontextmenu: (e) => { e.preventDefault(); trayClick(i, 'right'); },
+    onpointerenter: (e) => { if (!inPanel) showTip(name.split('\n')[0].slice(0, 60), e.currentTarget); }, onpointerleave: hideTip },
+  i.icon ? h('img', { src: i.icon, alt: '' }) : h('span', { text: name.charAt(0).toUpperCase() }));
+}
+const inlineTray = () => (S.tray.active ? (S.tray.icons || []).filter((i) => i.shown).slice(0, 6) : []);
+function openTray(el) {
+  hideTip();
+  menu.className = 'menu traygrid';
+  menu.textContent = '';
+  menu.append(h('div', { class: 'hd', text: 'Tray' }));
+  const shown = new Set(inlineTray().map((i) => i.key));
+  const rest = (S.tray.icons || []).filter((i) => !shown.has(i.key));
+  if (!rest.length) menu.append(h('div', { class: 'empty', text: shown.size ? 'Everything is out on the bar.' : 'No tray icons right now.' }));
+  for (const i of rest) menu.append(trayIcon(i, true));
+  placeMenu(el);
 }
 
 const sysEl = $('#sys');
@@ -271,16 +441,18 @@ function renderSys() {
   if (!tb()) return;
   const st = S.sys || {};
   const tray = h('button', { class: 'up', type: 'button', 'aria-label': 'Tray icons', html: ICON.up,
-    onclick: () => { hideTip(); sysDo('tray'); }, onpointerenter: (e) => showTip('Tray icons', e.currentTarget), onpointerleave: hideTip });
+    onclick: (e) => { hideTip(); if (S.tray.active) { if (!menu.hidden && menu.classList.contains('traygrid')) closeMenu(); else openTray(e.currentTarget); } else sysDo('tray'); },
+    onpointerenter: (e) => showTip('Tray icons', e.currentTarget), onpointerleave: hideTip });
   const net = st.net === 'none' ? 'none' : st.net === 'wired' ? 'wired' : 'wifi';
   const quick = h('button', { class: 'quick', type: 'button', 'aria-label': 'Network, sound and battery',
     onclick: () => { hideTip(); sysDo('quick'); },
+    oncontextmenu: (e) => { e.preventDefault(); hideTip(); sysDo('winquick'); },
     onpointerenter: (e) => showTip(st.battery != null ? `${net === 'none' ? 'No internet' : 'Connected'} · ${st.battery}%${st.charging ? ' (charging)' : ''} · scroll for volume` : `${net === 'none' ? 'No internet' : 'Connected'} · scroll for volume`, e.currentTarget),
     onpointerleave: hideTip },
     h('span', { html: ICON[net] }), h('span', { html: ICON.sound }),
     st.battery != null ? h('span', { class: `bat${st.charging ? ' chg' : st.battery <= 15 ? ' low' : ''}`, html: `${battery(st.battery, st.charging)}<span>${st.battery}%</span>` }) : null);
   quick.addEventListener('wheel', (e) => { e.preventDefault(); sysDo(e.deltaY < 0 ? 'volup' : 'voldown'); }, { passive: false });
-  sysEl.append(tray, quick);
+  sysEl.append(tray, ...inlineTray().map((i) => trayIcon(i, false)), quick);
   paintClock();
   shape.now(400);
 }
@@ -414,8 +586,16 @@ async function boot() {
   listen('ck://appdock-settings', (e) => take({ settings: e.payload }));
   listen('ck://media', (e) => { S.media = e.payload || null; renderTiles(); });
   listen('ck://catstart', (e) => startBtn.classList.toggle('open', !!e.payload));
+  listen('ck://appdock-away', () => closeMenu());
+  listen('ck://tray', (e) => {
+    S.tray = e.payload || { active: false, icons: [] };
+    renderSys();
+    if (!menu.hidden && menu.classList.contains('traygrid')) openTray(sysEl.querySelector('.up'));
+  });
+  const tr = await invoke('appdock_tray').catch(() => null);
+  if (tr) { S.tray = tr; renderSys(); }
   listen('ck://timer', (e) => { S.timer = e.payload || null; renderTiles(); });
 }
 boot();
 
-if (MOCK) window.__dock = { S, take, render, renderTiles, renderSys, openMenu, openList, wave, kickWave, setHover };
+if (MOCK) window.__dock = { S, take, render, renderTiles, renderSys, openMenu, openList, openTray, wave, kickWave, setHover, scroll, scrollTo, fitApps };

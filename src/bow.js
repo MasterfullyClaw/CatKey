@@ -41,5 +41,6 @@ dress();
 window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.now') dress(); });
 if (T) {
   T.core.invoke('bow_edge').then(face).catch(() => {});
-  T.event.listen('ck://bow', (e) => face(e.payload));
+  // Several bows can be out at once: each asks which edge is its own.
+  T.event.listen('ck://bow', () => T.core.invoke('bow_edge').then(face).catch(() => {}));
 }

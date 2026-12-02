@@ -13,6 +13,7 @@ mod keysound;
 mod purr;
 mod ambience;
 mod appdock;
+mod systray;
 mod taskbar;
 mod catstart;
 mod finder;

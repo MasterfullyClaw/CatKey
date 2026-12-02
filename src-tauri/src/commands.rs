@@ -978,3 +978,10 @@ pub fn cursor_styles() -> Vec<CursorStyle> {
         })
         .collect()
 }
+
+/// A page's own note for the log: it got going, or something went wrong in it.
+#[tauri::command]
+pub fn page_log(window: tauri::WebviewWindow, msg: String) {
+    let m: String = msg.chars().take(300).collect();
+    crate::log(&format!("page {}: {m}", window.label()));
+}

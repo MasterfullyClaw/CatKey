@@ -342,3 +342,6 @@ listen('ck://catstart-pins', (e) => { S.pins = e.payload || []; if (S.view === '
 opened();
 
 if (MOCK) window.__start = { S, show, opened, blink };
+
+window.__pageReady = true;
+window.__pageLog?.(`ready in ${Math.round(performance.now())} ms`);

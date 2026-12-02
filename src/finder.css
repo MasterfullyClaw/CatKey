@@ -1,7 +1,7 @@
 /* Cat Finder: all black, with cat icons in the app's colour. */
 
-@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
-@font-face { font-family: 'Geist Mono'; src: url('assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: fallback; }
+@font-face { font-family: 'Geist Mono'; src: url('assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: fallback; }
 
 :root { --ac: #FF8CC6; --act: #FFC6E2; --acs: rgba(255,140,198,.16); --glow: rgba(255,140,198,.35);
   --bg: #000; --s1: #0B0B0D; --s2: #141417; --s3: #1E1E22; --line: rgba(255,255,255,.075); --tx: #F2F2F4; --mu: #8E8E97;

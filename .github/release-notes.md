@@ -1,21 +1,22 @@
-## Cat Key 2.8.1: Cat Start, Cat Finder, and the island's control centre and web
+## Cat Key 2.9.0: the Cat Taskbar, done properly
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+).
 
-- **New in 2.8.1:** a **CatGPT** pill on the Cat Taskbar, beside Start (it opens the Cat Island on CatGPT), and Cat Start opens on the very first click.
-- **Cat Start** (Windows): the Cat Taskbar's own Start. Click the cat's eye, or press the **Windows key on its own** (Win + E and the other shortcuts still go to Windows; there's a switch for it in Tools → Cat Taskbar).
-  - A cat's eye at the top that blinks, watches your pointer and opens its pupil at what you point at.
-  - Search as you type: apps, recent files, and "search the web". Arrows and Enter work.
-  - Your pinned apps (right-click any app to pin it, or to keep it in the Cat Taskbar), recent files, every app A–Z.
-  - Lock, Sleep, Sign out, Restart and Shut down.
-- **Cat Finder**: Cat Key's own file browser, all black.
-  - Folders with cat ears, colour-coded icons by kind, and thumbnails of your pictures.
-  - A path bar you click through (or type into), your places and drives with how full they are, grid or list, sort, search the folder, and a status bar.
-  - Open, **copy, cut and paste** (with File Explorer too, it's the same clipboard), rename (F2), new folder, drag onto a folder to move (Ctrl to copy), and delete to the Recycle Bin. On Windows, copying goes through Windows' own copy, with its progress and "replace or skip" questions.
-  - Open it from Cat Start's folder button or the tray.
-- **Cat Island**:
-  - **Control centre**: volume (and mute), brightness (on screens that allow it), Wi-Fi and Bluetooth on or off, night light, focus, and Windows' quick settings.
-  - **The web**: a little browser drops down from the island like a phone held up in front of you, in phone layout, with an address bar, back, forward and "open in my browser".
-- From 2.7: the Cat Taskbar in the Windows taskbar's place, the cat clock, Rainy alley and living pictures, every cat under your cat.
+- **Cat Taskbar**
+  - **No more jumping windows.** Windows itself now keeps the bar's strip free, so maximized windows stop right at the top of the bar, with its ears over them. Cat Key no longer fights Windows over the screen.
+  - **Windows' taskbar stays out of sight**, even when you click around or open a menu.
+  - **Your tray icons are on the bar**: the ones Windows shows on its taskbar sit next to the clock, and the rest are behind the ^. Click, right-click and double-click work as usual. Windows keeps its own copy of every one.
+  - **Your Windows pins come along**, in the same order. Pinned apps stay on the bar when closed: click one to open it.
+  - **Win + 1, 2 … 0** open (or switch to) the apps in order, like Windows' taskbar.
+  - **Click the tail to show the desktop**, and again to bring your windows back.
+  - **A Cat Finder button** next to Start: a folder with cat's ears. Right-click it for File Explorer.
+  - **Lots of apps?** The bar keeps a sensible length and scrolls: with the wheel, two fingers on a trackpad, dragging, or resting near either end. A slim bar shows where you are, only then.
+  - Menus close when you click anywhere else, and the network and sound button opens Cat Key's control centre (right-click it for Windows' own).
+- **Live wallpaper** now shows on the newest Windows 11, which builds the desktop a new way.
+- **Widgets**: a **lock**, so the mouse can't move them until you unlock them. **Small clocks**: a little see-through cat's eye beside the time, a tail curling off the numbers, or the time and date on one line.
+- **App switcher**: open it from **several corners, or every corner**. It has **Show desktop** and **Cat Finder** buttons too.
+- **Cat Island**: its paws now peek out from behind the island, toe beans towards you.
+- **Cat Start and Cat Finder** open with everything in them right away.
+- **The website** is all black now, like the app. Pick a cat and its colour runs through everything, with the Cat Island live on the page.
 
 **Mac, first open:** Cat Key isn't notarized by Apple yet. Open it once, then System Settings → Privacy & Security → **Open Anyway**. If that goes round in circles, paste this into Terminal: `xattr -dr com.apple.quarantine "/Applications/Cat Key.app" && open "/Applications/Cat Key.app"`.

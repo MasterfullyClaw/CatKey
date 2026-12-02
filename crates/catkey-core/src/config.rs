@@ -311,13 +311,18 @@ pub struct WidgetSettings {
     pub on: bool,
     #[serde(default = "widget_items")]
     pub items: Vec<WidgetItem>,
-    /// The big date and time: "big" (day number, weekday, month and time), "clock" (the time,
-    /// large) or "minimal".
+    /// The date and time: "cat" (the cat clock), "big" (day number, weekday, month and
+    /// time), "clock" (the time, large), "minimal", or the small ones: "eye" (the time with a
+    /// little see-through cat's eye), "tail" (a tail curling off the numbers) or "line" (the
+    /// time and date on one line).
     #[serde(default = "widget_clock")]
     pub clock: String,
     /// "accent" (your cat's colour), "white", or a colour like "#FFD166".
     #[serde(default = "widget_color")]
     pub color: String,
+    /// Pinned in place: the mouse can't move them until this is turned off again.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -347,7 +352,7 @@ fn widget_color() -> String {
 
 impl Default for WidgetSettings {
     fn default() -> Self {
-        Self { on: true, items: widget_items(), clock: widget_clock(), color: widget_color() }
+        Self { on: true, items: widget_items(), clock: widget_clock(), color: widget_color(), locked: false }
     }
 }
 
@@ -394,6 +399,21 @@ pub struct AppDockSettings {
     /// In the taskbar's place, the Windows key (pressed alone) opens Cat Start.
     #[serde(default = "yes")]
     pub win_key: bool,
+    /// The apps' tray icons show on the Cat Taskbar (Cat Key's own tray).
+    #[serde(default = "yes")]
+    pub tray: bool,
+    /// Windows key + 1, 2 … 9, 0 open (or switch to) the Cat Taskbar's apps in order.
+    #[serde(default = "yes")]
+    pub win_numbers: bool,
+    /// A Cat Finder button next to Start.
+    #[serde(default = "yes")]
+    pub finder: bool,
+    /// Clicking the cat's tail at the far end shows the desktop.
+    #[serde(default = "yes")]
+    pub desktop: bool,
+    /// The apps pinned to Windows' own taskbar were brought over once.
+    #[serde(default)]
+    pub windows_pins: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -412,7 +432,7 @@ fn dock_hide() -> String {
 
 impl Default for AppDockSettings {
     fn default() -> Self {
-        Self { on: true, edge: dock_bottom(), pinned: Vec::new(), magnify: true, hide: dock_hide(), running: true, tiles: true, seeded: false, replace: true, autohide: false, start_pins: Vec::new(), start_seeded: false, win_key: true }
+        Self { on: true, edge: dock_bottom(), pinned: Vec::new(), magnify: true, hide: dock_hide(), running: true, tiles: true, seeded: false, replace: true, autohide: false, start_pins: Vec::new(), start_seeded: false, win_key: true, tray: true, win_numbers: true, finder: true, desktop: true, windows_pins: false }
     }
 }
 

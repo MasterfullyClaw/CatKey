@@ -1576,6 +1576,32 @@ pub fn switch_close(id: &str) -> bool {
 }
 
 /// A window's own icon, for Store apps whose program has none (PNG data URL).
+/// An icon someone else owns (a tray icon, say), as a PNG data URL. It isn't destroyed.
+pub fn hicon_data_url(icon: isize) -> Option<String> {
+    if icon == 0 {
+        return None;
+    }
+    unsafe { hicon_to_png(icon as HICON).map(|b| format!("data:image/png;base64,{}", base64(&b))) }
+}
+
+/// A binary value under the current user's registry (`key` below HKEY_CURRENT_USER).
+pub fn reg_binary(key: &str, value: &str) -> Option<Vec<u8>> {
+    unsafe {
+        let k = wide(key);
+        let n = wide(value);
+        let mut size = 0u32;
+        if RegGetValueW(HKEY_CURRENT_USER, k.as_ptr(), n.as_ptr(), RRF_RT_REG_BINARY, null_mut(), null_mut(), &mut size) != 0 || size == 0 || size > 1 << 20 {
+            return None;
+        }
+        let mut buf = vec![0u8; size as usize];
+        if RegGetValueW(HKEY_CURRENT_USER, k.as_ptr(), n.as_ptr(), RRF_RT_REG_BINARY, null_mut(), buf.as_mut_ptr() as *mut c_void, &mut size) != 0 {
+            return None;
+        }
+        buf.truncate(size as usize);
+        Some(buf)
+    }
+}
+
 pub fn window_icon(id: &str) -> Option<String> {
     use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassLongPtrW, SendMessageTimeoutW, GCLP_HICON, ICON_BIG, SMTO_ABORTIFHUNG, WM_GETICON};
     let hwnd = id.parse::<usize>().ok()? as HWND;

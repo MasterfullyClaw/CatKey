@@ -75,10 +75,31 @@ function isoWeek(d) {
   return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
 }
 
+// The small ones: a little see-through cat's eye that watches the pointer, a tail curling off
+// the numbers, or just the time and date on one line.
+const MINI_EYE = '<svg viewBox="0 0 60 34" aria-hidden="true"><defs><clipPath id="me-c"><path d="M3 17C13 3 47 3 57 17C47 31 13 31 3 17Z"/></clipPath></defs>'
+  + '<path class="me-w" d="M3 17C13 3 47 3 57 17C47 31 13 31 3 17Z"/><g clip-path="url(#me-c)"><g class="look"><circle class="me-i" cx="30" cy="17" r="11.5"/>'
+  + '<ellipse class="me-p" cx="30" cy="17" rx="2.3" ry="10"/><circle class="me-s" cx="34.5" cy="11.5" r="2.3"/></g><path class="me-lid" d="M-4 -40H64V17C47 3 13 3 -4 17Z"/></g>'
+  + '<path class="me-r" d="M3 17C13 3 47 3 57 17C47 31 13 31 3 17Z"/></svg>';
+const MINI_TAIL = '<svg viewBox="0 0 44 58" aria-hidden="true"><path class="mt-t" d="M3 54C20 54 26 42 22 30C18 18 25 6 36 9"/><path class="mt-tip" d="M24 12C27 7 32 7 36 9"/></svg>';
+const shortDate = (d) => `${DAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
+
 function clockW() {
   const d = new Date();
   const style = S.settings?.clock || 'cat';
   if (style === 'cat') return catClock();
+  if (style === 'eye') {
+    return h('div', { class: 'clock mini eye' }, h('span', { class: 'meye', html: MINI_EYE }),
+      h('div', { class: 'col' }, h('div', { class: 'tm', text: time(d) }), h('div', { class: 'dt', text: shortDate(d) })));
+  }
+  if (style === 'tail') {
+    return h('div', { class: 'clock mini tail' },
+      h('div', { class: 'row' }, h('span', { class: 'tm', text: time(d) }), h('span', { class: 'mtail', html: MINI_TAIL })),
+      h('div', { class: 'dt', text: shortDate(d) }));
+  }
+  if (style === 'line') {
+    return h('div', { class: 'clock mini line' }, h('span', { class: 'tm', text: time(d) }), h('span', { class: 'paw' }), h('span', { class: 'dt', text: shortDate(d) }));
+  }
   if (style === 'clock' || style === 'minimal') {
     return h('div', { class: `clock ${style === 'clock' ? 'only' : 'minimal'}` },
       h('div', { class: 'tm', text: time(d) }),
@@ -217,6 +238,7 @@ function paint() {
   const keep = board.querySelector('.todo input');
   const typed = keep ? keep.value : null;
   board.textContent = '';
+  board.classList.toggle('locked', !!s.locked);
   if (!s.on) { shape.now(300); return; }
   for (const it of s.items || []) {
     if (!it.on || !MAKE[it.kind]) continue;
@@ -242,6 +264,8 @@ function keepInside() {
 }
 function draggable(el, it) {
   el.addEventListener('pointerdown', (e) => {
+    // Locked in the settings: they stay put.
+    if (S.settings?.locked) return;
     if (e.button !== 0 || e.target.closest('button, input')) return;
     const sx = e.clientX, sy = e.clientY;
     const ox = el.offsetLeft, oy = el.offsetTop;
@@ -286,7 +310,24 @@ window.addEventListener('resize', () => paint());
 // of the pointer's moves through to the desktop, so it can't see them itself).
 const pointer = { x: null, y: null };
 window.addEventListener('pointermove', (e) => { pointer.x = e.clientX; pointer.y = e.clientY; });
-startCatClock(() => (MOCK ? Promise.resolve(pointer.x == null ? null : [pointer.x, pointer.y]) : invoke('widgets_cursor').catch(() => null)));
+const cursorNow = () => (MOCK ? Promise.resolve(pointer.x == null ? null : [pointer.x, pointer.y]) : invoke('widgets_cursor').catch(() => null));
+startCatClock(cursorNow);
+// The little eye watches it too.
+let eyeBusy = false;
+setInterval(async () => {
+  const eye = board.querySelector('.meye');
+  if (!eye || eyeBusy || document.hidden || S.calm) return;
+  eyeBusy = true;
+  const p = await cursorNow();
+  eyeBusy = false;
+  if (!p) return;
+  const r = eye.getBoundingClientRect();
+  const dx = p[0] - (r.left + r.width / 2), dy = p[1] - (r.top + r.height / 2);
+  const dd = Math.hypot(dx, dy) || 1;
+  const k = Math.min(1, dd / 320);
+  eye.querySelector('.look').style.transform = `translate(${((dx / dd) * 6 * k).toFixed(1)}px, ${((dy / dd) * 2.6 * k).toFixed(1)}px)`;
+  eye.querySelector('.me-p').setAttribute('rx', dd < 60 ? '4.6' : new Date().getHours() >= 20 || new Date().getHours() < 6 ? '4' : '2.3');
+}, 90);
 
 async function boot() {
   S.settings = await invoke('widgets_info').catch(() => null);

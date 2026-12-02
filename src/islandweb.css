@@ -1,6 +1,6 @@
 /* The phone that drops from the Cat Island: black, rounded, with cat ears. The page itself
    is a second window laid over the screen area. */
-@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: fallback; }
 :root { --ac: #FF8CC6; --act: #FFC6E2; --acs: rgba(255,140,198,.16); --glow: rgba(255,140,198,.35);
   --line: rgba(255,255,255,.09); --tx: #F5F5F6; --mu: #9B9BA3; --s2: #17171A; --ease: cubic-bezier(.22,1,.36,1); }
 * { box-sizing: border-box; }

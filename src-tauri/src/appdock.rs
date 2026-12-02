@@ -22,9 +22,10 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 
 /// How deep the window is (CSS pixels): the bar, plus room for the icons to grow and the labels.
 const DEPTH: f64 = 168.0;
-/// In the taskbar's place, how much of the edge is kept free for it (CSS pixels): the bar
-/// (46) and a little air on each side of it.
-const ROOM: f64 = 56.0;
+/// In the taskbar's place, how much of the edge Windows keeps free for it (CSS pixels): the
+/// bar (46) and the air under it (5). Maximized windows stop at the top of the bar, and its
+/// ears sit over them.
+const ROOM: f64 = 51.0;
 
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static NOW: Mutex<Option<AppDockSettings>> = Mutex::new(None);
@@ -32,6 +33,8 @@ static WATCHING: AtomicBool = AtomicBool::new(false);
 /// What the page last got, so it's only told about changes.
 static LAST: Mutex<Option<(Vec<DockApp>, bool)>> = Mutex::new(None);
 static ICONS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+/// One of the bar's menus is open: it closes when you click somewhere else.
+static MENU_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// One app on the dock: pinned, open, or both.
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -80,6 +83,16 @@ pub fn set_settings(s: &AppDockSettings) {
     // The Windows key alone opens Cat Start while the Cat Taskbar has the taskbar's place.
     #[cfg(windows)]
     crate::hook::WIN_START.store(s.on && s.replace && s.win_key, std::sync::atomic::Ordering::SeqCst);
+    #[cfg(windows)]
+    crate::hook::WIN_NUMBERS.store(s.on && s.replace && s.win_numbers, std::sync::atomic::Ordering::SeqCst);
+    if !s.on || !s.replace || !s.tray {
+        crate::systray::stop();
+    }
+    // The first time it takes the taskbar's place, the apps pinned there come along.
+    if s.on && s.replace && !s.windows_pins {
+        let app3 = app.clone();
+        std::thread::spawn(move || bring_windows_pins(&app3));
+    }
     if s.on {
         let app2 = app.clone();
         let s2 = s.clone();
@@ -94,7 +107,11 @@ pub fn set_settings(s: &AppDockSettings) {
             // The taskbar's place first, so the bar lands at the very edge of the screen.
             let k = w.scale_factor().unwrap_or(1.0);
             let room = (!s2.autohide).then(|| (s2.edge.clone(), (ROOM * k).round() as i32));
-            crate::taskbar::apply(s2.replace, room);
+            #[cfg(windows)]
+            let bar = w.hwnd().map(|h| h.0 as isize).unwrap_or(0);
+            #[cfg(not(windows))]
+            let bar = 0;
+            crate::taskbar::apply(s2.replace, room, bar);
             if moved || replaced || !w.is_visible().unwrap_or(false) {
                 place(&w);
             }
@@ -103,7 +120,7 @@ pub fn set_settings(s: &AppDockSettings) {
         });
         watch();
     } else {
-        crate::taskbar::apply(false, None);
+        crate::taskbar::apply(false, None, 0);
         if let Some(w) = app.get_webview_window("appdock") {
             crate::shape::hide(&w);
         }
@@ -197,6 +214,14 @@ pub fn place(w: &WebviewWindow) {
     };
     let _ = w.set_size(PhysicalSize::new(pw.round() as u32, ph.round() as u32));
     let _ = w.set_position(PhysicalPosition::new(px.round() as i32, py.round() as i32));
+    // Apps asking where "the taskbar" is (Cat Key's tray window answers them) get the bar.
+    let r = ROOM * k;
+    let (l, t, rr, b) = match settings().edge.as_str() {
+        "left" => (x, y, x + r, y + hh),
+        "right" => (x + ww - r, y, x + ww, y + hh),
+        _ => (x, y + hh - r, x + ww, y + hh),
+    };
+    crate::systray::set_rect(l.round() as i32, t.round() as i32, rr.round() as i32, b.round() as i32);
 }
 
 /// The dock's apps: pinned first (in your order), then the other open ones (oldest first, so
@@ -285,6 +310,11 @@ fn watch() {
                     continue;
                 }
                 crate::taskbar::tick();
+                if crate::systray::take_dirty() {
+                    if let Some(app) = app_handle() {
+                        let _ = app.emit_to("appdock", "ck://tray", TrayInfo { active: crate::systray::active(), icons: crate::systray::list() });
+                    }
+                }
                 n += 1;
                 if n % 3 == 0 {
                     push(false);
@@ -314,7 +344,9 @@ pub async fn appdock_icon(path: String, window: Option<String>) -> Option<String
     let got = tauri::async_runtime::spawn_blocking(move || {
         #[cfg(windows)]
         {
-            if !path.is_empty() {
+            if path.starts_with("shell:") {
+                crate::win::thumbnail(&path, 64)
+            } else if !path.is_empty() {
                 crate::win::icon_data_url(&path)
             } else {
                 window.and_then(|w| crate::win::window_icon(&w))
@@ -340,7 +372,25 @@ pub async fn appdock_icon(path: String, window: Option<String>) -> Option<String
 /// "front", "next", "min" or an error.
 #[tauri::command]
 pub async fn appdock_click(key: String) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || click_key(&key)).await.map_err(|e| e.to_string())?
+}
+
+/// Windows key + 1 … 9, 0: the app in that place on the Cat Taskbar (0-based), like
+/// Windows' own taskbar does it.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn win_number(n: usize) {
+    std::thread::spawn(move || {
+        let list = apps(&settings());
+        if let Some(a) = list.get(n) {
+            if let Err(e) = click_key(&a.key) {
+                crate::log(&format!("cat taskbar: Win+{} didn't open {}: {e}", (n + 1) % 10, a.name));
+            }
+        }
+    });
+}
+
+fn click_key(key: &str) -> Result<String, String> {
+    {
         let s = settings();
         let list = apps(&s);
         let a = list.into_iter().find(|a| a.key == key).ok_or("That app isn't on the dock any more.")?;
@@ -371,9 +421,7 @@ pub async fn appdock_click(key: String) -> Result<String, String> {
             let _ = a;
             Err("The Cat Dock is for Windows.".into())
         }
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    }
 }
 
 #[cfg(windows)]
@@ -451,7 +499,15 @@ pub fn appdock_system(what: String) -> Result<(), String> {
     {
         const WIN: u16 = 0x5B;
         match what.as_str() {
-            "quick" => crate::taskbar::chord(&[WIN, 0x41]),
+            "quick" => {
+                // Cat Key's own control centre on the island, when there is one.
+                if crate::island::settings().on {
+                    crate::island::open_from_shortcut("ctl");
+                } else {
+                    crate::taskbar::chord(&[WIN, 0x41]);
+                }
+            }
+            "winquick" => crate::taskbar::chord(&[WIN, 0x41]),
             "notes" => crate::taskbar::chord(&[WIN, 0x4E]),
             "start" => crate::taskbar::chord(&[WIN]),
             "menu" => crate::taskbar::chord(&[WIN, 0x58]),
@@ -501,6 +557,147 @@ pub fn appdock_taskbar_settings() -> Result<(), String> {
     #[cfg(not(windows))]
     {
         Err("That's a Windows setting.".into())
+    }
+}
+
+/// The tray icons, for the Cat Taskbar's right end and its ^.
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct TrayInfo {
+    /// Cat Key's own tray is running (otherwise the ^ shows Windows' taskbar for a moment).
+    pub active: bool,
+    pub icons: Vec<crate::systray::TrayIcon>,
+}
+
+#[tauri::command]
+pub fn appdock_tray() -> TrayInfo {
+    TrayInfo { active: crate::systray::active(), icons: crate::systray::list() }
+}
+
+/// A click on a tray icon: "left", "right" or "double".
+#[tauri::command]
+pub fn appdock_tray_click(key: String, what: String) -> Result<(), String> {
+    crate::systray::click(&key, &what)
+}
+
+/// The Cat Finder button.
+#[tauri::command]
+pub fn appdock_finder(app: AppHandle) {
+    crate::finder::open(&app, None);
+}
+
+/// One of the bar's menus opened (or closed): while it's open, a click anywhere else, or
+/// another window coming to the front, closes it (the bar never takes the focus, so the
+/// page can't tell by itself).
+#[tauri::command]
+pub fn appdock_menu(open: bool) {
+    let was = MENU_OPEN.swap(open, Ordering::SeqCst);
+    #[cfg(windows)]
+    if open && !was {
+        std::thread::spawn(|| unsafe {
+            use windows_sys::Win32::Foundation::POINT;
+            use windows_sys::Win32::UI::WindowsAndMessaging::{GetAncestor, GetCursorPos, GetForegroundWindow, WindowFromPoint, GA_ROOT};
+            let ours = app_handle().and_then(|a| a.get_webview_window("appdock")).and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize).unwrap_or(0);
+            let fg0 = GetForegroundWindow() as isize;
+            let mut was_down = crate::win::mouse_down();
+            let t0 = std::time::Instant::now();
+            while MENU_OPEN.load(Ordering::SeqCst) && t0.elapsed().as_secs() < 600 {
+                std::thread::sleep(Duration::from_millis(40));
+                let down = crate::win::mouse_down() || (windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(0x02) as u16 & 0x8000) != 0;
+                let mut away = GetForegroundWindow() as isize != fg0;
+                if down && !was_down {
+                    let mut p = POINT { x: 0, y: 0 };
+                    GetCursorPos(&mut p);
+                    let under = GetAncestor(WindowFromPoint(p), GA_ROOT) as isize;
+                    away |= under != ours;
+                }
+                was_down = down;
+                if away {
+                    MENU_OPEN.store(false, Ordering::SeqCst);
+                    if let Some(app) = app_handle() {
+                        let _ = app.emit_to("appdock", "ck://appdock-away", ());
+                    }
+                    break;
+                }
+            }
+        });
+    }
+    #[cfg(not(windows))]
+    let _ = was;
+}
+
+/// The apps pinned to Windows' own taskbar, in its order: its pinned shortcuts, and the
+/// Store apps it keeps by their app ID. Read from where Windows keeps them; nothing is
+/// changed there.
+#[cfg(windows)]
+pub fn windows_taskbar_pins() -> Vec<DockPin> {
+    let appdata = std::env::var("APPDATA").unwrap_or_default();
+    let dir = std::path::Path::new(&appdata).join("Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar");
+    let blob = crate::win::reg_binary("Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Taskband", "Favorites").unwrap_or_default();
+    let hay: Vec<u16> = blob.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let find = |needle: &str| -> Option<usize> {
+        let n: Vec<u16> = needle.encode_utf16().collect();
+        if n.is_empty() || n.len() > hay.len() {
+            return None;
+        }
+        hay.windows(n.len()).position(|w| w.iter().zip(&n).all(|(a, b)| char::from_u32(*a as u32).map(|c| c.to_ascii_lowercase()) == char::from_u32(*b as u32).map(|c| c.to_ascii_lowercase())))
+    };
+    let mut found: Vec<(usize, DockPin)> = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(&dir) {
+        for (i, e) in rd.flatten().enumerate() {
+            let p = e.path();
+            if !p.extension().map(|x| x.eq_ignore_ascii_case("lnk")).unwrap_or(false) {
+                continue;
+            }
+            let Some(target) = crate::win::shortcut_target(&p).filter(|t| !t.is_empty()) else { continue };
+            let name = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            let file = p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            let at = find(&file).unwrap_or(usize::MAX / 2 + i);
+            found.push((at, DockPin { path: target, name }));
+        }
+    }
+    if !hay.is_empty() {
+        for (name, id) in crate::win::start_apps() {
+            if id.contains('!') && !id.contains('\\') {
+                if let Some(at) = find(&id) {
+                    found.push((at, DockPin { path: format!("shell:AppsFolder\\{id}"), name }));
+                }
+            }
+        }
+    }
+    found.sort_by_key(|(at, _)| *at);
+    let mut out: Vec<DockPin> = Vec::new();
+    for (_, p) in found {
+        if !out.iter().any(|o| o.path.eq_ignore_ascii_case(&p.path)) {
+            out.push(p);
+        }
+    }
+    out
+}
+
+/// Once: the apps pinned to Windows' taskbar join the Cat Taskbar, in Windows' order, ahead
+/// of the ones already there.
+fn bring_windows_pins(app: &AppHandle) {
+    #[cfg(windows)]
+    let pins = windows_taskbar_pins();
+    #[cfg(not(windows))]
+    let pins: Vec<DockPin> = Vec::new();
+    let state = app.state::<crate::app::AppState>();
+    let mut cfg = state.config.lock().unwrap().clone();
+    if cfg.settings.app_dock.windows_pins {
+        return;
+    }
+    let mut merged = pins.clone();
+    for p in &cfg.settings.app_dock.pinned {
+        if !merged.iter().any(|m| m.path.eq_ignore_ascii_case(&p.path)) {
+            merged.push(p.clone());
+        }
+    }
+    crate::log(&format!("cat taskbar: brought over {} apps pinned to the Windows taskbar ({})", pins.len(), pins.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")));
+    cfg.settings.app_dock.pinned = merged;
+    cfg.settings.app_dock.windows_pins = true;
+    if let Ok(cfg) = crate::app::apply_config(app, cfg) {
+        let _ = app.emit("ck://settings", &cfg.settings);
     }
 }
 

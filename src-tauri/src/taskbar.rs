@@ -1,14 +1,15 @@
 //! The Cat Taskbar's side of Windows' own taskbar. While the Cat Taskbar takes its place,
-//! Windows' taskbar is hidden and the screen's work area is set so windows maximize above
-//! the Cat Taskbar (or use the whole screen, when it hides itself). Nothing is changed for
-//! good: no Windows setting is touched, so a restart always puts things back. When the Cat
-//! Taskbar goes, or Cat Key quits (or crashes), the taskbar comes straight back, and a note
-//! in the data folder makes sure the next start brings it back if Cat Key was force-closed.
+//! Windows' taskbar is set to hide itself and kept out of sight, and the Cat Taskbar is
+//! registered with Windows as the bar along that edge (an "app bar"), so Windows itself
+//! keeps that strip free: maximized windows line up with the top of the bar, and the cat's
+//! ears sit over them. Cat Key never sets the work area itself, so nothing fights over it
+//! (that was what made windows jump up and down).
 //!
-//! The tray icons live on Windows' taskbar, so the Cat Taskbar's ^ button shows it for a
-//! moment: point at it as long as you like, and it goes again once the pointer leaves.
+//! When the Cat Taskbar goes, or Cat Key quits (or crashes), the taskbar comes straight back
+//! as it was, and a note in the data folder (with whether it hid itself before) makes sure
+//! the next start puts it back if Cat Key was force-closed.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -17,7 +18,10 @@ static ON: AtomicBool = AtomicBool::new(false);
 /// Room kept for the Cat Taskbar: its edge and how deep (physical pixels). None: none
 /// (it hides itself, so windows get the whole screen).
 static ROOM: Mutex<Option<(String, i32)>> = Mutex::new(None);
-/// Windows' taskbar is being shown for its tray icons, until then.
+/// The Cat Taskbar's window (the app bar Windows keeps room for).
+static BAR: AtomicIsize = AtomicIsize::new(0);
+/// Windows' taskbar is being shown for its tray icons, until then (only when Cat Key's own
+/// tray can't run).
 static PEEK: Mutex<Option<Instant>> = Mutex::new(None);
 
 fn note() -> std::path::PathBuf {
@@ -25,8 +29,8 @@ fn note() -> std::path::PathBuf {
 }
 
 /// Take Windows' taskbar's place (`room`: keep that much of the edge free for the Cat
-/// Taskbar), or give it back.
-pub fn apply(replace: bool, room: Option<(String, i32)>) {
+/// Taskbar, whose window is `bar`), or give it back.
+pub fn apply(replace: bool, room: Option<(String, i32)>, bar: isize) {
     if !cfg!(windows) {
         return;
     }
@@ -37,24 +41,40 @@ pub fn apply(replace: bool, room: Option<(String, i32)>) {
         return;
     }
     *ROOM.lock().unwrap() = room;
-    if !ON.swap(true, Ordering::SeqCst) {
-        let _ = std::fs::write(note(), b"Cat Key hid the Windows taskbar; it brings it back when it starts.");
-        crate::log("cat taskbar: in the Windows taskbar's place");
+    if bar != 0 {
+        BAR.store(bar, Ordering::SeqCst);
     }
+    if !ON.swap(true, Ordering::SeqCst) {
+        #[cfg(windows)]
+        let was = unsafe { imp::autohide_now() };
+        #[cfg(not(windows))]
+        let was = false;
+        let _ = std::fs::write(note(), format!("Cat Key hid the Windows taskbar; it brings it back when it starts.\nautohide={}\n", was as u8));
+        crate::log(&format!("cat taskbar: in the Windows taskbar's place (it hid itself before: {was})"));
+    }
+    #[cfg(windows)]
+    unsafe {
+        imp::ensure_autohide();
+        imp::sync_bar(true);
+    }
+    crate::systray::start();
     tick();
 }
 
-/// Windows' taskbar back, and the work area it wants.
+/// Windows' taskbar back as it was.
 pub fn restore() {
     let was = ON.swap(false, Ordering::SeqCst);
     *PEEK.lock().unwrap() = None;
+    crate::systray::stop();
+    let before = std::fs::read_to_string(note()).ok().map(|t| t.contains("autohide=1")).unwrap_or(false);
     #[cfg(windows)]
     unsafe {
-        imp::show_tray(true);
-        if let Some(mon) = imp::primary_monitor() {
-            imp::set_work(imp::windows_work(mon));
-        }
+        imp::remove_bar();
+        imp::set_autohide(before);
+        imp::show_trays();
     }
+    #[cfg(not(windows))]
+    let _ = before;
     let _ = std::fs::remove_file(note());
     if was {
         crate::log("cat taskbar: the Windows taskbar is back");
@@ -81,7 +101,8 @@ pub fn replacing() -> bool {
     ON.load(Ordering::SeqCst)
 }
 
-/// Show Windows' taskbar for a moment, for its tray icons.
+/// Show Windows' taskbar for a moment, for its tray icons (only when Cat Key's own tray
+/// isn't running).
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn peek() {
     if !replacing() {
@@ -90,13 +111,27 @@ pub fn peek() {
     *PEEK.lock().unwrap() = Some(Instant::now() + Duration::from_secs(5));
     #[cfg(windows)]
     unsafe {
-        imp::show_tray(false);
+        imp::show_trays();
     }
 }
 
-/// Keep it so (called a few times a second while replacing): the taskbar stays hidden
-/// (Explorer restarting, or Start opening, shows it again), the work area stays right, and
-/// a peek ends once the pointer has left the taskbar.
+/// A peek is on: leave Windows' taskbar be.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn peeking() -> bool {
+    PEEK.lock().ok().and_then(|p| *p).map(|until| Instant::now() < until).unwrap_or(false)
+}
+
+/// Windows' taskbar just came up (seen by the shell thread): out of sight again at once.
+#[cfg(windows)]
+pub fn shown(hwnd: isize) {
+    if replacing() && !peeking() {
+        unsafe { imp::hide_one(hwnd as windows_sys::Win32::Foundation::HWND) };
+    }
+}
+
+/// Keep it so (called a few times a second while replacing): the taskbar stays out of
+/// sight (Explorer restarting, or Start opening, shows it again), it keeps hiding itself,
+/// the Cat Taskbar's room is still kept, and a peek ends once the pointer has left it.
 pub fn tick() {
     if !replacing() {
         return;
@@ -120,15 +155,17 @@ pub fn tick() {
                 }
             }
         }
-        if !peeking && imp::tray_visible() {
-            imp::hide_tray();
+        if imp::explorer_changed() {
+            // Explorer started again: it forgot both.
+            crate::log("cat taskbar: Explorer restarted, taking the taskbar's place again");
+            imp::ensure_autohide();
+            imp::sync_bar(true);
+            crate::systray::explorer_restarted();
+        } else {
+            imp::sync_bar(false);
         }
-        if let Some(mon) = imp::primary_monitor() {
-            let room = ROOM.lock().unwrap().clone();
-            let want = imp::cat_work(mon, room.as_ref().map(|(e, d)| (e.as_str(), *d)));
-            if !imp::same(&imp::work_now(), &want) {
-                imp::set_work(want);
-            }
+        if !peeking {
+            imp::hide_trays();
         }
     }
 }
@@ -143,40 +180,161 @@ pub fn monitor_rect() -> Option<(i32, i32, i32, i32)> {
     None
 }
 
+/// The primary screen's work area right now (physical pixels), for the log and the tests.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn work_rect() -> Option<(i32, i32, i32, i32)> {
+    #[cfg(windows)]
+    unsafe {
+        let r = imp::work_now();
+        Some((r.left, r.top, r.right, r.bottom))
+    }
+    #[cfg(not(windows))]
+    None
+}
+
+/// Windows' own taskbar window (Explorer's, never Cat Key's tray), as a number; 0: none.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn explorer_tray() -> isize {
+    #[cfg(windows)]
+    unsafe {
+        imp::tray() as isize
+    }
+    #[cfg(not(windows))]
+    0
+}
+
 #[cfg(windows)]
 mod imp {
+    use super::{BAR, ROOM};
+    use std::sync::atomic::{AtomicIsize, Ordering};
+    use std::sync::Mutex;
+    use std::time::Instant;
     use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
     use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
-    use windows_sys::Win32::UI::Shell::{SHAppBarMessage, ABM_GETSTATE, ABS_AUTOHIDE, APPBARDATA};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, GetCursorPos, GetWindowRect, IsWindowVisible, ShowWindow, SystemParametersInfoW, SPIF_SENDCHANGE, SPI_GETWORKAREA,
-        SPI_SETWORKAREA, SW_HIDE, SW_SHOWNA,
+    use windows_sys::Win32::UI::Shell::{
+        SHAppBarMessage, ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABM_GETSTATE, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, ABM_SETSTATE, ABS_ALWAYSONTOP,
+        ABS_AUTOHIDE, APPBARDATA,
     };
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        FindWindowExW, GetCursorPos, GetForegroundWindow, GetShellWindow, GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible, SetForegroundWindow,
+        ShowWindow, ShowWindowAsync, SystemParametersInfoW, SPI_GETWORKAREA, SW_HIDE, SW_SHOWNA, WM_APP,
+    };
+
+    /// The app bar Windows keeps room for: our window, its edge and rectangle, and when it
+    /// was last set (so a wrong work area is put right now and then, never in a tight loop).
+    struct Reg {
+        hwnd: isize,
+        edge: u32,
+        rc: (i32, i32, i32, i32),
+        at: Instant,
+        tries: u8,
+    }
+    static REG: Mutex<Option<Reg>> = Mutex::new(None);
+    static LAST_TRAY: AtomicIsize = AtomicIsize::new(0);
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
+    /// Windows' taskbars of `class`, Explorer's only (Cat Key's own tray window shares the
+    /// main one's class name, so tray icons come to it).
+    unsafe fn all_of(class: &str) -> Vec<HWND> {
+        let me = std::process::id();
+        let c = wide(class);
+        let mut out = Vec::new();
+        let mut after: HWND = std::ptr::null_mut();
+        for _ in 0..16 {
+            let h = FindWindowExW(std::ptr::null_mut(), after, c.as_ptr(), std::ptr::null());
+            if h.is_null() {
+                break;
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(h, &mut pid);
+            if pid != me {
+                out.push(h);
+            }
+            after = h;
+        }
+        out
+    }
+
     pub unsafe fn tray() -> HWND {
-        FindWindowW(wide("Shell_TrayWnd").as_ptr(), std::ptr::null())
+        all_of("Shell_TrayWnd").into_iter().next().unwrap_or(std::ptr::null_mut())
     }
 
-    pub unsafe fn tray_visible() -> bool {
-        let t = tray();
-        !t.is_null() && IsWindowVisible(t) != 0
+    unsafe fn trays() -> Vec<HWND> {
+        let mut v = all_of("Shell_TrayWnd");
+        v.extend(all_of("Shell_SecondaryTrayWnd"));
+        v
     }
 
-    pub unsafe fn hide_tray() {
+    /// Explorer's taskbar is a new window since we last looked (Explorer restarted).
+    pub unsafe fn explorer_changed() -> bool {
+        let t = tray() as isize;
+        let before = LAST_TRAY.swap(t, Ordering::SeqCst);
+        before != 0 && t != 0 && before != t
+    }
+
+    unsafe fn abd(hwnd: HWND) -> APPBARDATA {
+        let mut a: APPBARDATA = std::mem::zeroed();
+        a.cbSize = std::mem::size_of::<APPBARDATA>() as u32;
+        a.hWnd = hwnd;
+        a
+    }
+
+    pub unsafe fn autohide_now() -> bool {
         let t = tray();
-        if !t.is_null() {
-            ShowWindow(t, SW_HIDE);
+        if t.is_null() {
+            return false;
+        }
+        let mut a = abd(t);
+        SHAppBarMessage(ABM_GETSTATE, &mut a) as u32 & ABS_AUTOHIDE != 0
+    }
+
+    /// Windows' taskbar hides itself (so it keeps no room): only sent when it has to change,
+    /// as it makes Explorer show the taskbar for a moment.
+    pub unsafe fn ensure_autohide() {
+        let t = tray();
+        LAST_TRAY.store(t as isize, Ordering::SeqCst);
+        if t.is_null() || autohide_now() {
+            return;
+        }
+        let mut a = abd(t);
+        a.lParam = ABS_AUTOHIDE as isize;
+        SHAppBarMessage(ABM_SETSTATE, &mut a);
+    }
+
+    pub unsafe fn set_autohide(on: bool) {
+        let t = tray();
+        if t.is_null() || autohide_now() == on {
+            return;
+        }
+        let mut a = abd(t);
+        a.lParam = if on { ABS_AUTOHIDE } else { ABS_ALWAYSONTOP } as isize;
+        SHAppBarMessage(ABM_SETSTATE, &mut a);
+    }
+
+    pub unsafe fn hide_one(h: HWND) {
+        if !h.is_null() && IsWindowVisible(h) != 0 {
+            // Explorer keeps a focused taskbar up: give the focus to the desktop first.
+            if GetForegroundWindow() == h {
+                let desk = GetShellWindow();
+                if !desk.is_null() {
+                    SetForegroundWindow(desk);
+                }
+            }
+            ShowWindowAsync(h, SW_HIDE);
         }
     }
 
-    /// `all`: also the taskbars on other screens (they're never hidden, but just in case).
-    pub unsafe fn show_tray(_all: bool) {
-        let t = tray();
-        if !t.is_null() {
+    pub unsafe fn hide_trays() {
+        for t in trays() {
+            hide_one(t);
+        }
+    }
+
+    pub unsafe fn show_trays() {
+        for t in trays() {
             ShowWindow(t, SW_SHOWNA);
         }
     }
@@ -204,56 +362,94 @@ mod imp {
         r
     }
 
-    pub unsafe fn set_work(r: RECT) {
-        let mut r = r;
-        SystemParametersInfoW(SPI_SETWORKAREA, 0, &mut r as *mut RECT as *mut _, SPIF_SENDCHANGE);
-    }
-
-    /// The work area with room kept for the Cat Taskbar along `room`'s edge (or none).
-    pub fn cat_work(mon: RECT, room: Option<(&str, i32)>) -> RECT {
+    /// The strip along `edge` of the screen, `depth` deep.
+    fn strip(mon: RECT, edge: u32, depth: i32) -> RECT {
         let mut r = mon;
-        match room {
-            Some(("left", d)) => r.left += d,
-            Some(("right", d)) => r.right -= d,
-            Some((_, d)) => r.bottom -= d,
-            None => {}
+        match edge {
+            ABE_LEFT => r.right = r.left + depth,
+            ABE_RIGHT => r.left = r.right - depth,
+            _ => r.top = r.bottom - depth,
         }
         r
     }
 
-    /// The work area Windows' own taskbar keeps: the screen less the taskbar, on whichever
-    /// edge it sits (or the whole screen, when it hides itself).
-    pub unsafe fn windows_work(mon: RECT) -> RECT {
-        let t = tray();
-        let mut ab: APPBARDATA = std::mem::zeroed();
-        ab.cbSize = std::mem::size_of::<APPBARDATA>() as u32;
-        ab.hWnd = t;
-        let state = SHAppBarMessage(ABM_GETSTATE, &mut ab) as u32;
-        if t.is_null() || state & ABS_AUTOHIDE != 0 {
-            return mon;
-        }
-        let mut tr: RECT = std::mem::zeroed();
-        if GetWindowRect(t, &mut tr) == 0 {
-            return mon;
-        }
-        let mut r = mon;
-        let (w, h) = (tr.right - tr.left, tr.bottom - tr.top);
-        if w >= h {
-            if tr.top <= mon.top + 2 {
-                r.top = tr.bottom.max(mon.top);
-            } else {
-                r.bottom = tr.top.min(mon.bottom);
+    /// Tell Windows to keep the Cat Taskbar's strip free (or stop, when it hides itself).
+    /// `force`: say it again even if nothing changed (Explorer restarted).
+    pub unsafe fn sync_bar(force: bool) {
+        let bar = BAR.load(Ordering::SeqCst) as HWND;
+        let room = ROOM.lock().unwrap().clone();
+        let Some((edge_name, depth)) = room.filter(|_| !bar.is_null() && IsWindow(bar) != 0) else {
+            remove_bar();
+            return;
+        };
+        let Some(mon) = primary_monitor() else { return };
+        let edge = match edge_name.as_str() {
+            "left" => ABE_LEFT,
+            "right" => ABE_RIGHT,
+            _ => ABE_BOTTOM,
+        };
+        let want = strip(mon, edge, depth);
+        let key = (want.left, want.top, want.right, want.bottom);
+        let mut reg = REG.lock().unwrap();
+        // The room is there when the work area stops at the strip: then there's nothing to do.
+        let work = work_now();
+        let kept = match edge {
+            ABE_LEFT => work.left == want.right,
+            ABE_RIGHT => work.right == want.left,
+            _ => work.bottom == want.top,
+        };
+        let mut tries = 0u8;
+        if let Some(r) = reg.as_ref() {
+            let same = r.hwnd == bar as isize && r.edge == edge && r.rc == key;
+            // Not kept yet: ask again a couple of times, a few seconds apart, then leave it.
+            if same && !force && (kept || r.tries >= 3 || r.at.elapsed().as_secs() < 4) {
+                return;
             }
-        } else if tr.left <= mon.left + 2 {
-            r.left = tr.right.max(mon.left);
-        } else {
-            r.right = tr.left.min(mon.right);
+            if same && !force {
+                tries = r.tries + 1;
+            }
+            if r.hwnd != bar as isize {
+                let mut a = abd(r.hwnd as HWND);
+                SHAppBarMessage(ABM_REMOVE, &mut a);
+                *reg = None;
+            }
         }
-        r
+        let mut a = abd(bar);
+        if reg.is_none() {
+            a.uCallbackMessage = WM_APP + 0x3C1;
+            if SHAppBarMessage(ABM_NEW, &mut a) == 0 {
+                // Already one (Explorer kept it): carry on and set its place.
+            }
+        }
+        a.uEdge = edge;
+        a.rc = want;
+        SHAppBarMessage(ABM_QUERYPOS, &mut a);
+        // Whatever else sits on that edge, keep our depth from where we may go.
+        match edge {
+            ABE_LEFT => a.rc.right = a.rc.left + depth,
+            ABE_RIGHT => a.rc.left = a.rc.right - depth,
+            _ => a.rc.top = a.rc.bottom - depth,
+        }
+        SHAppBarMessage(ABM_SETPOS, &mut a);
+        *reg = Some(Reg { hwnd: bar as isize, edge, rc: key, at: Instant::now(), tries });
+        drop(reg);
+        let w = work_now();
+        crate::log(&format!(
+            "cat taskbar: room kept on the {edge_name} ({depth}px); work area now {},{} to {},{} on a {}x{} screen",
+            w.left,
+            w.top,
+            w.right,
+            w.bottom,
+            mon.right - mon.left,
+            mon.bottom - mon.top
+        ));
     }
 
-    pub fn same(a: &RECT, b: &RECT) -> bool {
-        (a.left, a.top, a.right, a.bottom) == (b.left, b.top, b.right, b.bottom)
+    pub unsafe fn remove_bar() {
+        if let Some(r) = REG.lock().unwrap().take() {
+            let mut a = abd(r.hwnd as HWND);
+            SHAppBarMessage(ABM_REMOVE, &mut a);
+        }
     }
 }
 

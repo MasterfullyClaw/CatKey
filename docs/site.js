@@ -1,87 +1,568 @@
-// The website: slide through the cats and each one repaints the page, with a meow;
-// every click makes a tiny mew. The cats are drawn by the app's own code.
-import { Mascot, CATS, catGroup } from './js/mascot.js';
-import { paletteVars, applyVars } from './js/theme.js';
+// Cat Key's website. Black like the app; the cat you pick dresses everything in its accent
+// colour. The cats, the island, the taskbar, the clocks and the eyes are drawn live here,
+// mostly with the app's own code (the mascot and the cat clock), not pictures of them.
 
-const HOUSE = {
-  mochi: { '--ac': '#FF8CC6', '--acs': 'rgba(255,140,198,.16)', '--act': '#FFC6E2', '--aci': '#3A0F25' },
-  kuro: { '--ac': '#B79CFF', '--acs': 'rgba(183,156,255,.18)', '--act': '#DCCFFF', '--aci': '#1E1238' },
-  tora: { '--ac': '#FFA963', '--acs': 'rgba(255,169,99,.18)', '--act': '#FFD2AE', '--aci': '#3A1D06' },
-  sora: { '--ac': '#6EC3FF', '--acs': 'rgba(110,195,255,.18)', '--act': '#C4E6FF', '--aci': '#05263D' },
-};
-const BASE = { '--bg': '#16121D', '--s1': '#211B2A', '--s2': '#2A2235', '--s3': '#33293F', '--line': '#372D44', '--tx': '#F7F0FB', '--mu': '#B7AAC8', '--cap': '#2C2437', '--capb': '#120E18' };
-const SAY = ['Mrrp!', 'Meow!', 'Nya~', 'Prrrt?', 'Mew!', 'Mrow.'];
+import { Mascot, CATS, catGroup, POSES } from './js/mascot.js';
+import { paletteVars } from './js/theme.js';
+import { catClock, startCatClock } from './js/catclock.js';
 
-// The video cats first, then the meme cats, then the house cats.
-const ORDER = ['warrior', 'meme', 'house'];
-const cats = CATS.filter((c) => ORDER.includes(catGroup(c))).sort((a, b) => ORDER.indexOf(catGroup(a)) - ORDER.indexOf(catGroup(b)));
+const $ = (s, el = document) => el.querySelector(s);
+const root = document.documentElement;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ------------------------------------------------------------------ sounds
 
 let muted = false;
 try { muted = localStorage.getItem('ck.site.mute') === '1'; } catch { /* private mode */ }
-const muteBtn = document.getElementById('mute');
-const showMute = () => { muteBtn.textContent = muted ? '🔇' : '🔊'; muteBtn.setAttribute('aria-label', muted ? 'Sounds off' : 'Sounds on'); };
+const muteBtn = $('#mute');
+const SPK = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>';
+const SPK_OFF = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+const showMute = () => { muteBtn.innerHTML = muted ? SPK_OFF : SPK; muteBtn.setAttribute('aria-label', muted ? 'Sounds off' : 'Sounds on'); };
 showMute();
-muteBtn.onclick = () => { muted = !muted; try { localStorage.setItem('ck.site.mute', muted ? '1' : '0'); } catch { /* fine */ } showMute(); if (!muted) tap(); };
-
-// A click is a tiny mew (the app's own key sounds).
+muteBtn.onclick = () => { muted = !muted; try { localStorage.setItem('ck.site.mute', muted ? '1' : '0'); } catch { /* fine */ } showMute(); if (!muted) mew(); };
 const MEWS = ['01', '04', '07', '12'];
-function tap() {
+function mew(rate = 0.9 + Math.random() * 0.25, vol = 0.32) {
   if (muted) return;
   const a = new Audio(`sounds/mew${MEWS[Math.floor(Math.random() * MEWS.length)]}.mp3`);
-  a.volume = 0.35;
-  a.playbackRate = 0.9 + Math.random() * 0.25;
+  a.volume = vol; a.preservesPitch = false; a.playbackRate = rate;
   a.play().catch(() => {});
 }
 function meow() {
   if (muted) return;
   const a = new Audio(`sounds/meow${1 + Math.floor(Math.random() * 5)}.mp3`);
-  a.volume = 0.5;
+  a.volume = 0.45;
   a.play().catch(() => {});
 }
-document.addEventListener('click', (e) => { if (e.target.closest('a, button:not(.pick)')) tap(); });
+document.addEventListener('click', (e) => { if (e.target.closest('a, button:not(.pick)')) mew(); });
 
-const look = (c) => ({ skin: c.skin, colors: c.colors, ears: c.ears, gear: c.gear || [], face: c.face, patches: c.patches, pose: c.pose });
-const big = document.getElementById('bigcat');
-let bigCat = null;
-function paint(c) {
-  const vars = (c.pal && paletteVars(c.pal, true)) || { ...BASE, ...(HOUSE[c.theme] || HOUSE[c.skin] || HOUSE.mochi) };
-  applyVars(document.documentElement, vars);
-  document.querySelector('.brand i').style.background = vars['--ac'];
+// ------------------------------------------------------------------ a paw for a pointer, and paw prints wherever it goes
+
+/** The pointer is a cat's paw in your cat's colour (pads pressing when it's over something to click). */
+function paintCursor(ac) {
+  const paw = (press) => `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g transform="rotate(-18 16 16)${press ? ' translate(0 1.5) scale(.94)' : ''}" stroke="#000" stroke-width="1.6"><path fill="#FFF6F0" d="M16 31c-6 0-10-3.6-10-8.4 0-3.4 2.3-5.2 4-6.6 1.4-1.2 3.4-1.8 6-1.8s4.6.6 6 1.8c1.7 1.4 4 3.2 4 6.6C26 27.4 22 31 16 31z"/><ellipse fill="#FFF6F0" cx="7" cy="11.6" rx="3.6" ry="4.2"/><ellipse fill="#FFF6F0" cx="12.4" cy="5.8" rx="3.7" ry="4.4"/><ellipse fill="#FFF6F0" cx="19.6" cy="5.8" rx="3.7" ry="4.4"/><ellipse fill="#FFF6F0" cx="25" cy="11.6" rx="3.6" ry="4.2"/></g><g transform="rotate(-18 16 16)${press ? ' translate(0 1.5) scale(.94)' : ''}" fill="${ac}"><path d="M16 27.6c-3.8 0-6.4-2-6.4-4.6 0-2 1.8-3.4 3.2-4 1-.4 2-.6 3.2-.6s2.2.2 3.2.6c1.4.6 3.2 2 3.2 4 0 2.6-2.6 4.6-6.4 4.6z"/><ellipse cx="7" cy="11.8" rx="1.9" ry="2.4"/><ellipse cx="12.4" cy="6.2" rx="2" ry="2.5"/><ellipse cx="19.6" cy="6.2" rx="2" ry="2.5"/><ellipse cx="25" cy="11.8" rx="1.9" ry="2.4"/></g></svg>`;
+  const url = (svg) => `url("data:image/svg+xml,${encodeURIComponent(svg)}") 12 3`;
+  let st = document.getElementById('paw-cursor');
+  if (!st) { st = document.createElement('style'); st.id = 'paw-cursor'; document.head.append(st); }
+  st.textContent = `html, body { cursor: ${url(paw(false))}, auto; }
+    a, button, [role="button"], .pick, .peek, .ctail, .cbar .app, #bigcat, label, .chips button, .itabs button { cursor: ${url(paw(true))}, pointer !important; }`;
 }
 
-function choose(c, sound = true) {
+const prints = document.createElement('div');
+prints.className = 'prints';
+document.body.append(prints);
+const trail = { x: null, y: null, step: 0, last: 0 };
+function printAt(x, y, angle) {
+  if (calm || prints.childElementCount > 40) return;
+  const side = trail.step++ % 2 ? 1 : -1;
+  const r = (angle * Math.PI) / 180;
+  // Left, right, left…: each print a little to the side of the way you're going.
+  const ox = Math.cos(r + Math.PI / 2) * 7 * side, oy = Math.sin(r + Math.PI / 2) * 7 * side;
+  const p = document.createElement('i');
+  p.style.left = `${(x + ox - 9).toFixed(1)}px`;
+  p.style.top = `${(y + oy - 8).toFixed(1)}px`;
+  p.style.transform = `rotate(${(angle + 90).toFixed(0)}deg)`;
+  prints.append(p);
+  setTimeout(() => p.remove(), 1500);
+}
+addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return;
+  if (trail.x == null) { trail.x = e.clientX; trail.y = e.clientY; return; }
+  const dx = e.clientX - trail.x, dy = e.clientY - trail.y;
+  if (Math.hypot(dx, dy) < 46) return;
+  printAt(e.clientX, e.clientY, (Math.atan2(dy, dx) * 180) / Math.PI);
+  trail.x = e.clientX; trail.y = e.clientY;
+}, { passive: true });
+// Scrolling: the cat walks up or down the page with you.
+addEventListener('wheel', (e) => {
+  if (trail.x == null || Date.now() - trail.last < 110) return;
+  trail.last = Date.now();
+  printAt(trail.x + (Math.random() * 10 - 5), trail.y + (e.deltaY > 0 ? 22 : -22), e.deltaY > 0 ? 90 : -90);
+}, { passive: true });
+
+// ------------------------------------------------------------------ the cats: accent only, on black
+
+const HOUSE = {
+  mochi: '#FF8CC6', kuro: '#B79CFF', tora: '#FFA963', sora: '#6EC3FF',
+};
+const ORDER = ['first', 'warrior', 'meme', 'house'];
+const cats = CATS.filter((c) => ORDER.includes(catGroup(c))).sort((a, b) => ORDER.indexOf(catGroup(a)) - ORDER.indexOf(catGroup(b)));
+const look = (c, extra = {}) => ({ skin: c.skin, colors: c.colors, ears: c.ears, gear: c.gear || [], face: c.face, patches: c.patches, pose: c.pose, ...extra });
+const SAY = ['Mrrp!', 'Meow!', 'Nya~', 'Prrrt?', 'Mew!', 'Mrow.'];
+const rgbOf = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+function accentOf(c) {
+  const v = c.pal && paletteVars(c.pal, true);
+  const ac = v?.['--ac'] || HOUSE[c.theme] || HOUSE[c.skin] || HOUSE.mochi;
+  const [r, g, b] = rgbOf(ac);
+  return {
+    '--ac': ac,
+    '--act': v?.['--act'] || `color-mix(in srgb, ${ac} 60%, white)`,
+    '--acs': `rgba(${r},${g},${b},.16)`,
+    '--glow': `rgba(${r},${g},${b},.38)`,
+    '--aci': v?.['--aci'] || (r * 0.299 + g * 0.587 + b * 0.114 > 150 ? '#1a0b14' : '#ffffff'),
+  };
+}
+
+const big = $('#bigcat');
+let bigCat = null;
+let current = 0;
+function choose(i, sound = true) {
+  current = (i + cats.length) % cats.length;
+  const c = cats[current];
   bigCat?.destroy?.();
   big.textContent = '';
-  bigCat = new Mascot(big, { size: 260, look: look(c) });
-  paint(c);
-  document.getElementById('bubble').textContent = `${SAY[Math.floor(Math.random() * SAY.length)]} I'm ${c.full || c.name}.`;
-  for (const b of document.querySelectorAll('.pick')) b.setAttribute('aria-pressed', String(b.dataset.id === c.id));
+  bigCat = new Mascot(big, { size: 240, look: look(c), track: true });
+  big.classList.remove('hop'); void big.offsetWidth; big.classList.add('hop');
+  for (const [k, v] of Object.entries(accentOf(c))) root.style.setProperty(k, v);
+  root.style.setProperty('--fur', c.colors?.fur || '#FFF6F0');
+  $('#bubble').textContent = `${SAY[Math.floor(Math.random() * SAY.length)]} I'm ${c.full || c.name}.`;
+  for (const b of document.querySelectorAll('.pick')) b.setAttribute('aria-pressed', String(b.dataset.i === String(current)));
+  const p = document.querySelector(`.pick[data-i="${current}"]`);
+  p?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: sound ? 'smooth' : 'auto' });
+  sitDown(c);
+  paintCursor(accentOf(c)['--ac']);
   if (sound) meow();
 }
-
-const rail = document.getElementById('rail');
-for (const c of cats) {
-  const mini = document.createElement('span');
-  mini.className = 'mini';
+const rail = $('#rail');
+cats.forEach((c, i) => {
   const b = document.createElement('button');
   b.className = 'pick';
   b.type = 'button';
-  b.dataset.id = c.id;
+  b.dataset.i = String(i);
   b.title = c.full || c.name;
-  b.append(mini);
+  const mini = document.createElement('span');
+  mini.className = 'mini';
   const nm = document.createElement('span');
   nm.className = 'nm';
   nm.textContent = c.full || c.name;
-  b.append(nm);
-  if (catGroup(c) === 'warrior') {
-    const v = document.createElement('span');
-    v.className = 'vid';
-    v.textContent = 'from the video';
-    b.append(v);
-  }
-  b.onclick = () => choose(c);
+  b.append(mini, nm);
+  b.onclick = () => choose(i);
   rail.append(b);
-  new Mascot(mini, { size: 64, look: look(c) });
-}
+  new Mascot(mini, { size: 54, look: look(c) });
+});
+$('#prev').onclick = () => choose(current - 1);
+$('#next').onclick = () => choose(current + 1);
 big.onclick = () => { bigCat?.knead?.(1200); meow(); };
-choose(cats[0], false);
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, textarea')) return;
+  const r = rail.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > innerHeight) return;
+  if (e.key === 'ArrowRight') choose(current + 1);
+  if (e.key === 'ArrowLeft') choose(current - 1);
+});
+
+// Cats sitting on the download buttons: yours on the one for this computer, a friend on the other.
+const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+if (mac) {
+  const [w, m] = [document.querySelector('[data-dl="win"]'), document.querySelector('[data-dl="mac"]')];
+  w.classList.remove('primary'); m.classList.add('primary');
+  m.parentElement.insertBefore(m, w);
+}
+function sitDown(c) {
+  const friend = cats[(current + 7) % cats.length];
+  const mine = mac ? '#sit-mac' : '#sit-win';
+  const other = mac ? '#sit-win' : '#sit-mac';
+  for (const [sel, list] of [[mine, [c]], [other, [friend, cats[(current + 13) % cats.length]]]]) {
+    const host = $(sel);
+    host.textContent = '';
+    list.forEach((cat, k) => {
+      const s = document.createElement('span');
+      s.className = 'in';
+      s.style.animationDelay = `${k * 0.12}s`;
+      host.append(s);
+      new Mascot(s, { size: 70, look: look(cat), track: true });
+    });
+  }
+}
+choose(0, false);
+
+// ------------------------------------------------------------------ the Cat Island, live
+
+const I = {
+  ai: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  ctl: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+  web: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>',
+  amb: '<path d="M7 15a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.3A4 4 0 1 1 17 15z"/><path d="M8 18l-1 2M12 18l-1 2M16 18l-1 2"/>',
+  shelf: '<rect x="4" y="5" width="16" height="4" rx="1"/><path d="M5 9v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
+  timer: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.3 1.8M9.5 3h5"/>',
+  shot: '<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  draw: '<path d="M4 20l4.2-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.2 16 4 20z"/>',
+  rec: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/>',
+  file: '<path d="M6 3h8l4 4v14H6z"/><path d="M12 11v6M9 14h6"/>',
+  send: '<path d="M3.5 11.5 20 4l-7.5 16.5-2-7z"/>',
+  vol: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  wifi: '<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.5a9.5 9.5 0 0 1 13 0"/><path d="M8.7 16a5 5 0 0 1 6.6 0"/>',
+  bt: '<path d="M7 7l10 10-5 4V3l5 4L7 17"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  focus: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+  purr: '<path d="M5 20V9l3-4 3 3h2l3-3 3 4v11z"/>',
+  rain: '<path d="M7 13a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.3A4 4 0 1 1 17 13z"/><path d="M8 16l-1 3M12 16l-1 3M16 16l-1 3"/>',
+  fire: '<path d="M12 21c4 0 6-2.6 6-6 0-4-4-6-4-11-3 2-6 5-6 9-1-1-2-2-2-3-1 2-1 3-1 5 0 3.4 3 6 7 6z"/>',
+  wave: '<path d="M2 12c2.5-3 5-3 7.5 0s5 3 7.5 0 3.7-2 5 0M2 17c2.5-3 5-3 7.5 0s5 3 7.5 0 3.7-2 5 0"/>',
+  prev: '<path d="M7 6v12M19 6l-9 6 9 6z"/>', next: '<path d="M17 6v12M5 6l9 6-9 6z"/>', pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>',
+};
+const ico = (k) => `<svg viewBox="0 0 24 24">${I[k]}</svg>`;
+const CARDS = [
+  ['ai', 'CatGPT', 'Screenshot, draw on the screen or record it, then ask Claude, ChatGPT or Gemini about it in one go.'],
+  ['music', 'Music', 'Whatever is playing, from any app: the cover, play, pause and skip, and a little equaliser in your colour.'],
+  ['ctl', 'Control centre', 'Volume, brightness, Wi-Fi, Bluetooth, night light and focus, without Windows’ own panel.'],
+  ['timer', 'Focus timer', 'A focus timer that sits in the island while it runs, and on the taskbar too.'],
+  ['amb', 'Ambience', 'The purr, rain, a crackling fire and waves: mix them to work to.'],
+];
+const ASKS = ['what does this error mean?', 'make this slide look better', 'summarise this page', 'which shortcut does this?'];
+let askN = 0;
+function pane(k) {
+  if (k === 'ai') {
+    const q = ASKS[askN++ % ASKS.length];
+    return `<div class="acts">${[['shot', 'Screenshot', 'Whole screen'], ['draw', 'Draw', 'On screen'], ['rec', 'Record', 'Light video'], ['file', 'Files', 'Add some']].map(([i, b, s]) => `<div class="act"><span class="sq">${ico(i)}</span><span><b>${b}</b><small>${s}</small></span></div>`).join('')}</div>
+      <div class="ask"><div class="in"><span class="typed" data-type="${q}"></span><span class="car"></span></div>${['Claude', 'ChatGPT', 'Gemini'].map((n) => `<span class="go">${ico('send')}${n}</span>`).join('')}</div>`;
+  }
+  if (k === 'music') {
+    return `<div class="music"><div class="art"></div><div class="song"><b>Neon Whiskers</b><span>The Night Cats</span><div class="prog"><i></i></div>
+      <div class="ctrls">${ico('prev')}<span class="pp">${ico('pause')}</span>${ico('next')}<span class="eq"><i></i><i></i><i></i><i></i><i></i></span></div></div></div>`;
+  }
+  if (k === 'ctl') {
+    return `<div class="ctl"><div><div class="slider">${ico('vol')}<span class="tr"><i style="width:8%" data-w="64%"></i></span></div><div class="slider">${ico('sun')}<span class="tr"><i style="width:8%" data-w="78%"></i></span></div></div>
+      <div class="tog"><span class="on">${ico('wifi')}Wi-Fi</span><span class="on">${ico('bt')}Bluetooth</span><span>${ico('moon')}Night light</span><span class="on">${ico('focus')}Focus</span></div></div>`;
+  }
+  if (k === 'timer') {
+    const C = 2 * Math.PI * 70;
+    return `<div class="timer"><div class="ring"><svg viewBox="0 0 170 170"><circle class="bg" cx="85" cy="85" r="70"/><circle class="fg" cx="85" cy="85" r="70" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * 0.36).toFixed(1)}"/></svg><b id="tleft">16:00</b></div>
+      <div class="tmeta"><b>Deep work</b><span>The island and the taskbar keep count.</span><div class="pills"><i>15</i><i class="on">25</i><i>50</i></div></div></div>`;
+  }
+  return `<div class="amb">${[['purr', 'The purr', '72%'], ['rain', 'Rain', '55%'], ['fire', 'Fire', '30%'], ['wave', 'Waves', '18%']].map(([i, n, w]) => `<div class="slider" title="${n}">${ico(i)}<span class="tr"><i style="width:4%" data-w="${w}"></i></span></div>`).join('')}</div>`;
+}
+const isl = $('#isl');
+const tabsEl = $('#isl-tabs');
+const paneEl = $('#isl-pane');
+const chipsEl = $('#isl-chips');
+const capEl = $('#isl-cap');
+const RESTCAP = 'A notch that hangs from the top of your screen, with its paws over the edge. Point at it and it opens.';
+tabsEl.innerHTML = [...CARDS.map(([k, n]) => `<button type="button" data-k="${k}" aria-label="${n}">${ico(k)}<span>${n}</span></button>`), `<button type="button" aria-label="The web">${ico('web')}</button>`, `<button type="button" aria-label="Shelf">${ico('shelf')}</button>`].join('');
+chipsEl.innerHTML = CARDS.map(([k, n]) => `<button type="button" data-k="${k}">${n}</button>`).join('');
+const S = { tab: 'ai', open: false, hold: 0, step: 0 };
+function show(k) {
+  S.tab = k;
+  paneEl.innerHTML = `<div class="pane">${pane(k)}</div>`;
+  paneEl.style.display = 'contents';
+  for (const b of tabsEl.querySelectorAll('button')) b.classList.toggle('on', b.dataset.k === k);
+  for (const b of chipsEl.querySelectorAll('button')) b.classList.toggle('on', S.open && b.dataset.k === k);
+  capEl.textContent = S.open ? CARDS.find(([x]) => x === k)[2] : RESTCAP;
+  requestAnimationFrame(() => { for (const i of paneEl.querySelectorAll('[data-w]')) i.style.width = i.dataset.w; });
+  const t = paneEl.querySelector('[data-type]');
+  if (t) { const full = t.dataset.type; let n = 0; const tick = () => { if (!t.isConnected) return; t.textContent = full.slice(0, n++); if (n <= full.length) setTimeout(tick, 55); }; setTimeout(tick, 500); }
+}
+function setOpen(on) {
+  S.open = on;
+  isl.classList.toggle('open', on);
+  isl.classList.toggle('rest', !on);
+  show(S.tab);
+}
+tabsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) { S.hold = Date.now() + 12000; show(b.dataset.k); } });
+chipsEl.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b) { S.hold = Date.now() + 12000; if (!S.open) setOpen(true); show(b.dataset.k); } });
+isl.addEventListener('pointerenter', () => { S.hold = Date.now() + 15000; if (!S.open) { setOpen(true); mew(1.15, 0.22); } });
+isl.addEventListener('pointerleave', () => { S.hold = Date.now() + 2500; });
+// On its own: rest, then open on each card in turn.
+setInterval(() => {
+  if (Date.now() < S.hold || document.hidden) return;
+  const b = isl.getBoundingClientRect();
+  if (b.bottom < -200 || b.top > innerHeight) return;
+  S.step = (S.step + 1) % (CARDS.length + 1);
+  if (S.step === 0) setOpen(false);
+  else { if (!S.open) setOpen(true); show(CARDS[S.step - 1][0]); }
+}, 4200);
+setOpen(false);
+const islTime = $('#isl-time');
+const clockTxt = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+islTime.textContent = clockTxt();
+setInterval(() => { islTime.textContent = clockTxt(); const t = $('#tleft'); if (t) { const [m, s] = t.textContent.split(':').map(Number); const left = Math.max(0, m * 60 + s - 1); t.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; } }, 1000);
+
+// ------------------------------------------------------------------ a shortcut, remapped
+
+const REMAPS = [
+  [['Alt', 'C'], ['Ctrl', 'C'], 'Your Mac habits on Windows: Alt + C copies, like ⌘ + C.'],
+  [['Caps Lock'], ['Esc'], 'Make a key you never use do something you always do.'],
+  [['Ctrl', 'Shift', 'E'], ['F12'], 'One key in your editor, the same keys in every app.'],
+  [['Win', '1'], ['Your first app'], 'Win + a number opens the Cat Taskbar’s apps in order.'],
+];
+let rN = 0;
+const kbdRow = (keys) => keys.map((k, i) => `${i ? '<span class="plus">+</span>' : ''}<kbd>${k}</kbd>`).join('');
+function remapStep() {
+  const [from, to, why] = REMAPS[rN++ % REMAPS.length];
+  const a = $('#r-from'), b = $('#r-to');
+  a.innerHTML = kbdRow(from); b.innerHTML = kbdRow(to); $('#r-why').textContent = why;
+  const ka = [...a.querySelectorAll('kbd')], kb2 = [...b.querySelectorAll('kbd')];
+  ka.forEach((k, i) => setTimeout(() => k.classList.add('down'), 500 + i * 160));
+  const run = $('.pawrun');
+  setTimeout(() => { run.classList.remove('go'); void run.offsetWidth; run.classList.add('go'); }, 600 + ka.length * 160);
+  setTimeout(() => { kb2.forEach((k) => k.classList.add('down')); const r = $('#remap').getBoundingClientRect(); if (r.top < innerHeight && r.bottom > 0 && !document.hidden) mew(1.05, 0.18); }, 1150 + ka.length * 160);
+  setTimeout(() => { [...ka, ...kb2].forEach((k) => k.classList.remove('down')); }, 2100 + ka.length * 160);
+}
+remapStep();
+setInterval(remapStep, 3600);
+
+// ------------------------------------------------------------------ the keyboard that mews
+
+const kb = $('#kb');
+const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+const keyEls = new Map();
+ROWS.forEach((row, ri) => {
+  const r = document.createElement('div');
+  r.className = 'row';
+  for (const ch of row) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = ch;
+    b.addEventListener('pointerdown', () => press(ch));
+    r.append(b);
+    keyEls.set(ch, { el: b, ri, ci: row.indexOf(ch) });
+  }
+  kb.append(r);
+});
+{
+  const r = document.createElement('div');
+  r.className = 'row';
+  const sp = document.createElement('button');
+  sp.type = 'button'; sp.className = 'wide'; sp.textContent = 'space';
+  sp.addEventListener('pointerdown', () => press(' '));
+  r.append(sp);
+  keyEls.set(' ', { el: sp, ri: 3, ci: 4 });
+  kb.append(r);
+  const note = document.createElement('div');
+  note.className = 'note';
+  note.textContent = 'Type here: every key mews in its own little voice, like the cat keyboard in the app.';
+  kb.append(note);
+}
+function press(ch) {
+  const k = keyEls.get(ch);
+  if (!k) return;
+  k.el.classList.add('on');
+  setTimeout(() => k.el.classList.remove('on'), 120);
+  mew(0.8 + (k.ci / 10) * 0.45 + (2 - Math.min(k.ri, 2)) * 0.06);
+  const kr = k.el.getBoundingClientRect(), br = kb.getBoundingClientRect();
+  const paw = document.createElement('span');
+  paw.className = 'paw-print';
+  paw.style.left = `${kr.left - br.left + kr.width / 2 - 9}px`;
+  paw.style.top = `${kr.top - br.top - 6}px`;
+  kb.append(paw);
+  setTimeout(() => paw.remove(), 950);
+}
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest?.('input, textarea')) return;
+  const ch = e.key === ' ' ? ' ' : e.key.toUpperCase();
+  if (!keyEls.has(ch)) return;
+  const b = kb.getBoundingClientRect();
+  if (b.bottom < 0 || b.top > innerHeight) return;
+  if (ch === ' ') e.preventDefault();
+  press(ch);
+});
+
+// ------------------------------------------------------------------ the cat, alive: poses, paw prints, a walk
+
+const poses = $('#poses');
+const PICK = ['wave', 'type', 'bounce', 'tilt-l', 'sideeye', 'nerd', 'cheeks'].filter((p) => POSES.includes(p));
+const POSE_NAMES = { wave: 'Says hi', type: 'Types along', bounce: 'Bounces', 'tilt-l': 'Wonders', sideeye: 'Side-eyes', nerd: 'Studies', cheeks: 'Puffs up' };
+const poseCats = [];
+PICK.forEach((p, i) => {
+  const c = cats[(i * 5 + 1) % cats.length];
+  const box = document.createElement('div');
+  box.className = 'p';
+  const s = document.createElement('span');
+  box.append(s, document.createTextNode(POSE_NAMES[p] || p));
+  poses.append(box);
+  poseCats.push(new Mascot(s, { size: 118, look: look(c, { pose: p }), track: true }));
+});
+const alive = $('#alive');
+{
+  const w = document.createElement('span');
+  w.className = 'walker';
+  alive.append(w);
+  new Mascot(w, { size: 76, look: look(cats[3] || cats[0], { pose: 'bounce' }) });
+}
+
+// ------------------------------------------------------------------ the Cat Taskbar, live
+
+const APPS = [
+  ['Files', '#E8B030', '<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>', true, true],
+  ['Browser', '#4285F4', '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/>', true, true],
+  ['Music', '#1DB954', '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', true, false],
+  ['Code', '#2B8FE0', '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/>', true, false],
+  ['Notes', '#8E6CFF', '<path d="M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4"/>', true, true],
+  [null],
+  ['Chat', '#5865F2', '<path d="M4 5h16v11H9l-5 4z"/>', false, true],
+  ['Sketch', '#F2546B', '<path d="M4 20l4.2-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.2 16 4 20z"/>', false, true],
+  ['Photos', '#E1306C', '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', false, true],
+];
+const cbar = $('#cbar');
+const EYE = '<svg viewBox="0 0 32 32"><g class="eye"><path class="lid" d="M2.5 16 C8 6.5 24 6.5 29.5 16 C24 25.5 8 25.5 2.5 16 Z"/><circle class="iris" cx="16" cy="16" r="7.6"/><ellipse class="pupil" cx="16" cy="16" rx="1.9" ry="6.6"/><circle cx="18.6" cy="12.6" r="1.6" fill="#fff"/><path class="rim" d="M2.5 16 C8 6.5 24 6.5 29.5 16 C24 25.5 8 25.5 2.5 16 Z"/></g></svg>';
+const FOLDER = '<svg viewBox="0 0 24 24"><path class="fo" d="M3 8.2a2 2 0 0 1 2-2h1.3l1.4-3.3 1.8 3.3h1.4l1.4-3.3 1.8 3.3H19a2 2 0 0 1 2 2v9.3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle class="fe" cx="9.2" cy="12.4" r="1.15"/><circle class="fe" cx="14.8" cy="12.4" r="1.15"/><path class="fm" d="M10.4 15.4q1.6 1.2 3.2 0"/></svg>';
+cbar.innerHTML = `
+  <svg class="ear l" viewBox="0 0 30 23"><path class="o" d="M2.5 23 L11.5 3.5 Q15 -1.4 18.5 3.5 L27.5 23 Z"/><path class="in" d="M8.6 21.6 L13.6 10 Q15 7.8 16.4 10 L21.4 21.6 Z"/></svg>
+  <svg class="ear r" viewBox="0 0 30 23"><path class="o" d="M2.5 23 L11.5 3.5 Q15 -1.4 18.5 3.5 L27.5 23 Z"/><path class="in" d="M8.6 21.6 L13.6 10 Q15 7.8 16.4 10 L21.4 21.6 Z"/></svg>
+  <button class="cb-start" type="button" data-tip="Cat Start">${EYE}</button>
+  <button class="cb-finder" type="button" data-tip="Cat Finder">${FOLDER}</button>
+  <span class="cb-gpt" data-tip="CatGPT">${ico('ai')}CatGPT</span>
+  <span class="apps" id="cb-apps"></span>
+  <span class="cb-sys"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg><span class="tray" style="background:#1b2838" data-tip="Game launcher">G</span><span class="tray" style="background:#0078D4" data-tip="Cloud drive">C</span>${ico('wifi')}${ico('vol')}<svg viewBox="0 0 28 16" style="width:22px"><rect x="1" y="2" width="22" height="12" rx="3"/><path d="M25.5 6v4"/><rect x="3.2" y="4.2" width="13" height="7.6" rx="1.6" fill="currentColor" stroke="none"/></svg></span>
+  <span class="cb-clock"><b id="cb-time"></b><span id="cb-date"></span></span>
+  <svg class="ctail" viewBox="0 0 34 62" data-tip="Show the desktop"><path class="tl" d="M4 58 C4 46 22 46 22 32 C22 20 10 18 12 9 C13.5 3 22 3 24 8"/><path class="tip" d="M13.2 11 C13.5 4 22 3 24 8"/></svg>
+  <span class="tipl" id="cb-tip"></span>`;
+const appsEl = $('#cb-apps');
+for (const a of APPS) {
+  if (!a[0]) { appsEl.insertAdjacentHTML('beforeend', '<span class="sep"><i></i><i></i><i></i></span>'); continue; }
+  const [name, col, path, , open] = a;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `app${name === 'Browser' ? ' front' : ''}`;
+  b.dataset.tip = name;
+  b.innerHTML = `<i style="background:linear-gradient(180deg,${col},color-mix(in srgb, ${col} 70%, black))"><svg viewBox="0 0 24 24">${path}</svg></i>${open ? '<span class="run"></span>' : ''}`;
+  b.onclick = () => { b.classList.remove('pounce'); void b.offsetWidth; b.classList.add('pounce'); };
+  appsEl.append(b);
+}
+const tbTime = () => { const d = new Date(); $('#cb-time').textContent = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); $('#cb-date').textContent = d.toLocaleDateString(); };
+tbTime(); setInterval(tbTime, 10000);
+// The wave.
+const wave = { x: null, raf: 0, cur: new Map() };
+cbar.addEventListener('pointermove', (e) => { wave.x = e.clientX; if (!wave.raf) wave.raf = requestAnimationFrame(stepWave); });
+cbar.addEventListener('pointerleave', () => { wave.x = null; if (!wave.raf) wave.raf = requestAnimationFrame(stepWave); tip(null); });
+function stepWave() {
+  wave.raf = 0;
+  let moving = false;
+  appsEl.querySelectorAll('.app').forEach((el, i) => {
+    const r = el.getBoundingClientRect();
+    const c = r.left + r.width / 2;
+    const goal = wave.x == null || calm ? 1 : 1 + 0.62 * Math.exp(-((wave.x - c) ** 2) / (2 * 70 * 70 / 2.2));
+    const now = wave.cur.get(i) ?? 1;
+    const v = Math.abs(goal - now) < 0.004 ? goal : now + (goal - now) * 0.28;
+    if (v !== goal) moving = true;
+    wave.cur.set(i, v);
+    el.style.setProperty('--s', v.toFixed(3));
+  });
+  if (moving) wave.raf = requestAnimationFrame(stepWave);
+  if (tipEl._for) placeTip(tipEl._for);
+}
+const tipEl = $('#cb-tip');
+function placeTip(el) { const r = el.getBoundingClientRect(), b = cbar.getBoundingClientRect(); tipEl.style.left = `${r.left - b.left + r.width / 2 - tipEl.offsetWidth / 2}px`; }
+function tip(el) {
+  tipEl._for = el;
+  tipEl.classList.toggle('on', !!el);
+  if (el) { tipEl.textContent = el.dataset.tip; placeTip(el); }
+}
+cbar.addEventListener('pointerover', (e) => { const el = e.target.closest('[data-tip]'); if (el) tip(el); });
+// The tail shows the desktop.
+const wins = $('#tbwins');
+$('.ctail', cbar).addEventListener('click', () => {
+  wins.classList.toggle('away');
+  $('#tb-hint').textContent = wins.classList.contains('away') ? 'The desktop · click the tail again for your windows' : 'Slide along the bar · click the tail';
+  mew(1.2, 0.25);
+});
+
+// ------------------------------------------------------------------ Cat Start's big eye
+
+$('#bigeye').innerHTML = '<svg viewBox="0 0 120 64"><defs><clipPath id="be"><path d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z"/></clipPath><radialGradient id="beg" cx="50%" cy="46%" r="58%"><stop offset="0" style="stop-color:color-mix(in srgb, var(--ac) 35%, white)"/><stop offset=".45" style="stop-color:var(--ac)"/><stop offset=".9" style="stop-color:color-mix(in srgb, var(--ac) 40%, black)"/></radialGradient></defs>'
+  + '<path d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z" fill="#050507"/><g clip-path="url(#be)"><g id="be-look" style="transition:transform .3s cubic-bezier(.22,1,.36,1)"><circle cx="60" cy="32" r="25" fill="url(#beg)"/><ellipse id="be-p" cx="60" cy="32" rx="4.2" ry="21" fill="#020203" style="transition:rx .3s"/><ellipse cx="69" cy="20" rx="5.5" ry="4" fill="#fff" opacity=".9"/></g>'
+  + '<path id="be-lid" d="M0 -40 H120 V32 C96 6 24 6 0 32 Z" fill="#000" style="transform:translateY(-40px);transition:transform .12s"/></g><path d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z" fill="none" style="stroke:var(--act)" stroke-opacity=".6" stroke-width="1.6"/></svg>';
+const beLook = $('#be-look'), beP = $('#be-p'), beLid = $('#be-lid');
+addEventListener('pointermove', (e) => {
+  const r = $('#bigeye').getBoundingClientRect();
+  if (r.bottom < -300 || r.top > innerHeight + 300) return;
+  const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 300);
+  beLook.style.transform = `translate(${((dx / d) * 16 * k).toFixed(1)}px, ${((dy / d) * 7 * k).toFixed(1)}px)`;
+  beP.setAttribute('rx', d < 120 ? '10' : '4.2');
+}, { passive: true });
+(function blinkEye() {
+  setTimeout(() => { if (!calm) { beLid.style.transform = 'translateY(0)'; setTimeout(() => { beLid.style.transform = 'translateY(-40px)'; }, 140); } blinkEye(); }, 2800 + Math.random() * 3800);
+})();
+
+// ------------------------------------------------------------------ clocks
+
+const pointer = { x: null, y: null };
+addEventListener('pointermove', (e) => { pointer.x = e.clientX; pointer.y = e.clientY; }, { passive: true });
+$('#catclock').append(catClock());
+startCatClock(() => Promise.resolve(pointer.x == null ? null : [pointer.x, pointer.y]));
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MINI_EYE = '<svg viewBox="0 0 60 34"><defs><clipPath id="me-c"><path d="M3 17C13 3 47 3 57 17C47 31 13 31 3 17Z"/></clipPath></defs><path class="me-w" d="M3 17C13 3 47 3 57 17C47 31 13 31 3 17Z"/><g clip-path="url(#me-c)"><g class="look"><circle class="me-i" cx="30" cy="17" r="11.5"/><ellipse class="me-p" cx="30" cy="17" rx="2.3" ry="10"/><circle class="me-s" cx="34.5" cy="11.5" r="2.3"/></g><path class="me-lid" d="M-4 -40H64V17C47 3 13 3 -4 17Z"/></g><path class="me-r" d="M3 17C13 3 47 3 57 17C47 31 13 31 3 17Z"/></svg>';
+const MINI_TAIL = '<svg viewBox="0 0 44 58"><path class="mt-t" d="M3 54C20 54 26 42 22 30C18 18 25 6 36 9"/><path class="mt-tip" d="M24 12C27 7 32 7 36 9"/></svg>';
+function paintMinis() {
+  const d = new Date();
+  const t = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const dt = `${DAYS[d.getDay()]} ${d.getDate()} ${MONS[d.getMonth()]}`;
+  $('#minis').innerHTML = `<div class="mini-c eye"><span class="meye">${MINI_EYE}</span><div><div class="tm">${t}</div><div class="dt">${dt}</div></div></div>
+    <div class="mini-c tail"><div class="row"><span class="tm">${t}</span><span class="mtail">${MINI_TAIL}</span></div><div class="dt">${dt}</div></div>
+    <div class="mini-c line"><span class="tm">${t}</span><span class="paw"></span><span class="dt">${dt}</span></div>`;
+}
+paintMinis();
+setInterval(() => { if (new Date().getSeconds() === 0) paintMinis(); }, 1000);
+addEventListener('pointermove', (e) => {
+  const eye = $('.meye');
+  if (!eye) return;
+  const r = eye.getBoundingClientRect();
+  if (r.bottom < -300 || r.top > innerHeight + 300) return;
+  const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 320);
+  eye.querySelector('.look').style.transform = `translate(${((dx / d) * 6 * k).toFixed(1)}px, ${((dy / d) * 2.6 * k).toFixed(1)}px)`;
+}, { passive: true });
+
+// ------------------------------------------------------------------ rain on the wallpaper
+
+(function rain() {
+  const c = $('#rain');
+  if (!c || calm) return;
+  const g = c.getContext('2d');
+  let drops = [];
+  const size = () => {
+    const r = c.getBoundingClientRect();
+    c.width = Math.max(1, Math.round(r.width)); c.height = Math.max(1, Math.round(r.height));
+    drops = Array.from({ length: Math.round(c.width * c.height / 2600) }, () => ({ x: Math.random() * c.width, y: Math.random() * c.height, z: Math.random() }));
+  };
+  size(); addEventListener('resize', size);
+  let last = performance.now();
+  const tick = (now) => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const b = c.getBoundingClientRect();
+    if (b.bottom > 0 && b.top < innerHeight) {
+      if (!drops.length) size();
+      g.clearRect(0, 0, c.width, c.height);
+      g.strokeStyle = 'rgba(200,215,250,.3)'; g.lineWidth = 1; g.beginPath();
+      for (const d of drops) {
+        const sp = 420 + d.z * 600;
+        d.y += sp * dt; d.x += sp * dt * 0.1;
+        if (d.y > c.height) { d.y -= c.height + 30; d.x = Math.random() * c.width * 1.2 - c.width * 0.1; }
+        const len = 7 + d.z * 16;
+        g.moveTo(d.x, d.y); g.lineTo(d.x - len * 0.1, d.y - len);
+      }
+      g.stroke();
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})();
+
+// ------------------------------------------------------------------ the switcher's paws
+
+const sw = $('#swpanel');
+const swSec = $('#switch');
+const WINS = [['Browser', 'News: the cats are back', '#4285F4'], ['Notes', 'Ideas for Friday', '#8E6CFF'], ['Chat', 'Team · 3 new', '#5865F2'], ['Music', 'Neon Whiskers', '#1DB954'], ['Sketch', 'poster-v3', '#F2546B']];
+sw.innerHTML = `<div class="hd"><b>Your windows</b><i title="Show the desktop"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/></svg></i><i title="Cat Finder"><svg viewBox="0 0 24 24"><path d="M3 8.2a2 2 0 0 1 2-2h1.3l1.4-3.3 1.8 3.3h1.4l1.4-3.3 1.8 3.3H19a2 2 0 0 1 2 2v9.3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></i></div>`
+  + WINS.map(([a, t, c]) => `<div class="row"><i style="background:${c}"></i><span>${a}<small>${t}</small></span></div>`).join('');
+let swTimer = 0;
+for (const p of swSec.querySelectorAll('.peek')) {
+  p.addEventListener('pointerenter', () => {
+    clearTimeout(swTimer);
+    const at = p.dataset.at;
+    sw.style.left = at.endsWith('l') ? '20px' : 'auto';
+    sw.style.right = at.endsWith('r') ? '20px' : 'auto';
+    sw.style.top = at.startsWith('t') ? '44px' : 'auto';
+    sw.style.bottom = at.startsWith('b') ? '44px' : 'auto';
+    sw.style.transformOrigin = `${at.startsWith('t') ? 'top' : 'bottom'} ${at.endsWith('l') ? 'left' : 'right'}`;
+    sw.classList.add('on');
+    mew(1.1, 0.2);
+  });
+  p.addEventListener('pointerleave', () => { swTimer = setTimeout(() => sw.classList.remove('on'), 500); });
+}
+sw.addEventListener('pointerenter', () => clearTimeout(swTimer));
+sw.addEventListener('pointerleave', () => { swTimer = setTimeout(() => sw.classList.remove('on'), 300); });

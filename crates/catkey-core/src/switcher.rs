@@ -37,6 +37,23 @@ pub fn is_spot(spot: &str) -> bool {
     SPOTS.contains(&spot)
 }
 
+/// The spots in a setting: one ("top-left") or several, comma-separated
+/// ("top-left,bottom-right"), in order, each once.
+pub fn spot_list(spots: &str) -> Vec<&str> {
+    let mut out: Vec<&str> = Vec::new();
+    for s in spots.split(',').map(str::trim) {
+        if is_spot(s) && !out.contains(&s) {
+            out.push(s);
+        }
+    }
+    out
+}
+
+/// Which of `spots` the pointer is resting in, if any.
+pub fn spot_at<'a>(spots: &'a str, screen: Rect, px: f64, py: f64, tol: f64) -> Option<&'a str> {
+    spot_list(spots).into_iter().find(|s| in_spot(s, screen, px, py, tol))
+}
+
 /// Is the pointer at (`px`, `py`) in `spot` of `screen`? `tol` is how near the very edge
 /// counts. Edge spots only count in the middle half of that edge, so the corners, the
 /// scroll bars' ends and the browser tabs stay free.
@@ -159,6 +176,17 @@ pub fn short_title(title: &str, app: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn several_spots_at_once() {
+        let scr = Rect::new(0.0, 0.0, 1000.0, 800.0);
+        assert_eq!(spot_list("top-left, bottom-right,nowhere,top-left"), vec!["top-left", "bottom-right"]);
+        assert_eq!(spot_at("top-left,bottom-right", scr, 999.0, 799.0, 2.0), Some("bottom-right"));
+        assert_eq!(spot_at("top-left,bottom-right", scr, 0.0, 0.0, 2.0), Some("top-left"));
+        assert_eq!(spot_at("top-left,bottom-right", scr, 500.0, 0.0, 2.0), None);
+        assert_eq!(spot_at("top", scr, 500.0, 0.0, 2.0), Some("top"));
+    }
+
     use super::*;
 
     const SCREEN: Rect = Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1080.0 };

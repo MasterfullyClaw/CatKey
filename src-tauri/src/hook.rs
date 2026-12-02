@@ -803,8 +803,15 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
 /// The Cat Taskbar's Start: the Windows key pressed and let go on its own opens Cat Start
 /// instead of Windows' Start (a combo like Win+E still goes to Windows).
 pub static WIN_START: AtomicBool = AtomicBool::new(false);
+/// The Cat Taskbar's Windows key + 1, 2 … 0: its apps in order (Windows' own taskbar is
+/// hidden, so its Win+number would open what's pinned there instead).
+pub static WIN_NUMBERS: AtomicBool = AtomicBool::new(false);
 static WIN_HELD: AtomicBool = AtomicBool::new(false);
 static WIN_ALONE: AtomicBool = AtomicBool::new(false);
+/// A Win+number was ours: the Windows key's release mustn't open Start.
+static WIN_ATE: AtomicBool = AtomicBool::new(false);
+/// Which number keys went down with the Windows key (their releases are ours too).
+static WIN_DIGITS: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
 
 unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
     CTX.with(|c| {
@@ -862,15 +869,36 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
                 if ev.down {
                     if !WIN_HELD.swap(true, Ordering::SeqCst) {
                         WIN_ALONE.store(true, Ordering::SeqCst);
+                        WIN_ATE.store(false, Ordering::SeqCst);
                     }
                 } else {
                     WIN_HELD.store(false, Ordering::SeqCst);
+                    let ate = WIN_ATE.swap(false, Ordering::SeqCst);
                     if WIN_ALONE.swap(false, Ordering::SeqCst) && WIN_START.load(Ordering::SeqCst) && !swallow {
                         swallow = true;
                         lone_win.push(Out::Dummy);
                         lone_win.push(Out::Raw { vk: ev.vk, scan: ev.scan, extended: ev.extended, down: false });
                         crate::catstart::from_win_key();
+                    } else if ate && !swallow {
+                        // Only our Win+number went with it: no Start either.
+                        swallow = true;
+                        lone_win.push(Out::Dummy);
+                        lone_win.push(Out::Raw { vk: ev.vk, scan: ev.scan, extended: ev.extended, down: false });
                     }
+                }
+            } else if (0x30..=0x39).contains(&ev.vk) && WIN_NUMBERS.load(Ordering::SeqCst) && !swallow && ctx.engine.out.is_empty() {
+                let bit = 1u16 << (ev.vk - 0x30);
+                if ev.down && WIN_HELD.load(Ordering::SeqCst) {
+                    WIN_ALONE.store(false, Ordering::SeqCst);
+                    WIN_ATE.store(true, Ordering::SeqCst);
+                    swallow = true;
+                    if WIN_DIGITS.fetch_or(bit, Ordering::SeqCst) & bit == 0 {
+                        // 1 is the first app … 9 the ninth, 0 the tenth.
+                        let n = if ev.vk == 0x30 { 9 } else { (ev.vk - 0x31) as usize };
+                        crate::appdock::win_number(n);
+                    }
+                } else if !ev.down && WIN_DIGITS.fetch_and(!bit, Ordering::SeqCst) & bit != 0 {
+                    swallow = true;
                 }
             } else if ev.down {
                 WIN_ALONE.store(false, Ordering::SeqCst);
