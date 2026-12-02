@@ -385,6 +385,15 @@ pub struct AppDockSettings {
     /// In the taskbar's place, it slides away while the pointer isn't on it.
     #[serde(default)]
     pub autohide: bool,
+    /// Apps pinned in Cat Start, in order.
+    #[serde(default)]
+    pub start_pins: Vec<DockPin>,
+    /// Cat Start's first pins were put there once.
+    #[serde(default)]
+    pub start_seeded: bool,
+    /// In the taskbar's place, the Windows key (pressed alone) opens Cat Start.
+    #[serde(default = "yes")]
+    pub win_key: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -403,7 +412,7 @@ fn dock_hide() -> String {
 
 impl Default for AppDockSettings {
     fn default() -> Self {
-        Self { on: true, edge: dock_bottom(), pinned: Vec::new(), magnify: true, hide: dock_hide(), running: true, tiles: true, seeded: false, replace: true, autohide: false }
+        Self { on: true, edge: dock_bottom(), pinned: Vec::new(), magnify: true, hide: dock_hide(), running: true, tiles: true, seeded: false, replace: true, autohide: false, start_pins: Vec::new(), start_seeded: false, win_key: true }
     }
 }
 
@@ -1416,7 +1425,7 @@ mod tests {
     #[test]
     fn two_point_seven_has_the_cat_taskbar_and_the_cat_clock() {
         let d = Config::default().settings.app_dock;
-        assert!(d.replace && !d.autohide);
+        assert!(d.replace && !d.autohide && d.win_key && d.start_pins.is_empty() && !d.start_seeded);
         assert_eq!(Config::default().settings.widgets.clock, "cat");
         // An older config gets both; a clock style someone picked stays theirs.
         let mut cfg: Config = serde_json::from_str(r#"{"version":8,"settings":{"appDock":{"on":true,"replace":false},"widgets":{"clock":"big"}}}"#).unwrap();

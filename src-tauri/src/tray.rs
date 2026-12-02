@@ -45,9 +45,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Cat Key", true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", pause_text, true, None::<&str>)?;
     let purr = MenuItem::with_id(app, "purr", purr_text(), true, None::<&str>)?;
+    let finder = MenuItem::with_id(app, "finder", "Cat Finder", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Cat Key", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &pause, &purr, &sep, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &finder, &pause, &purr, &sep, &quit])?;
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(icon)
         .tooltip(tip)
@@ -61,6 +62,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 let _ = tauri::Emitter::emit(app, "ck://purr", now);
                 refresh(app);
             }
+            "finder" => crate::finder::open(app, None),
             "quit" => app.exit(0),
             _ => {}
         })

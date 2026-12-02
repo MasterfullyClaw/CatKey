@@ -1,0 +1,344 @@
+// Cat Start: what the Cat Taskbar's Start button (and the Windows key alone) opens. A cat's
+// eye at the top that blinks and watches the pointer, a search box (type anywhere), your
+// pinned apps, recent files, every app A–Z, and power. Rust lists the apps and files, opens
+// them and puts the window above the taskbar; this page draws it all.
+
+import { Mascot } from './mascot.js';
+import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
+
+const T = window.__TAURI__;
+const MOCK = !T;
+const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__startMock?.(cmd, args) ?? null));
+const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : null);
+const $ = (s, el = document) => el.querySelector(s);
+
+const S = { pins: [], recent: [], apps: null, view: 'home', q: '', sel: 0, results: [], icons: new Map(), calm: false };
+const main = $('#main');
+const q = $('#q');
+const menu = $('#menu');
+const start = $('#start');
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'html') el.innerHTML = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+
+const ICON = {
+  chev: '<svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+  back: '<svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',
+  web: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M3 12h2.5M18.5 12H21M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>',
+  store: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>',
+  folder: '<svg viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
+  finder: '<svg viewBox="0 0 24 24"><path d="M3.5 8a2 2 0 0 1 2-2h1.2l1.2-3 1.6 3h1l1.2-3 1.6 3H18.5a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M9.5 13.5q2.5 2 5 0"/></svg>',
+  lock: '<svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  moon: '<svg class="i" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  out: '<svg class="i" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg>',
+  restart: '<svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg>',
+  power: '<svg class="i" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.6a8 8 0 1 0 11.4 0"/></svg>',
+  pin: '<svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 15v6"/></svg>',
+  unpin: '<svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 15v6M4 4l16 16"/></svg>',
+  dock: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="15" width="18" height="5" rx="2"/><path d="M7 15V9M12 15V6M17 15V11"/></svg>',
+  open: '<svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+};
+
+// ------------------------------------------------------------------ colours, sounds, the cat
+
+let avatar = null;
+function dress() {
+  let u = {};
+  try { u = JSON.parse(localStorage.getItem('catkey.ui.now') || 'null') || {}; } catch { /* defaults */ }
+  const v = u.vars || {};
+  for (const k of ['--ac', '--act', '--acs', '--glow']) if (v[k]) document.documentElement.style.setProperty(k, v[k]);
+  S.calm = !!u.calm;
+  document.documentElement.classList.toggle('calm', S.calm);
+  document.documentElement.classList.toggle('glass', (u.surface || 'black') !== 'black');
+  setSoundsEnabled(u.sounds !== false);
+  setSoundParts(u.soundParts || {});
+  setSoundVolume(u.soundVolume ?? 25);
+  $('#who').textContent = u.name || 'Mochi';
+  if (!avatar) avatar = new Mascot($('#avatar'), { size: 40, look: u.look || null });
+  else if (u.look) avatar.setLook(u.look);
+}
+dress();
+window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.now') dress(); });
+
+// ------------------------------------------------------------------ the eye
+
+const eye = $('#eye');
+const look = $('#look');
+const pupil = $('#pupil');
+(function fibers() {
+  const g = $('#fibers');
+  let d = '';
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2 + (i % 2) * 0.05;
+    const r0 = 6 + (i % 3), r1 = 22 + (i % 4);
+    d += `M${(60 + Math.cos(a) * r0).toFixed(1)} ${(32 + Math.sin(a) * r0).toFixed(1)} L${(60 + Math.cos(a) * r1).toFixed(1)} ${(32 + Math.sin(a) * r1).toFixed(1)} `;
+  }
+  g.innerHTML = `<path d="${d}"/>`;
+})();
+function blink(slow) {
+  if (S.calm) return;
+  eye.classList.remove('open');
+  eye.classList.add('shut');
+  setTimeout(() => { eye.classList.add('open'); eye.classList.remove('shut'); }, slow ? 420 : 130);
+}
+(function blinks() { setTimeout(() => { if (!document.hidden) blink(Math.random() < 0.15); blinks(); }, 3200 + Math.random() * 4200); })();
+document.addEventListener('pointermove', (e) => {
+  const r = eye.getBoundingClientRect();
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  const dx = e.clientX - cx, dy = e.clientY - cy;
+  const d = Math.hypot(dx, dy) || 1;
+  const k = Math.min(1, d / 260);
+  look.style.transform = `translate(${((dx / d) * 15 * k).toFixed(1)}px, ${((dy / d) * 7 * k).toFixed(1)}px)`;
+});
+// The pupil opens wide when you look at something, and to a slit when you're typing.
+function pupilTo(rx) { pupil.setAttribute('rx', String(rx)); }
+main.addEventListener('pointerover', (e) => { if (e.target.closest('.tile, .row, .best')) pupilTo(11); });
+main.addEventListener('pointerout', (e) => { if (e.target.closest('.tile, .row, .best')) pupilTo(4.2); });
+
+// ------------------------------------------------------------------ icons
+
+const SPECIAL = { 'ms-settings:': 'gear', 'ms-windows-store:': 'store', 'catkey:finder': 'finder' };
+function iconEl(path, name, dir) {
+  const box = h('span', { class: 'ic' });
+  if (SPECIAL[path]) { box.append(h('span', { class: 'ph', html: ICON[SPECIAL[path]] })); return box; }
+  if (dir) { box.append(h('span', { class: 'ph', html: ICON.folder })); return box; }
+  const key = (path || '').toLowerCase();
+  const got = S.icons.get(key);
+  if (got) { box.append(h('img', { src: got, alt: '' })); return box; }
+  const ph = h('span', { class: 'ph', text: (name || '?').trim().charAt(0).toUpperCase() });
+  box.append(ph);
+  if (got === undefined && path) {
+    S.icons.set(key, null);
+    invoke('appdock_icon', { path, window: null }).then((url) => {
+      if (!url) return;
+      S.icons.set(key, url);
+      for (const b of document.querySelectorAll(`[data-path="${CSS.escape(path)}"] .ic .ph`)) b.replaceWith(h('img', { src: url, alt: '' }));
+    }).catch(() => {});
+  }
+  return box;
+}
+
+const ago = (s) => (s < 60 ? 'Just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : s < 172800 ? 'Yesterday' : `${Math.round(s / 86400)} days ago`);
+const folderOf = (p) => p.replace(/[\\/][^\\/]*$/, '');
+
+// ------------------------------------------------------------------ the views
+
+function open(path) {
+  sounds.islandTab?.();
+  invoke('catstart_open', { path }).catch(() => {});
+}
+
+function tile(a) {
+  return h('button', { class: 'tile', type: 'button', 'data-path': a.path, title: a.name, onclick: () => open(a.path),
+    oncontextmenu: (e) => { e.preventDefault(); appMenu(a, e); } }, iconEl(a.path, a.name), h('span', { class: 'nm', text: a.name }));
+}
+function row(a, sub, opts = {}) {
+  return h('button', { class: `row${opts.sel ? ' sel' : ''}`, type: 'button', 'data-path': a.path, title: a.path, onclick: () => open(a.path),
+    oncontextmenu: opts.app ? (e) => { e.preventDefault(); appMenu(a, e); } : null },
+    iconEl(a.path, a.name, a.dir), h('span', { class: 'tx' }, h('b', { text: a.name }), sub ? h('span', { text: sub }) : null));
+}
+
+function home() {
+  const v = h('div', { class: 'view' });
+  v.append(h('div', { class: 'hd' }, h('b', { text: 'Pinned' }), h('button', { class: 'pill', type: 'button', html: `All apps ${ICON.chev}`, onclick: () => show('all') })));
+  if (S.pins.length) v.append(h('div', { class: 'grid' }, ...S.pins.slice(0, 18).map(tile)));
+  else v.append(h('div', { class: 'empty', text: 'Right-click any app in All apps to pin it here.' }));
+  v.append(h('div', { class: 'hd' }, h('b', { text: 'Recent' })));
+  if (S.recent.length) v.append(h('div', { class: 'recent' }, ...S.recent.slice(0, 6).map((f) => row(f, ago(f.ago)))));
+  else v.append(h('div', { class: 'empty', text: 'Files you open show up here.' }));
+  return v;
+}
+
+function allApps() {
+  const v = h('div', { class: 'view az' });
+  v.append(h('div', { class: 'hd' }, h('b', { text: 'All apps' }), h('button', { class: 'pill', type: 'button', html: `${ICON.back} Back`, onclick: () => show('home') })));
+  if (!S.apps) { v.append(h('div', { class: 'empty', text: 'Finding your apps…' })); loadApps(); return v; }
+  let letter = '';
+  for (const a of S.apps) {
+    const l = /[a-z]/i.test(a.name[0]) ? a.name[0].toUpperCase() : '#';
+    if (l !== letter) { letter = l; v.append(h('div', { class: 'letter', text: l })); }
+    v.append(row(a, '', { app: true }));
+  }
+  return v;
+}
+
+function score(name, term) {
+  const n = name.toLowerCase();
+  if (n === term) return 100;
+  if (n.startsWith(term)) return 80;
+  if (n.split(/[\s\-_.]+/).some((w) => w.startsWith(term))) return 60;
+  const initials = n.split(/[\s\-_.]+/).map((w) => w[0]).join('');
+  if (initials.startsWith(term)) return 50;
+  if (n.includes(term)) return 40;
+  return 0;
+}
+function search() {
+  const v = h('div', { class: 'view' });
+  const term = S.q.trim().toLowerCase();
+  const apps = (S.apps || []).map((a) => [score(a.name, term), a]).filter(([s]) => s > 0).sort((x, y) => y[0] - x[0] || x[1].name.localeCompare(y[1].name)).map(([, a]) => a);
+  const files = S.recent.filter((f) => f.name.toLowerCase().includes(term));
+  S.results = [...apps.slice(0, 7).map((a) => ({ kind: 'app', a })), ...files.slice(0, 4).map((a) => ({ kind: 'file', a })), { kind: 'web' }];
+  if (S.sel >= S.results.length) S.sel = 0;
+  let i = 0;
+  const first = S.results[0];
+  if (first?.kind === 'app') {
+    const a = first.a;
+    v.append(h('div', { class: 'hd' }, h('b', { text: 'Best match' })),
+      h('button', { class: `best${S.sel === 0 ? ' sel' : ''}`, type: 'button', 'data-path': a.path, onclick: () => open(a.path), oncontextmenu: (e) => { e.preventDefault(); appMenu(a, e); } },
+        iconEl(a.path, a.name), h('span', { class: 'tx' }, h('b', { text: a.name }), h('span', { text: 'App' })), h('span', { class: 'go', html: `Open ${ICON.open}` })));
+    i = 1;
+  }
+  const rest = S.results.slice(i);
+  const appsRest = rest.filter((r) => r.kind === 'app');
+  if (appsRest.length) {
+    v.append(h('div', { class: 'hd' }, h('b', { text: 'Apps' })));
+    for (const r of appsRest) v.append(row(r.a, '', { app: true, sel: S.results.indexOf(r) === S.sel }));
+  }
+  const filesRest = rest.filter((r) => r.kind === 'file');
+  if (filesRest.length) {
+    v.append(h('div', { class: 'hd' }, h('b', { text: 'Recent files' })));
+    for (const r of filesRest) v.append(row(r.a, folderOf(r.a.path), { sel: S.results.indexOf(r) === S.sel }));
+  }
+  v.append(h('div', { class: 'hd' }, h('b', { text: 'The web' })),
+    h('button', { class: `row${S.results.length - 1 === S.sel ? ' sel' : ''}`, type: 'button', onclick: web },
+      h('span', { class: 'ic' }, h('span', { class: 'ph', html: ICON.web })), h('span', { class: 'tx' }, h('b', { text: `Search the web for “${S.q.trim()}”` }), h('span', { text: 'In your browser' }))));
+  return v;
+}
+function web() { invoke('catstart_web', { q: S.q }).catch(() => {}); }
+
+function show(view) {
+  S.view = view;
+  closeMenu();
+  main.textContent = '';
+  main.append(view === 'all' ? allApps() : view === 'search' ? search() : home());
+  if (view !== 'search') main.scrollTop = 0;
+}
+
+async function loadApps(fresh) {
+  if (S.apps && !fresh) return;
+  S.apps = (await invoke('catstart_apps', { fresh: !!fresh }).catch(() => null)) || [];
+  if (S.view === 'all' || S.view === 'search') show(S.view);
+}
+
+// ------------------------------------------------------------------ typing, keys
+
+q.addEventListener('input', () => {
+  S.q = q.value;
+  S.sel = 0;
+  show(S.q.trim() ? 'search' : 'home');
+  pupilTo(S.q.trim() ? 2.6 : 4.2);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (!menu.hidden) { closeMenu(); return; }
+    if (S.q) { q.value = ''; S.q = ''; show('home'); return; }
+    if (S.view !== 'home') { show('home'); return; }
+    invoke('catstart_hide').catch(() => {});
+    return;
+  }
+  if (S.view === 'search') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      S.sel = (S.sel + (e.key === 'ArrowDown' ? 1 : -1) + S.results.length) % S.results.length;
+      show('search');
+      main.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.key === 'Enter') {
+      const r = S.results[S.sel];
+      if (!r || r.kind === 'web') web(); else open(r.a.path);
+      return;
+    }
+  }
+  // Type anywhere: it goes to the search box.
+  if (document.activeElement !== q && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) q.focus();
+});
+
+// ------------------------------------------------------------------ menus
+
+function placeMenu(x, y) {
+  menu.hidden = false;
+  const m = menu.getBoundingClientRect();
+  const r = start.getBoundingClientRect();
+  menu.style.left = `${Math.max(8, Math.min(r.width - m.width - 8, x - r.left))}px`;
+  menu.style.top = `${Math.max(8, Math.min(r.height - m.height - 8, y - r.top))}px`;
+}
+function fill(items) {
+  menu.textContent = '';
+  for (const it of items) {
+    if (!it) { menu.append(h('hr')); continue; }
+    const [ic, text, fn, cls] = it;
+    menu.append(h('button', { type: 'button', role: 'menuitem', class: cls || null, html: `${ICON[ic]}<span>${text}</span>`, onclick: () => { closeMenu(); fn(); } }));
+  }
+}
+function appMenu(a, e) {
+  const pinned = S.pins.some((p) => p.path.toLowerCase() === a.path.toLowerCase());
+  fill([
+    ['open', 'Open', () => open(a.path)],
+    pinned ? ['unpin', 'Unpin from Start', () => invoke('catstart_pin', { path: a.path, name: a.name, pin: false })]
+      : ['pin', 'Pin to Start', () => invoke('catstart_pin', { path: a.path, name: a.name, pin: true })],
+    /^[a-z]:\\/i.test(a.path) ? ['dock', 'Keep in the Cat Taskbar', () => invoke('appdock_pin', { path: a.path, name: a.name, pin: true })] : null,
+  ].filter((x) => x !== null));
+  placeMenu(e.clientX, e.clientY);
+}
+function closeMenu() { menu.hidden = true; $('#power').classList.remove('on'); }
+document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && !e.target.closest('#power')) closeMenu(); });
+
+$('#power').addEventListener('click', (e) => {
+  if (!menu.hidden) { closeMenu(); return; }
+  fill([
+    ['lock', 'Lock', () => invoke('catstart_power', { what: 'lock' })],
+    ['moon', 'Sleep', () => invoke('catstart_power', { what: 'sleep' })],
+    ['out', 'Sign out', () => invoke('catstart_power', { what: 'signout' })],
+    null,
+    ['restart', 'Restart', () => invoke('catstart_power', { what: 'restart' }), 'warn'],
+    ['power', 'Shut down', () => invoke('catstart_power', { what: 'shutdown' }), 'warn'],
+  ]);
+  const b = e.currentTarget.getBoundingClientRect();
+  menu.hidden = false;
+  const m = menu.getBoundingClientRect();
+  placeMenu(b.right - m.width, b.top - m.height - 8);
+  e.currentTarget.classList.add('on');
+});
+$('#files').addEventListener('click', () => open('catkey:finder'));
+$('#files').addEventListener('contextmenu', (e) => { e.preventDefault(); open('explorer.exe'); });
+$('#settings').addEventListener('click', () => open('ms-settings:'));
+$('#me').addEventListener('click', () => invoke('catstart_settings').catch(() => {}));
+
+// ------------------------------------------------------------------ opening and closing
+
+async function refresh() {
+  const info = await invoke('catstart_info').catch(() => null);
+  if (info) { S.pins = info.pins || []; S.recent = info.recent || []; }
+  if (S.view === 'home') show('home');
+}
+function opened() {
+  q.value = ''; S.q = ''; S.sel = 0;
+  show('home');
+  start.classList.remove('in'); void start.offsetWidth; start.classList.add('in');
+  eye.classList.remove('open'); eye.classList.add('shut');
+  setTimeout(() => { eye.classList.add('open'); eye.classList.remove('shut'); }, 180);
+  q.focus();
+  refresh();
+  loadApps();
+}
+window.addEventListener('blur', () => { if (!MOCK) setTimeout(() => { if (!document.hasFocus()) invoke('catstart_hide').catch(() => {}); }, 60); });
+
+listen('ck://catstart-open', opened);
+listen('ck://catstart-pins', (e) => { S.pins = e.payload || []; if (S.view === 'home') show('home'); });
+opened();
+
+if (MOCK) window.__start = { S, show, opened, blink };

@@ -800,6 +800,12 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
     CallNextHookEx(null_mut(), code, wparam, lparam)
 }
 
+/// The Cat Taskbar's Start: the Windows key pressed and let go on its own opens Cat Start
+/// instead of Windows' Start (a combo like Win+E still goes to Windows).
+pub static WIN_START: AtomicBool = AtomicBool::new(false);
+static WIN_HELD: AtomicBool = AtomicBool::new(false);
+static WIN_ALONE: AtomicBool = AtomicBool::new(false);
+
 unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
     CTX.with(|c| {
         let Ok(mut g) = c.try_borrow_mut() else { return false };
@@ -848,6 +854,28 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
             count_tracked(ctx, &ev);
             coach_keys(ctx, &ev, fresh);
         }
+        // A lone Windows key: tap the unassigned key while it's still held (so Windows doesn't
+        // open its Start), let it go, and open Cat Start.
+        let mut lone_win: Vec<Out> = Vec::new();
+        if !really_injected {
+            if ev.vk == 0x5B || ev.vk == 0x5C {
+                if ev.down {
+                    if !WIN_HELD.swap(true, Ordering::SeqCst) {
+                        WIN_ALONE.store(true, Ordering::SeqCst);
+                    }
+                } else {
+                    WIN_HELD.store(false, Ordering::SeqCst);
+                    if WIN_ALONE.swap(false, Ordering::SeqCst) && WIN_START.load(Ordering::SeqCst) && !swallow {
+                        swallow = true;
+                        lone_win.push(Out::Dummy);
+                        lone_win.push(Out::Raw { vk: ev.vk, scan: ev.scan, extended: ev.extended, down: false });
+                        crate::catstart::from_win_key();
+                    }
+                }
+            } else if ev.down {
+                WIN_ALONE.store(false, Ordering::SeqCst);
+            }
+        }
         let mut deferred = false;
         let mut sends: Vec<Out> = Vec::new();
         if !swallow && !ev.injected && sending() {
@@ -860,6 +888,7 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
         }
         sends.extend_from_slice(&ctx.engine.out);
         ctx.engine.out.clear();
+        sends.extend(lone_win);
         enqueue(&sends);
         if logging {
             let src = if really_injected {

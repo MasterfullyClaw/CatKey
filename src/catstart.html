@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cat Start</title>
+<link rel="stylesheet" href="catstart.css">
+</head>
+<body>
+<div class="start" id="start" role="dialog" aria-label="Cat Start">
+  <header class="top">
+    <div class="eye" id="eye" aria-hidden="true">
+      <svg viewBox="0 0 120 64">
+        <defs>
+          <radialGradient id="ir" cx="50%" cy="46%" r="58%">
+            <stop offset="0" style="stop-color: var(--irl)"/>
+            <stop offset=".45" style="stop-color: var(--ac)"/>
+            <stop offset=".86" style="stop-color: var(--ird)"/>
+            <stop offset="1" stop-color="#140810"/>
+          </radialGradient>
+          <radialGradient id="pu" cx="50%" cy="50%" r="50%"><stop offset=".7" stop-color="#020203"/><stop offset="1" stop-color="#020203" stop-opacity="0"/></radialGradient>
+          <clipPath id="almond"><path d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z"/></clipPath>
+        </defs>
+        <path class="white" d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z"/>
+        <g clip-path="url(#almond)">
+          <g class="look" id="look">
+            <circle cx="60" cy="32" r="25" fill="url(#ir)"/>
+            <g class="fibers" id="fibers"></g>
+            <circle cx="60" cy="32" r="25" class="limbus"/>
+            <ellipse class="pupil" id="pupil" cx="60" cy="32" rx="4.2" ry="21" fill="url(#pu)"/>
+            <ellipse class="shine" cx="69" cy="20" rx="5.5" ry="4"/>
+            <circle class="shine sm" cx="51" cy="42" r="1.8"/>
+          </g>
+          <path class="lid up" d="M0 -40 H120 V32 C96 6 24 6 0 32 Z"/>
+          <path class="lid dn" d="M0 104 H120 V32 C96 58 24 58 0 32 Z"/>
+        </g>
+        <path class="rim" d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z"/>
+      </svg>
+    </div>
+    <label class="find">
+      <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input id="q" type="text" placeholder="Search apps, files and the web" autocomplete="off" spellcheck="false" aria-label="Search">
+    </label>
+  </header>
+  <main class="views" id="main"></main>
+  <footer class="foot">
+    <button class="me" id="me" type="button" title="Cat Key"><span class="avatar" id="avatar"></span><span class="who"><b id="who">Mochi</b><span>Cat Key</span></span></button>
+    <div class="acts">
+      <button class="act" id="files" type="button" title="Cat Finder (right-click: File Explorer)"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg></button>
+      <button class="act" id="settings" type="button" title="Windows settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg></button>
+      <button class="act" id="power" type="button" title="Power"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.6a8 8 0 1 0 11.4 0"/></svg></button>
+    </div>
+  </footer>
+  <div class="menu" id="menu" role="menu" hidden></div>
+</div>
+<script type="module" src="catstart.js"></script>
+</body>
+</html>

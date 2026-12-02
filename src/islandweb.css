@@ -1,0 +1,40 @@
+/* The phone that drops from the Cat Island: black, rounded, with cat ears. The page itself
+   is a second window laid over the screen area. */
+@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+:root { --ac: #FF8CC6; --act: #FFC6E2; --acs: rgba(255,140,198,.16); --glow: rgba(255,140,198,.35);
+  --line: rgba(255,255,255,.09); --tx: #F5F5F6; --mu: #9B9BA3; --s2: #17171A; --ease: cubic-bezier(.22,1,.36,1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; cursor: default;
+  font: 500 13px/1.3 Geist, 'Segoe UI', system-ui, sans-serif; color: var(--tx); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+input { font: inherit; color: inherit; }
+:focus { outline: none; }
+svg.i { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.phone { position: absolute; inset: 24px 0 0 0; border-radius: 40px; background: #000; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.12), inset 0 0 0 5px #0a0a0c, 0 0 0 1px rgba(0,0,0,.6); }
+.phone.in { animation: drop .45s var(--ease) both; }
+@keyframes drop { from { opacity: 0; transform: translateY(-40px) scale(.94); } }
+.ear { position: absolute; top: 0; width: 34px; height: 22px; background: #000; clip-path: polygon(0 100%, 42% 0, 100% 100%); }
+.ear::after { content: ''; position: absolute; inset: 8px 10px 0; background: var(--ac); opacity: .45; clip-path: polygon(0 100%, 42% 0, 100% 100%); }
+.ear.l { left: 40px; transform: translateY(-14px) rotate(-10deg); }
+.ear.r { right: 40px; transform: translateY(-14px) rotate(10deg) scaleX(-1); }
+
+.top { position: absolute; left: 12px; right: 12px; top: 10px; height: 46px; display: flex; align-items: center; gap: 8px; }
+.addr { flex: 1; min-width: 0; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 19px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--line); }
+.addr:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ac) 65%, transparent); }
+.addr .lock { width: 14px; height: 14px; color: var(--mu); flex: none; }
+.addr input { flex: 1; min-width: 0; border: 0; background: none; font-size: 13px; text-align: center; }
+.addr input:focus { text-align: left; }
+.addr button, .close { width: 30px; height: 30px; flex: none; border-radius: 15px; display: flex; align-items: center; justify-content: center; color: var(--mu); }
+.addr button:hover, .close:hover { background: rgba(255,255,255,.08); color: var(--tx); }
+.close { width: 38px; height: 38px; border-radius: 19px; background: var(--s2); box-shadow: inset 0 0 0 1px var(--line); }
+.bar { position: absolute; left: 14px; right: 14px; bottom: -6px; height: 2px; border-radius: 1px; overflow: hidden; opacity: 0; transition: opacity .3s; }
+.bar.on { opacity: 1; }
+.bar i { display: block; height: 100%; width: 40%; background: var(--ac); border-radius: 1px; animation: slide 1.1s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+.screen { position: absolute; left: 12px; right: 12px; top: 64px; bottom: 62px; border-radius: 10px; background: #0b0b0d; display: flex; align-items: center; justify-content: center; }
+.loading { color: var(--mu); font-size: 12px; }
+.nav { position: absolute; left: 18px; right: 18px; bottom: 10px; height: 44px; display: flex; align-items: center; justify-content: space-around; }
+.nav button { width: 44px; height: 40px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: var(--tx); transition: background .15s; }
+.nav button:hover { background: rgba(255,255,255,.07); }
+.nav .paw svg { width: 22px; height: 20px; fill: var(--ac); filter: drop-shadow(0 0 6px var(--glow)); }

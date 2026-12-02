@@ -409,6 +409,7 @@ async function boot() {
   listen('ck://appdock', (e) => take(e.payload));
   listen('ck://appdock-settings', (e) => take({ settings: e.payload }));
   listen('ck://media', (e) => { S.media = e.payload || null; renderTiles(); });
+  listen('ck://catstart', (e) => startBtn.classList.toggle('open', !!e.payload));
   listen('ck://timer', (e) => { S.timer = e.payload || null; renderTiles(); });
 }
 boot();

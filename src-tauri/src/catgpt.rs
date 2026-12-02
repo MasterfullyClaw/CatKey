@@ -1247,6 +1247,28 @@ pub fn ci_test() {
     std::thread::sleep(Duration::from_secs(8));
     crate::log(&format!("catgpt: wallpaper shown {}", vis("wallpaper")));
     ci_picture("wallpaper");
+    // 2.8: Cat Start over the wallpaper, then Cat Finder, the island's control centre and the web.
+    crate::catstart::toggle();
+    std::thread::sleep(Duration::from_secs(4));
+    crate::log(&format!("catgpt: cat start shown {}", vis("catstart")));
+    ci_picture("catstart");
+    if let Some(a) = app() {
+        crate::catstart::catstart_hide(a.clone());
+        crate::finder::open(&a, None);
+        std::thread::sleep(Duration::from_secs(4));
+        crate::log(&format!("catgpt: cat finder shown {}", vis("finder")));
+        ci_picture("finder");
+        let c = crate::control::all();
+        crate::log(&format!("catgpt: controls volume {:?} muted {} brightness {:?} wifi {:?} bluetooth {:?}", c.volume, c.muted, c.brightness, c.wifi, c.bluetooth));
+        if let Some(f) = a.get_webview_window("finder") {
+            let _ = f.close();
+        }
+        crate::islandweb::open(&a, Some("https://en.m.wikipedia.org/wiki/Cat".into()));
+        std::thread::sleep(Duration::from_secs(6));
+        crate::log(&format!("catgpt: island web shown {} page {}", vis("islandweb"), vis("islandpage")));
+        ci_picture("islandweb");
+        crate::islandweb::close(&a);
+    }
     if let Some(m) = &main {
         let _ = m.unminimize();
     }

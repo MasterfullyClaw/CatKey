@@ -1,0 +1,484 @@
+//! Cat Finder: Cat Key's own file browser, in black with cat icons. Your places and drives
+//! on the left, the folder in the middle (a grid with picture thumbnails, or a list), a path
+//! bar you can click through, and a status bar. Open, copy, cut, paste (with Explorer and
+//! Finder too: it's the same clipboard), rename, new folder, and delete to the Recycle Bin
+//! (the Trash on a Mac). On Windows, copying and moving go through Windows' own file
+//! operations, so you get its progress window and its "replace or skip" questions.
+
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Entry {
+    pub name: String,
+    pub path: String,
+    pub dir: bool,
+    pub size: u64,
+    /// Seconds since 1970.
+    pub modified: u64,
+    pub ext: String,
+    pub hidden: bool,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Listing {
+    pub path: String,
+    pub parent: Option<String>,
+    pub entries: Vec<Entry>,
+    /// Free and total bytes on the drive it's on.
+    pub free: u64,
+    pub total: u64,
+}
+
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Place {
+    pub id: String,
+    pub label: String,
+    pub path: String,
+    pub free: u64,
+    pub total: u64,
+}
+
+fn home() -> PathBuf {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
+}
+
+/// Free and total bytes of the drive a path is on.
+fn space(path: &Path) -> (u64, u64) {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+        let w = crate::win::wide(&path.to_string_lossy());
+        let (mut free, mut total, mut all_free) = (0u64, 0u64, 0u64);
+        if GetDiskFreeSpaceExW(w.as_ptr(), &mut free, &mut total, &mut all_free) != 0 {
+            return (free, total);
+        }
+        (0, 0)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        (0, 0)
+    }
+}
+
+fn is_hidden(name: &str, md: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        let a = md.file_attributes();
+        let _ = name;
+        a & 0x2 != 0 || a & 0x4 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = md;
+        name.starts_with('.')
+    }
+}
+
+fn list(path: &str) -> Result<Listing, String> {
+    let p = if path.is_empty() { home() } else { PathBuf::from(path) };
+    let rd = std::fs::read_dir(&p).map_err(|e| match e.kind() {
+        std::io::ErrorKind::PermissionDenied => "Cat Key isn't allowed to look in there.".to_string(),
+        std::io::ErrorKind::NotFound => "That folder isn't there any more.".to_string(),
+        _ => format!("Couldn't open it: {e}"),
+    })?;
+    let mut entries = Vec::new();
+    for e in rd.flatten().take(20_000) {
+        let name = e.file_name().to_string_lossy().to_string();
+        let Ok(md) = e.metadata() else { continue };
+        let dir = md.is_dir();
+        let ext = if dir { String::new() } else { Path::new(&name).extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default() };
+        let modified = md.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+        entries.push(Entry { hidden: is_hidden(&name, &md), name, path: e.path().to_string_lossy().to_string(), dir, size: if dir { 0 } else { md.len() }, modified, ext });
+    }
+    let (free, total) = space(&p);
+    Ok(Listing { path: p.to_string_lossy().to_string(), parent: p.parent().map(|x| x.to_string_lossy().to_string()), entries, free, total })
+}
+
+fn places() -> Vec<Place> {
+    let h = home();
+    let mut out = vec![Place { id: "home".into(), label: "Home".into(), path: h.to_string_lossy().to_string(), free: 0, total: 0 }];
+    for (id, label, sub) in [("desktop", "Desktop", "Desktop"), ("documents", "Documents", "Documents"), ("downloads", "Downloads", "Downloads"), ("pictures", "Pictures", "Pictures"), ("music", "Music", "Music"), ("videos", "Videos", if cfg!(windows) { "Videos" } else { "Movies" })] {
+        let p = h.join(sub);
+        if p.is_dir() {
+            out.push(Place { id: id.into(), label: label.into(), path: p.to_string_lossy().to_string(), free: 0, total: 0 });
+        }
+    }
+    #[cfg(windows)]
+    unsafe {
+        let mask = windows_sys::Win32::Storage::FileSystem::GetLogicalDrives();
+        for i in 0..26u32 {
+            if mask & (1 << i) == 0 {
+                continue;
+            }
+            let root = format!("{}:\\", (b'A' + i as u8) as char);
+            let w = crate::win::wide(&root);
+            let kind = windows_sys::Win32::Storage::FileSystem::GetDriveTypeW(w.as_ptr());
+            // removable 2, fixed 3, remote 4, cd 5, ram 6
+            if !(2..=4).contains(&kind) {
+                continue;
+            }
+            let (free, total) = space(Path::new(&root));
+            if total == 0 {
+                continue;
+            }
+            let mut name = [0u16; 128];
+            let label = if windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW(w.as_ptr(), name.as_mut_ptr(), 128, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut(), 0) != 0 {
+                let n = String::from_utf16_lossy(&name[..name.iter().position(|c| *c == 0).unwrap_or(0)]);
+                if n.is_empty() { format!("Local disk ({})", &root[..2]) } else { format!("{n} ({})", &root[..2]) }
+            } else {
+                root[..2].to_string()
+            };
+            out.push(Place { id: if kind == 2 { "usb".into() } else if kind == 4 { "net".into() } else { "drive".into() }, label, path: root, free, total });
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        out.push(Place { id: "drive".into(), label: "Macintosh HD".into(), path: "/".into(), free: 0, total: 0 });
+        if let Ok(rd) = std::fs::read_dir("/Volumes") {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if name != "Macintosh HD" {
+                    out.push(Place { id: "usb".into(), label: name, path: e.path().to_string_lossy().to_string(), free: 0, total: 0 });
+                }
+            }
+        }
+    }
+    out
+}
+
+// ------------------------------------------------------------------ file operations
+
+/// Copy or move files into a folder (Windows: its own copy, with progress and questions).
+fn transfer(app: &AppHandle, from: &[String], to: &str, mv: bool) -> Result<(), String> {
+    if from.is_empty() {
+        return Ok(());
+    }
+    #[cfg(windows)]
+    {
+        let hwnd = app.get_webview_window("finder").and_then(|w| w.hwnd().ok()).map(|h| h.0 as windows_sys::Win32::Foundation::HWND).unwrap_or(std::ptr::null_mut());
+        // Into the folder they're already in: copies get "- Copy" names, like Explorer.
+        let same = from.iter().all(|f| Path::new(f).parent().map(|p| p == Path::new(to)).unwrap_or(false));
+        if mv && same {
+            return Ok(());
+        }
+        shell_op(hwnd, if mv { 1 } else { 2 }, from, Some(to), if same { 0x0008 } else { 0 })
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        for f in from {
+            let src = Path::new(f);
+            let name = src.file_name().ok_or("bad name")?;
+            let mut dst = Path::new(to).join(name);
+            if dst == src {
+                if mv {
+                    continue;
+                }
+                dst = unique(&dst);
+            } else if dst.exists() {
+                dst = unique(&dst);
+            }
+            if mv {
+                if std::fs::rename(src, &dst).is_err() {
+                    copy_all(src, &dst).map_err(|e| e.to_string())?;
+                    if src.is_dir() { std::fs::remove_dir_all(src) } else { std::fs::remove_file(src) }.map_err(|e| e.to_string())?;
+                }
+            } else {
+                copy_all(src, &dst).map_err(|e| e.to_string())?;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(not(windows))]
+fn unique(p: &Path) -> PathBuf {
+    let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let ext = p.extension().map(|s| format!(".{}", s.to_string_lossy())).unwrap_or_default();
+    for i in 1..1000 {
+        let n = p.with_file_name(format!("{stem} copy{}{ext}", if i == 1 { String::new() } else { format!(" {i}") }));
+        if !n.exists() {
+            return n;
+        }
+    }
+    p.to_path_buf()
+}
+
+#[cfg(not(windows))]
+fn copy_all(src: &Path, dst: &Path) -> std::io::Result<()> {
+    if src.is_dir() {
+        std::fs::create_dir_all(dst)?;
+        for e in std::fs::read_dir(src)?.flatten() {
+            copy_all(&e.path(), &dst.join(e.file_name()))?;
+        }
+        Ok(())
+    } else {
+        std::fs::copy(src, dst).map(|_| ())
+    }
+}
+
+/// SHFileOperation: 1 move, 2 copy, 3 delete (with undo: to the Recycle Bin).
+#[cfg(windows)]
+fn shell_op(hwnd: windows_sys::Win32::Foundation::HWND, func: u32, from: &[String], to: Option<&str>, extra: u16) -> Result<(), String> {
+    use windows_sys::Win32::UI::Shell::{SHFileOperationW, SHFILEOPSTRUCTW};
+    let mut list: Vec<u16> = Vec::new();
+    for f in from {
+        list.extend(f.encode_utf16());
+        list.push(0);
+    }
+    list.push(0);
+    let to_w: Option<Vec<u16>> = to.map(|t| t.encode_utf16().chain([0, 0]).collect());
+    const FOF_ALLOWUNDO: u16 = 0x0040;
+    const FOF_NOCONFIRMMKDIR: u16 = 0x0200;
+    const FOF_NOCONFIRMATION: u16 = 0x0010;
+    let flags = FOF_ALLOWUNDO | FOF_NOCONFIRMMKDIR | extra | if func == 3 { FOF_NOCONFIRMATION } else { 0 };
+    let mut op: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() };
+    op.hwnd = hwnd;
+    op.wFunc = func;
+    op.pFrom = list.as_ptr();
+    op.pTo = to_w.as_ref().map(|t| t.as_ptr()).unwrap_or(std::ptr::null());
+    op.fFlags = flags;
+    let r = unsafe { SHFileOperationW(&mut op) };
+    if r != 0 && r != 0x4C7 {
+        return Err(format!("Windows couldn't finish that (error {r:#x})."));
+    }
+    Ok(())
+}
+
+fn trash(app: &AppHandle, paths: &[String]) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        let hwnd = app.get_webview_window("finder").and_then(|w| w.hwnd().ok()).map(|h| h.0 as windows_sys::Win32::Foundation::HWND).unwrap_or(std::ptr::null_mut());
+        shell_op(hwnd, 3, paths, None, 0)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        let bin = home().join(".Trash");
+        for p in paths {
+            let src = Path::new(p);
+            let mut dst = bin.join(src.file_name().ok_or("bad name")?);
+            if dst.exists() {
+                dst = unique(&dst);
+            }
+            std::fs::rename(src, &dst).map_err(|e| format!("Couldn't move it to the Trash: {e}"))?;
+        }
+        Ok(())
+    }
+}
+
+// ------------------------------------------------------------------ the window
+
+/// Open Cat Finder (at `path`, or where it was).
+pub fn open(app: &AppHandle, path: Option<String>) {
+    if let Some(w) = app.get_webview_window("finder") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        if let Some(p) = path {
+            let _ = app.emit_to("finder", "ck://finder-go", p);
+        }
+        return;
+    }
+    let url = match &path {
+        Some(p) => format!("finder.html?at={}", urlencode(p)),
+        None => "finder.html".into(),
+    };
+    let b = WebviewWindowBuilder::new(app, "finder", WebviewUrl::App(url.into()))
+        .title("Cat Finder")
+        .inner_size(1120.0, 720.0)
+        .min_inner_size(640.0, 420.0)
+        .decorations(false)
+        .shadow(true)
+        .resizable(true)
+        .center()
+        .visible(true)
+        .focused(true);
+    #[cfg(windows)]
+    let b = b.disable_drag_drop_handler();
+    if let Err(e) = b.build() {
+        crate::log(&format!("cat finder window: {e}"));
+    }
+}
+
+fn urlencode(s: &str) -> String {
+    s.bytes().map(|b| match b {
+        b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+        _ => format!("%{b:02X}"),
+    }).collect()
+}
+
+// ------------------------------------------------------------------ commands
+
+#[tauri::command]
+pub fn finder_open(app: AppHandle, path: Option<String>) {
+    open(&app, path);
+}
+
+#[tauri::command]
+pub async fn finder_list(path: String) -> Result<Listing, String> {
+    tauri::async_runtime::spawn_blocking(move || list(&path)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn finder_places() -> Vec<Place> {
+    tauri::async_runtime::spawn_blocking(places).await.unwrap_or_default()
+}
+
+/// Open a file with its usual app (a folder: Cat Finder goes there itself).
+#[tauri::command]
+pub fn finder_launch(path: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        crate::win::launch(&path, "")
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(&path).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+}
+
+/// Show it in Windows' File Explorer (or the Mac's Finder).
+#[tauri::command]
+pub fn finder_reveal(path: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        crate::win::reveal_path(&path)
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg("-R").arg(&path).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+}
+
+/// Copy or cut: onto the clipboard, the way Explorer does it, so you can paste anywhere.
+#[tauri::command]
+pub fn finder_copy(paths: Vec<String>, cut: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        if crate::win::clipboard_write_files(&paths, cut) { Ok(()) } else { Err("The clipboard is busy; try again.".into()) }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // A Mac has no "cut" for files on the clipboard: Cat Finder remembers it itself.
+        *MAC_CUT.lock().unwrap() = if cut { paths.clone() } else { Vec::new() };
+        crate::win::clipboard_write_files(&paths, cut).then_some(()).ok_or_else(|| "The clipboard is busy; try again.".to_string())
+    }
+}
+
+#[cfg(target_os = "macos")]
+static MAC_CUT: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// Paste what's on the clipboard (copied or cut, here or in Explorer) into `to`.
+#[tauri::command]
+pub async fn finder_paste(app: AppHandle, to: String) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        let (files, cut) = crate::win::clipboard_files().ok_or("There are no files on the clipboard.")?;
+        #[cfg(target_os = "macos")]
+        let (files, cut) = {
+            let files = crate::win::clipboard_read().map(|c| c.files).filter(|f| !f.is_empty()).ok_or("There are no files on the clipboard.")?;
+            let mut was_cut = MAC_CUT.lock().unwrap();
+            let cut = !was_cut.is_empty() && *was_cut == files;
+            if cut {
+                was_cut.clear();
+            }
+            (files, cut)
+        };
+        transfer(&app, &files, &to, cut)?;
+        #[cfg(windows)]
+        if cut {
+            crate::win::clipboard_write_text("");
+        }
+        Ok(files.len())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Move files here (dragged from one folder of Cat Finder to another).
+#[tauri::command]
+pub async fn finder_move(app: AppHandle, paths: Vec<String>, to: String, copy: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || transfer(&app, &paths, &to, !copy)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn finder_delete(app: AppHandle, paths: Vec<String>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || trash(&app, &paths)).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn finder_rename(path: String, name: String) -> Result<String, String> {
+    let name = name.trim();
+    if name.is_empty() || name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']) {
+        return Err("A name can't have / \\ : * ? \" < > or | in it.".into());
+    }
+    let src = Path::new(&path);
+    let dst = src.with_file_name(name);
+    if dst.exists() && dst.to_string_lossy().to_lowercase() != path.to_lowercase() {
+        return Err("Something here already has that name.".into());
+    }
+    std::fs::rename(src, &dst).map_err(|e| format!("Couldn't rename it: {e}"))?;
+    Ok(dst.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn finder_new_folder(at: String) -> Result<String, String> {
+    let base = Path::new(&at);
+    for i in 1..1000 {
+        let p = base.join(if i == 1 { "New folder".to_string() } else { format!("New folder ({i})") });
+        if !p.exists() {
+            std::fs::create_dir(&p).map_err(|e| format!("Couldn't make a folder here: {e}"))?;
+            return Ok(p.to_string_lossy().to_string());
+        }
+    }
+    Err("Couldn't make a folder here.".into())
+}
+
+/// A picture's (or video's, or document's) thumbnail, as a PNG data URL.
+#[tauri::command]
+pub async fn finder_thumb(path: String, size: Option<u32>) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        #[cfg(windows)]
+        {
+            crate::win::thumbnail(&path, size.unwrap_or(128))
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (path, size);
+            None
+        }
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// The window's own buttons (its title bar is drawn by the page).
+#[tauri::command]
+pub fn finder_window(app: AppHandle, what: String) {
+    let Some(w) = app.get_webview_window("finder") else { return };
+    match what.as_str() {
+        "min" => {
+            let _ = w.minimize();
+        }
+        "max" => {
+            if w.is_maximized().unwrap_or(false) {
+                let _ = w.unmaximize();
+            } else {
+                let _ = w.maximize();
+            }
+        }
+        _ => {
+            let _ = w.close();
+        }
+    }
+}

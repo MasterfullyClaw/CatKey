@@ -19,7 +19,7 @@ use windows_sys::Win32::Foundation::{
 use windows_sys::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows_sys::Win32::Graphics::Gdi::{
     CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-    DIB_RGB_COLORS,
+    DIB_RGB_COLORS, HBITMAP,
 };
 use windows_sys::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
 use windows_sys::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
@@ -231,6 +231,25 @@ pub fn installed_apps() -> Vec<AppInfo> {
     }
     out.sort_by_key(|a| a.name.to_lowercase());
     out
+}
+
+/// Where a shortcut (.lnk) points: a file or folder's path, if it has one.
+pub fn shortcut_target(lnk: &Path) -> Option<String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::{Interface, PCWSTR};
+    use windows::Win32::System::Com::{CoCreateInstance, IPersistFile, CLSCTX_INPROC_SERVER, STGM_READ};
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+    ensure_com();
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        let file = link.cast::<IPersistFile>().ok()?;
+        let w: Vec<u16> = lnk.as_os_str().encode_wide().chain(Some(0)).collect();
+        file.Load(PCWSTR(w.as_ptr()), STGM_READ).ok()?;
+        let mut target = [0u16; 1024];
+        link.GetPath(&mut target, null_mut(), 0).ok()?;
+        let t = from_wide(&target);
+        (!t.is_empty()).then_some(t)
+    }
 }
 
 pub fn running_apps() -> Vec<AppInfo> {
@@ -1228,6 +1247,103 @@ pub fn clipboard_write_files(paths: &[String], cut: bool) -> bool {
         CloseClipboard();
         ok
     }
+}
+
+/// Files on the clipboard (copied here or in Explorer), and whether they were cut.
+pub fn clipboard_files() -> Option<(Vec<String>, bool)> {
+    use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, RegisterClipboardFormatW};
+    use windows_sys::Win32::System::Memory::{GlobalLock, GlobalUnlock};
+    use windows_sys::Win32::UI::Shell::DragQueryFileW;
+    const CF_HDROP: u32 = 15;
+    unsafe {
+        if IsClipboardFormatAvailable(CF_HDROP) == 0 || !open_clipboard() {
+            return None;
+        }
+        let mut files = Vec::new();
+        let h = GetClipboardData(CF_HDROP);
+        if !h.is_null() {
+            let n = DragQueryFileW(h as _, u32::MAX, null_mut(), 0);
+            for i in 0..n.min(5000) {
+                let len = DragQueryFileW(h as _, i, null_mut(), 0) as usize;
+                let mut buf = vec![0u16; len + 1];
+                DragQueryFileW(h as _, i, buf.as_mut_ptr(), buf.len() as u32);
+                files.push(String::from_utf16_lossy(&buf[..len]));
+            }
+        }
+        let mut cut = false;
+        let effect = RegisterClipboardFormatW(wide("Preferred DropEffect").as_ptr());
+        if effect != 0 && IsClipboardFormatAvailable(effect) != 0 {
+            let e = GetClipboardData(effect);
+            let p = if e.is_null() { null_mut() } else { GlobalLock(e as _) as *const u32 };
+            if !p.is_null() {
+                cut = *p & 2 != 0;
+                GlobalUnlock(e as _);
+            }
+        }
+        CloseClipboard();
+        (!files.is_empty()).then_some((files, cut))
+    }
+}
+
+/// A file's thumbnail from Windows (pictures, videos, documents…) as a PNG data URL.
+pub fn thumbnail(path: &str, size: u32) -> Option<String> {
+    use windows::core::HSTRING;
+    use windows::Win32::Foundation::SIZE;
+    use windows::Win32::UI::Shell::{IShellItemImageFactory, SHCreateItemFromParsingName, SIIGBF_BIGGERSIZEOK, SIIGBF_RESIZETOFIT, SIIGBF_THUMBNAILONLY};
+    ensure_com();
+    unsafe {
+        let item: IShellItemImageFactory = SHCreateItemFromParsingName(&HSTRING::from(path), None).ok()?;
+        let s = size.clamp(32, 256) as i32;
+        let bmp = item.GetImage(SIZE { cx: s, cy: s }, SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK | SIIGBF_THUMBNAILONLY).ok()?;
+        let png = hbitmap_to_png(bmp.0 as HBITMAP);
+        DeleteObject(bmp.0 as _);
+        png.map(|b| format!("data:image/png;base64,{}", base64(&b)))
+    }
+}
+
+/// A 32-bit bitmap (with alpha) as PNG bytes.
+unsafe fn hbitmap_to_png(bmp: HBITMAP) -> Option<Vec<u8>> {
+    let mut bm: BITMAP = zeroed();
+    GetObjectW(bmp, size_of::<BITMAP>() as i32, &mut bm as *mut _ as *mut c_void);
+    let (w, h) = (bm.bmWidth, bm.bmHeight);
+    if w <= 0 || h <= 0 || w > 1024 || h > 1024 {
+        return None;
+    }
+    let hdc = CreateCompatibleDC(null_mut());
+    let mut bi: BITMAPINFO = zeroed();
+    bi.bmiHeader.biSize = size_of::<BITMAPINFOHEADER>() as u32;
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    let mut px = vec![0u8; (w * h * 4) as usize];
+    let got = GetDIBits(hdc, bmp, 0, h as u32, px.as_mut_ptr() as *mut c_void, &mut bi, DIB_RGB_COLORS);
+    DeleteDC(hdc);
+    if got == 0 {
+        return None;
+    }
+    let opaque = !px.chunks_exact(4).any(|p| p[3] != 0);
+    for p in px.chunks_exact_mut(4) {
+        p.swap(0, 2);
+        if opaque {
+            p[3] = 255;
+        } else if p[3] > 0 && p[3] < 255 {
+            // un-premultiply
+            for c in 0..3 {
+                p[c] = ((p[c] as u32 * 255 + p[3] as u32 / 2) / p[3] as u32).min(255) as u8;
+            }
+        }
+    }
+    let mut out = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut out, w as u32, h as u32);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut wr = enc.write_header().ok()?;
+        wr.write_image_data(&px).ok()?;
+    }
+    Some(out)
 }
 
 /// Whether the (main) mouse button is down right now.

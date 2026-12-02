@@ -2523,7 +2523,7 @@ function islandSection() {
 }
 
 // ---- The Cat Dock: your apps in a bar along an edge of the screen (Windows)
-const appDockNow = () => ({ on: true, edge: 'bottom', pinned: [], magnify: true, hide: 'maximized', running: true, tiles: true, replace: true, autohide: false, ...(S.config.settings.appDock || {}) });
+const appDockNow = () => ({ on: true, edge: 'bottom', pinned: [], magnify: true, hide: 'maximized', running: true, tiles: true, replace: true, autohide: false, winKey: true, ...(S.config.settings.appDock || {}) });
 const setAppDock = (p) => commitSettings({ appDock: { ...appDockNow(), ...p } });
 function appDockSection() {
   const d = appDockNow();
@@ -2544,12 +2544,14 @@ function appDockSection() {
   }
   const rep = d.replace !== false;
   return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Taskbar', style: { marginBottom: '4px' } }),
-    settingRow('Show the Cat Taskbar', 'A black bar with a cat’s ears and tail: Start (a cat’s eye that blinks), your apps, then the network, sound, battery and the clock. Click an app to open it or bring it to the front (clicked again, its next window, or it tucks away). Right-click for more; drag your apps to put them in order.',
+    settingRow('Show the Cat Taskbar', 'A black bar with a cat’s ears and tail: Start (a cat’s eye that blinks: click it for Cat Start), your apps, then the network, sound, battery and the clock. Click an app to open it or bring it to the front (clicked again, its next window, or it tucks away). Right-click for more; drag your apps to put them in order.',
       switchEl(d.on, 'Show the Cat Taskbar', () => setAppDock({ on: !d.on }))),
     settingRow('In the taskbar’s place', rep ? 'Windows’ taskbar hides while the Cat Taskbar is on, and windows maximize above it. Turn this off, or quit Cat Key, and the Windows taskbar comes straight back. Its tray icons are a click away: the ^ on the right shows it for a moment.' : 'Off: the Cat Taskbar floats over the screen as a dock, and the Windows taskbar stays.',
       switchEl(rep, 'In the taskbar’s place', () => setAppDock({ replace: !rep }))),
     rep ? settingRow('Hide it when the pointer’s away', d.autohide ? 'It slides away while your pointer isn’t on it; point at the edge of the screen and it comes back. Windows get the whole screen.' : 'Off: it’s always there (it still steps aside for a game or a full-screen video).',
       switchEl(!!d.autohide, 'Hide it when the pointer’s away', () => setAppDock({ autohide: !d.autohide }))) : null,
+    rep ? settingRow('The Windows key opens Cat Start', d.winKey !== false ? 'Press the Windows key on its own and Cat Start opens: your pinned apps, recent files, every app and search, under a cat’s eye. Shortcuts like Win + E still go to Windows.' : 'Off: the Windows key opens Windows’ own Start. The cat’s eye on the Cat Taskbar still opens Cat Start.',
+      switchEl(d.winKey !== false, 'The Windows key opens Cat Start', () => setAppDock({ winKey: d.winKey === false }))) : null,
     settingRow('Where', 'Along the bottom of the screen, or upright against the left or right edge.',
       seg('Where', d.edge, [['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']], (v) => setAppDock({ edge: v }))),
     rep ? null : settingRow('Tuck it away', d.hide === 'always' ? 'Hidden until you point at the edge of the screen.' : d.hide === 'never' ? 'Always there.' : 'While a window is maximized or a game fills the screen, it slides out of the way. Point at the edge and it comes back.',

@@ -47,6 +47,17 @@ const I = {
   files: '<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M12 11.5v6M9 14.5h6"/>',
   send: '<path d="M4.5 12 20 4.5 15.5 20l-3.2-6.3z"/><path d="M12.3 13.7 20 4.5"/>',
   chip: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/><rect x="10" y="10" width="4" height="4" rx=".8"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  vol: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/>',
+  mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/>',
+  wifi: '<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.5a9.5 9.5 0 0 1 13 0"/><path d="M8.7 16a5 5 0 0 1 6.6 0"/><path d="M12 19.2h.01"/>',
+  bt: '<path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  quick: '<rect x="3.5" y="4" width="7" height="7" rx="2"/><rect x="13.5" y="4" width="7" height="7" rx="2"/><rect x="3.5" y="14" width="7" height="7" rx="2"/><path d="M17 14v7M13.5 17.5h7"/>',
+  go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
 };
 const FILLED = new Set(['play', 'pause', 'next', 'prev', 'paw']);
 const icon = (n) => `<svg class="i${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -115,7 +126,7 @@ function setOpen(open, keepTab = false) {
 
 // A shortcut opened the island (on a card, if it named one). Pressed again, it closes. Opened
 // that way, it closes by itself after a while unless the pointer comes to it.
-const TAB_IDS = { music: 'music', amb: 'amb', ambience: 'amb', shelf: 'shelf', clips: 'clips', copies: 'clips', timer: 'timer', ai: 'ai', catgpt: 'ai', pc: 'pc', computer: 'pc' };
+const TAB_IDS = { music: 'music', amb: 'amb', ambience: 'amb', shelf: 'shelf', clips: 'clips', copies: 'clips', timer: 'timer', ai: 'ai', catgpt: 'ai', pc: 'pc', computer: 'pc', ctl: 'ctl', control: 'ctl', web: 'web' };
 function openFromKeys(which) {
   const tab = TAB_IDS[String(which || '').toLowerCase()] || '';
   if (S.open && (!tab || S.tab === tab)) { setOpen(false); return; }
@@ -218,7 +229,7 @@ function note(kind, text, ms = 2600) {
 
 // ------------------------------------------------------------------ open: the cards
 
-const TABS = [['ai', 'CatGPT', 'sparkle'], ['music', 'Music', 'music'], ['amb', 'Ambience', 'rain'], ['shelf', 'Shelf', 'shelf'], ['clips', 'What you copied', 'clip'], ['timer', 'Focus timer', 'timer'], ['pc', 'How hard your computer works', 'chip']];
+const TABS = [['ai', 'CatGPT', 'sparkle'], ['music', 'Music', 'music'], ['ctl', 'Control centre', 'sliders'], ['web', 'The web', 'globe'], ['amb', 'Ambience', 'rain'], ['shelf', 'Shelf', 'shelf'], ['clips', 'What you copied', 'clip'], ['timer', 'Focus timer', 'timer'], ['pc', 'How hard your computer works', 'chip']];
 function renderCard() {
   const tabs = $('#tabs');
   tabs.textContent = '';
@@ -237,7 +248,80 @@ function renderCard() {
   isl.classList.toggle('tall', false);
   isl.classList.toggle('ai-on', S.tab === 'ai');
   pane.append(S.tab === 'shelf' ? shelfPane() : S.tab === 'clips' ? clipsPane() : S.tab === 'timer' ? timerPane() : S.tab === 'amb' ? ambPane()
-    : S.tab === 'ai' ? aiPane() : S.tab === 'pc' ? pcPane() : musicPane());
+    : S.tab === 'ai' ? aiPane() : S.tab === 'pc' ? pcPane() : S.tab === 'ctl' ? ctlPane() : S.tab === 'web' ? webPane() : musicPane());
+}
+
+// ---- control centre: volume, brightness, Wi-Fi, Bluetooth, and Windows' own switches
+async function ctlLoad() {
+  const st = await invoke('control_state').catch(() => null);
+  if (st) { S.ctl = st; if (S.open && S.tab === 'ctl') paintCtl(); }
+}
+let ctlBusy = 0;
+function ctlSet(what, value) {
+  clearTimeout(ctlBusy);
+  ctlBusy = setTimeout(async () => { const st = await invoke('control_set', { what, value }).catch(() => null); if (st) { S.ctl = st; paintCtl(); } }, what === 'volume' || what === 'brightness' ? 60 : 0);
+}
+function ctlPane() {
+  ctlLoad();
+  const slider = (k, ic, label) => h('div', { class: 'cc-sl', 'data-k': k },
+    h('button', { class: 'cc-ic', type: 'button', 'aria-label': label, html: icon(ic), onclick: () => { if (k === 'volume') ctlSet('mute', !S.ctl?.muted); else invoke('control_open', { what: 'display' }).catch(() => {}); } }),
+    h('input', { type: 'range', min: '0', max: '100', step: '1', value: '50', 'aria-label': label,
+      oninput: (e) => { e.target.style.setProperty('--v', `${e.target.value}%`); ctlSet(k, Number(e.target.value)); } }),
+    h('span', { class: 'cc-v', text: '…' }));
+  const tog = (k, ic, label, fn) => h('button', { class: 'cc-tog', type: 'button', 'data-k': k, onclick: fn, oncontextmenu: (e) => { e.preventDefault(); invoke('control_open', { what: k }).catch(() => {}); } },
+    h('span', { class: 'cc-ti', html: icon(ic) }), h('b', { text: label }), h('span', { class: 'cc-st', text: '' }));
+  const el = h('div', { class: 'ccp' },
+    slider('volume', 'vol', 'Volume'),
+    slider('brightness', 'sun', 'Brightness'),
+    h('div', { class: 'cc-grid' },
+      tog('wifi', 'wifi', 'Wi-Fi', () => (S.ctl?.wifi == null ? invoke('control_open', { what: 'wifi' }) : ctlSet('wifi', !S.ctl.wifi))),
+      tog('bluetooth', 'bt', 'Bluetooth', () => (S.ctl?.bluetooth == null ? invoke('control_open', { what: 'bluetooth' }) : ctlSet('bluetooth', !S.ctl.bluetooth))),
+      tog('night', 'moon', 'Night light', () => invoke('control_open', { what: 'night' })),
+      tog('focus', 'bell', 'Focus', () => invoke('control_open', { what: 'focus' })),
+      tog('quick', 'quick', 'More', () => invoke('appdock_system', { what: 'quick' }))));
+  requestAnimationFrame(paintCtl);
+  return el;
+}
+function paintCtl() {
+  const p = $('.ccp');
+  if (!p) return;
+  const c = S.ctl || {};
+  for (const row of p.querySelectorAll('.cc-sl')) {
+    const k = row.dataset.k;
+    const v = c[k];
+    row.hidden = k === 'brightness' && S.ctl && v == null;
+    const r = row.querySelector('input');
+    if (v != null && document.activeElement !== r) { r.value = String(v); r.style.setProperty('--v', `${v}%`); }
+    row.querySelector('.cc-v').textContent = v == null ? '…' : k === 'volume' && c.muted ? 'Muted' : `${v}%`;
+    if (k === 'volume') { row.querySelector('.cc-ic').innerHTML = icon(c.muted ? 'mute' : 'vol'); row.classList.toggle('muted', !!c.muted); }
+  }
+  for (const t of p.querySelectorAll('.cc-tog')) {
+    const k = t.dataset.k;
+    const on = c[k];
+    t.classList.toggle('on', on === true);
+    t.querySelector('.cc-st').textContent = k === 'wifi' || k === 'bluetooth' ? (on == null ? 'Settings' : on ? 'On' : 'Off') : k === 'quick' ? 'Quick settings' : 'Settings';
+  }
+}
+
+// ---- the web: a small browser that drops down from the island, like a phone
+const WEB_SITES = [['Google', 'https://www.google.com'], ['YouTube', 'https://m.youtube.com'], ['Wikipedia', 'https://en.m.wikipedia.org'], ['Maps', 'https://www.google.com/maps'], ['Translate', 'https://translate.google.com'], ['Weather', 'https://www.google.com/search?q=weather']];
+function webRecent() { try { return JSON.parse(localStorage.getItem('catkey.island.web') || '[]'); } catch { return []; } }
+function webOpen(text) {
+  const t = (text || '').trim();
+  if (t) { const r = [t, ...webRecent().filter((x) => x !== t)].slice(0, 5); try { localStorage.setItem('catkey.island.web', JSON.stringify(r)); } catch { /* fine */ } }
+  sounds.islandTab();
+  invoke('islandweb_open', { url: t || null }).catch(() => {});
+  setOpen(false);
+}
+function webPane() {
+  const q = h('input', { class: 'web-q', type: 'text', placeholder: 'Search, or type a web address', spellcheck: 'false',
+    onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') webOpen(q.value); } });
+  const recent = webRecent();
+  return h('div', { class: 'webp' },
+    h('div', { class: 'web-row' }, h('span', { class: 'web-gl', html: icon('globe') }), q, h('button', { class: 'web-go', type: 'button', 'aria-label': 'Open', html: icon('go'), onclick: () => webOpen(q.value) })),
+    h('div', { class: 'web-sites' }, ...WEB_SITES.map(([n, u]) => h('button', { class: 'web-site', type: 'button', text: n, onclick: () => webOpen(u) }))),
+    recent.length ? h('div', { class: 'web-recent' }, h('span', { class: 'web-l', text: 'Lately' }), ...recent.map((r) => h('button', { class: 'web-r', type: 'button', text: r, onclick: () => webOpen(r) }))) : null,
+    h('div', { class: 'web-foot' }, h('span', { text: 'Opens like a phone under the island, in phone layout.' }), h('button', { class: 'ai-link', type: 'button', text: 'Where I was', onclick: () => webOpen('') })));
 }
 
 // ---- CatGPT: show Claude or ChatGPT what's on your screen, from the island

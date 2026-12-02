@@ -77,6 +77,9 @@ pub fn set_settings(s: &AppDockSettings) {
     let _ = app.emit_to("appdock", "ck://appdock-settings", s);
     let moved = before.as_ref().map(|b| b.edge != s.edge).unwrap_or(true);
     let replaced = before.as_ref().map(|b| (b.replace, b.autohide) != (s.replace, s.autohide)).unwrap_or(true);
+    // The Windows key alone opens Cat Start while the Cat Taskbar has the taskbar's place.
+    #[cfg(windows)]
+    crate::hook::WIN_START.store(s.on && s.replace && s.win_key, std::sync::atomic::Ordering::SeqCst);
     if s.on {
         let app2 = app.clone();
         let s2 = s.clone();

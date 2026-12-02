@@ -545,6 +545,35 @@ pub fn run(args: Vec<String>) {
             crate::appdock::appdock_taskbar_settings,
             crate::appdock::appdock_system,
             crate::appdock::appdock_status,
+            crate::catstart::catstart_toggle,
+            crate::catstart::catstart_hide,
+            crate::catstart::catstart_info,
+            crate::catstart::catstart_apps,
+            crate::catstart::catstart_open,
+            crate::catstart::catstart_web,
+            crate::catstart::catstart_pin,
+            crate::catstart::catstart_power,
+            crate::catstart::catstart_settings,
+            crate::finder::finder_open,
+            crate::finder::finder_list,
+            crate::finder::finder_places,
+            crate::finder::finder_launch,
+            crate::finder::finder_reveal,
+            crate::finder::finder_copy,
+            crate::finder::finder_paste,
+            crate::finder::finder_move,
+            crate::finder::finder_delete,
+            crate::finder::finder_rename,
+            crate::finder::finder_new_folder,
+            crate::finder::finder_thumb,
+            crate::finder::finder_window,
+            crate::control::control_state,
+            crate::control::control_set,
+            crate::control::control_open,
+            crate::islandweb::islandweb_open,
+            crate::islandweb::islandweb_close,
+            crate::islandweb::islandweb_go,
+            crate::islandweb::islandweb_nav,
             crate::widgets::widgets_info,
             crate::widgets::widgets_cursor,
             crate::widgets::widgets_todos,
@@ -649,6 +678,7 @@ pub fn run(args: Vec<String>) {
             crate::ambience::start(&handle);
             crate::island::start(&handle, &settings.island);
             crate::taskbar::recover();
+            crate::catstart::start(&handle);
             crate::appdock::start(&handle, &settings.app_dock);
             crate::widgets::start(&handle, &settings.widgets);
             crate::wallpaper::start(&handle, &settings.wallpaper);

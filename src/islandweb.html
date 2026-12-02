@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cat Island web</title>
+<link rel="stylesheet" href="islandweb.css">
+</head>
+<body>
+<div class="phone" id="phone">
+  <span class="ear l" aria-hidden="true"></span><span class="ear r" aria-hidden="true"></span>
+  <header class="top">
+    <form class="addr" id="addr">
+      <svg class="i lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11"/></svg>
+      <input id="url" type="text" spellcheck="false" autocomplete="off" aria-label="Web address or search" placeholder="Search or type a web address">
+      <button id="reload" type="button" title="Reload" aria-label="Reload"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/></svg></button>
+    </form>
+    <button class="close" id="close" type="button" title="Close (Esc)" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+    <div class="bar" id="bar" aria-hidden="true"><i></i></div>
+  </header>
+  <div class="screen" aria-hidden="true"><span class="loading">Loading…</span></div>
+  <footer class="nav">
+    <button id="back" type="button" title="Back" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <button id="fwd" type="button" title="Forward" aria-label="Forward"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button id="home" type="button" class="paw" title="Start page" aria-label="Start page"><svg viewBox="0 0 24 22"><ellipse cx="12" cy="15.5" rx="5.4" ry="4.6"/><circle cx="5.2" cy="9.4" r="2.5"/><circle cx="9.6" cy="4.6" r="2.5"/><circle cx="14.4" cy="4.6" r="2.5"/><circle cx="18.8" cy="9.4" r="2.5"/></svg></button>
+    <button id="browser" type="button" title="Open in your browser" aria-label="Open in your browser"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>
+    <button id="hide" type="button" title="Put it away" aria-label="Put it away"><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+  </footer>
+</div>
+<script type="module" src="islandweb.js"></script>
+</body>
+</html>
