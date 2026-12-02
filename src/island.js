@@ -50,7 +50,7 @@ function h(tag, props, ...kids) {
 }
 
 const S = {
-  settings: { on: true, style: 'island', music: true, ears: true, opensOn: 'last' },
+  settings: { on: true, style: 'notch', music: true, ears: true, opensOn: 'last', slim: true },
   open: false, tab: 'music', media: null, items: [], clips: [], timer: null,
   note: null, noteUntil: 0, drag: false, calm: false,
 };
@@ -95,7 +95,7 @@ isl.addEventListener('pointerleave', () => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
 
 // The window is clipped to the island (and its ears): clicks anywhere else go through.
-const shape = autoShape([['#isl .body', 0], ['#isl .ear', 0]]);
+const shape = autoShape([['#isl .body', 0], ['#isl .ear', 0], ['#isl .sh', 0], ['#isl .tail', 0]]);
 
 // ------------------------------------------------------------------ resting
 
@@ -172,13 +172,18 @@ function renderCard() {
 }
 
 // ---- music
-let wave = { phase: 0, raf: 0 };
-function trackSvg(frac, playing, w = 300) {
-  const x = Math.max(0, Math.min(1, frac)) * w;
-  let d = `M0 8`;
-  if (playing) for (let i = 0; i <= x; i += 2) d += ` L${i} ${8 + Math.sin((i + wave.phase) / 4.2) * 3}`;
-  else d += ` L${x} 8`;
-  return `<svg viewBox="0 0 ${w} 16" preserveAspectRatio="none"><line class="rest-line" x1="${x}" y1="8" x2="${w}" y2="8"/><path class="done-line" d="${d}"/><circle class="knob" cx="${x}" cy="8" r="${S.media?.canSeek ? 5 : 0}"/></svg>`;
+let wave = { raf: 0 };
+function trackSvg(frac, w = 300) {
+  // A string of yarn: twisted where the song has played, a loose thread after, and a ball of
+  // yarn that rolls along as it plays (it turns with the song's position).
+  const x = Math.max(7, Math.min(w - 7, Math.max(0, Math.min(1, frac)) * w));
+  const sag = (a, b) => `M${a} 10 Q${(a + b) / 2} ${10 + Math.min(3, (b - a) / 60)} ${b} 10`;
+  const turn = (posNow() * 46) % 360;
+  return `<svg viewBox="0 0 ${w} 20" width="${w}" height="20">`
+    + `<path class="thread" d="${sag(x, w)}"/>`
+    + `<path class="yarn" d="M1 10 L${x} 10"/><path class="ply" d="M1 10 L${x} 10" stroke-dashoffset="${(-posNow() * 4).toFixed(1)}"/>`
+    + `<g transform="translate(${x} 10) rotate(${turn.toFixed(1)})"><circle class="ball" r="7.5"/>`
+    + `<path class="wrap" d="M-6.2 -3.2 Q0 -7.4 6.2 -3.2 M-7.2 0.8 Q0 -4.2 7.2 0.8 M-5.6 4.6 Q0 0.6 5.6 4.6 M-2.5 -7 Q2.6 0 -1.2 7.2"/></g></svg>`;
 }
 function posNow() {
   const m = S.media;
@@ -199,7 +204,8 @@ function musicPane() {
       h('span', { text: 'Play something in Spotify, a browser or any music app, and it shows up here.' }));
   }
   const frac = m.duration ? posNow() / m.duration : 0;
-  const track = h('div', { class: `track${m.canSeek ? '' : ' noseek'}`, html: trackSvg(frac, m.playing) });
+  const track = h('div', { class: `track${m.canSeek ? '' : ' noseek'}`, html: trackSvg(frac) });
+  requestAnimationFrame(paintWave);
   if (m.canSeek) track.addEventListener('click', (e) => {
     const r = track.getBoundingClientRect();
     const at = ((e.clientX - r.left) / r.width) * m.duration;
@@ -225,7 +231,7 @@ function musicPane() {
 function paintWave() {
   const t = $('.music .track');
   if (!t || !S.media) return;
-  t.innerHTML = trackSvg(S.media.duration ? posNow() / S.media.duration : 0, S.media.playing);
+  t.innerHTML = trackSvg(S.media.duration ? posNow() / S.media.duration : 0, Math.max(60, Math.round(t.clientWidth || 300)));
   const p = $('.music .pos');
   if (p) p.textContent = fmt(posNow());
   const left = p?.parentElement?.lastElementChild;
@@ -236,7 +242,6 @@ function waveLoop() {
   const step = () => {
     wave.raf = 0;
     if (!S.open || S.tab !== 'music' || !S.media) return;
-    if (S.media.playing && !S.calm) wave.phase -= 0.9;
     paintWave();
     wave.raf = requestAnimationFrame(step);
   };
@@ -342,6 +347,7 @@ $('.drop-ic').innerHTML = icon('down');
 
 function applySettings(s) {
   S.settings = { ...S.settings, ...(s || {}) };
+  if (S.settings.slim === false) isl.classList.remove('slim');
   isl.classList.toggle('notch', S.settings.style === 'notch');
   isl.classList.toggle('noears', S.settings.ears === false);
   renderRest();
@@ -355,6 +361,7 @@ setInterval(() => {
 
 async function boot() {
   applySettings(await invoke('island_info').catch(() => null));
+  if (!MOCK) isl.classList.toggle('slim', S.settings.slim !== false && !!(await invoke('island_slim').catch(() => false)));
   S.media = await invoke('media_now').catch(() => null);
   const dock = await invoke('dock_info').catch(() => null);
   if (dock) { S.items = dock.items || []; S.clips = dock.clips || []; S.timer = dock.timer || null; }
@@ -371,6 +378,7 @@ async function boot() {
   });
   listen('ck://timer', (e) => { S.timer = e.payload || null; renderRest(); if (S.open && S.tab === 'timer') renderCard(); });
   listen('ck://dock-drag', (e) => dragPhase(e.payload));
+  listen('ck://island-slim', (e) => { isl.classList.toggle('slim', S.settings.slim !== false && !!e.payload); shape.now(900); });
   listen('ck://island-note', (e) => note(e.payload?.kind || 'paw', e.payload?.text || ''));
 }
 boot();

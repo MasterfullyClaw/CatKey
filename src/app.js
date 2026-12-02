@@ -396,7 +396,7 @@ function syncPawColors() {
   if (JSON.stringify(colors) !== JSON.stringify(p.colors || [])) commitSettings({ paws: { ...p, colors } });
 }
 function setPaws(patch) {
-  const paws = { on: false, cursor: false, ...(S.config.settings.paws || {}), ...patch, colors: pawColors() };
+  const paws = { on: true, cursor: false, style: 9, ...(S.config.settings.paws || {}), ...patch, colors: pawColors() };
   return commitSettings({ paws });
 }
 
@@ -467,21 +467,21 @@ function renderAll() {
 // The sidebar: the app's own pages on top, then every setting on a page of its own, with a
 // search that finds any setting from anywhere. Pages that belong together show as tabs.
 const SECTIONS = [
-  { id: 'shortcuts', label: 'Shortcuts', ic: 'keyboard', pages: [['shortcuts', 'Your shortcuts', 'keyboard'], ['templates', 'Templates', 'layers']] },
-  { id: 'library', label: 'Library', ic: 'book', pages: [['library', 'Library', 'book'], ['ai', 'Cat Builder', 'wand']] },
-  { id: 'train', label: 'Train', ic: 'target', pages: [['train', 'Train', 'target'], ['warrior', 'Cat Warrior', 'star']] },
+  { id: 'shortcuts', label: 'Shortcut Manager', ic: 'keyboard', pages: [['shortcuts', 'Your shortcuts', 'keyboard'], ['templates', 'Templates', 'layers']] },
+  { id: 'library', label: 'Shortcut Library', ic: 'book', pages: [['library', 'Shortcut packs', 'book'], ['ai', 'Cat Builder', 'wand']] },
+  { id: 'train', label: 'Shortcut Trainer', ic: 'target', pages: [['train', 'Trainer', 'target'], ['warrior', 'Cat Warrior', 'star']] },
   { id: 'catgpt', label: 'CatGPT', ic: 'chat', pages: [['catgpt', 'CatGPT', 'chat']] },
 ];
 const SETTINGS_NAV = [
   ['general', 'General', 'sliders', 'Startup, admin apps, the pause key, nap zones and updates.'],
   ['appearance', 'Appearance', 'palette', 'Your cat, the background and the accent colour that every Cat Key window wears.'],
-  ['island', 'Cat Island', 'island', 'A little black island with cat ears at the top of your screen: what’s playing, your shelf, what you copied and the focus timer.'],
+  ['island', 'Cat Island', 'island', 'A little black notch with cat ears, hanging from the top of your screen: what’s playing, your shelf, what you copied and the focus timer.'],
   ['dock', 'Cat Dock', 'app', 'The cat on the edge of your screen: drop files, see what you copied, focus timers.'],
-  ['switcher', 'App switcher', 'paw', 'Rest the pointer in a corner, or on the paw, and your open windows show up.'],
-  ['pointer', 'Pointer & paws', 'select', 'Animated pointers, and the paw prints where you click, right-click and scroll.'],
+  ['switcher', 'App Switcher', 'paw', 'Rest the pointer in a corner, or on the paw, and your open windows show up.'],
+  ['pointer', 'Pointer & Paws', 'select', 'Animated pointers, and the paw prints where you click, right-click and scroll.'],
   ['sounds', 'Sounds', 'sound', 'Every sound Cat Key makes, and the cat keyboard.'],
-  ['coach', 'Coach', 'sparkle', 'Tips when you do something the long way.'],
-  ['data', 'Your data', 'folder', 'Import, export, backups and where Cat Key keeps things.'],
+  ['coach', 'Shortcut Coach', 'sparkle', 'Notices when you do something the long way, and shows you its shortcut.'],
+  ['data', 'Data & Backups', 'folder', 'Import, export, backups and where Cat Key keeps things.'],
   ['checkup', 'Checkup', 'stethoscope', 'Is everything working? Try a shortcut and see what Cat Key hears.'],
   ['about', 'About', 'info', 'Who makes Cat Key, support, and what’s coming.'],
 ];
@@ -2404,7 +2404,7 @@ function renderSettings() {
 }
 
 // ---- The Cat Island
-const islandNow = () => ({ on: true, style: 'island', music: true, hideFullscreen: true, ears: true, opensOn: 'last', ...(S.config.settings.island || {}) });
+const islandNow = () => ({ on: true, style: 'notch', slim: true, music: true, hideFullscreen: true, ears: true, opensOn: 'last', ...(S.config.settings.island || {}) });
 const setIsland = (p) => commitSettings({ island: { ...islandNow(), ...p } });
 function islandSection() {
   const is = islandNow();
@@ -2412,12 +2412,14 @@ function islandSection() {
   const seg = (label, cur, opts, fn) => h('div', { class: 'seg soft', role: 'group', 'aria-label': label },
     ...opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(cur === v), text: l, onclick: () => fn(v) })));
   return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Island', style: { marginBottom: '4px' } }),
-    settingRow('Show the Cat Island', 'A little black island at the top of the screen. Resting, it shows the song that’s playing, a running timer, or what you just copied. Rest the pointer on it and it opens. Clicks anywhere around it go straight through, and it never takes the keyboard.',
+    settingRow('Show the Cat Island', 'A little black notch at the top of the screen. Resting, it shows the song that’s playing, a running timer, or what you just copied. Rest the pointer on it and it opens. Clicks anywhere around it go straight through, and it never takes the keyboard.',
       switchEl(is.on, 'Show the Cat Island', () => setIsland({ on: !is.on }))),
-    settingRow('Shape', 'Island floats just under the top edge, with cat ears. Notch hangs from the edge, like a laptop’s camera notch.',
-      seg('Shape', is.style, [['island', 'Island'], ['notch', 'Notch']], (v) => setIsland({ style: v }))),
-    settingRow('Cat ears', `Little ears in ${cat()}’s colour on top of the island. They twitch when something happens.`,
-      switchEl(is.ears !== false, 'Cat ears', () => setIsland({ ears: is.ears === false }))),
+    settingRow('Shape', 'Notch hangs from the top edge of the screen, with the ears and a tail dangling below it. Island floats just under the edge, ears up.',
+      seg('Shape', is.style, [['notch', 'Notch'], ['island', 'Island']], (v) => setIsland({ style: v }))),
+    settingRow('Slim over full windows', 'When the window in front is maximized, the island shrinks to a thin strip so it never covers tabs or a title bar. Point at the strip and it opens.',
+      switchEl(is.slim !== false, 'Slim over full windows', () => setIsland({ slim: is.slim === false }))),
+    settingRow('Cat ears and tail', `Ears and a tail in ${cat()}’s colour. They twitch when something happens.`,
+      switchEl(is.ears !== false, 'Cat ears and tail', () => setIsland({ ears: is.ears === false }))),
     settingRow('What’s playing', mac ? 'Music shows on Windows for now.' : 'The song from Spotify, a browser or any music app, with play, skip and scrub, read from Windows’ own media controls.',
       switchEl(is.music !== false, 'What’s playing', () => setIsland({ music: is.music === false }))),
     settingRow('Step aside for games and films', 'Hides while something fills the whole screen.',
@@ -2872,7 +2874,7 @@ function renderLibrary() {
   box.textContent = '';
   box.append(h('div', { class: 'tpl-intro' },
     h('div', { class: 'txt' },
-      h('h2', { class: 'display', text: 'Library' }),
+      h('h2', { class: 'display', text: 'Shortcut Library' }),
       h('p', { class: 'hint', text: `Ready-made shortcuts for the apps you use and for switching between Mac and Windows. Open one, tick what you want, add it. ${cat()} keeps every app’s own shortcuts as they are, and only adds yours on top.` })),
     h('div', { class: 'lib-actions' },
       h('button', { class: 'btn strong', type: 'button', html: `${icon('wand')}<span>Make your own with AI</span>`, onclick: () => makeWithAI('cheatsheet') }),
@@ -4179,7 +4181,7 @@ function renderTrain() {
   box.textContent = '';
   box.append(h('div', { class: 'tpl-intro' },
     h('div', { class: 'txt' },
-      h('h2', { class: 'display', text: 'Train yourself' }),
+      h('h2', { class: 'display', text: 'Shortcut Trainer' }),
       h('p', { class: 'hint', text: `Pick an app. ${cat()} names an action, you press its keys. While a round runs, every key stays inside the trainer: nothing reaches your apps or the system, so nothing closes by accident (keys that close windows aren’t drilled at all). Each shortcut comes back right before you'd forget it, until it's automatic.` })),
     h('div', { class: 'lib-actions' },
       h('button', { class: 'btn strong', type: 'button', html: `${icon('wand')}<span>Make your own with AI</span>`, onclick: () => makeWithAI('cheatsheet') }),
@@ -5091,12 +5093,12 @@ function renderCoach() {
   const holder = h('span', { class: 'cp-cat' });
   box.append(h('div', { class: 'cp-hero' }, holder,
     h('div', { class: 'txt' },
-      h('h2', { class: 'display', text: 'Shortcut coach' }),
+      h('h2', { class: 'display', text: 'Shortcut Coach' }),
       h('p', { class: 'hint', text: `When you click something that has a shortcut, ${cat()} shows its keys in a small note. Ignore a tip and it never comes back, Dismiss it for now, or Adjust it into a shortcut of your own. Nothing is recorded: only the name of what you clicked is read, the way screen readers do.` }),
       h('div', { class: 'row cp-acts' },
         h('button', { class: 'btn small strong', type: 'button', html: `${icon('sparkle')}<span>Show me a tip</span>`, onclick: () => invoke('coach_demo').catch((e) => toast(String(e), { kind: 'warn' })) }),
         h('span', { class: 'hint', text: on ? `${fmtCount(t.caught)} caught this week` : 'Off: no tips show up.' }))),
-    switchEl(on, 'Shortcut coach', () => commitSettings({ coach: !on }).then(renderCoach))));
+    switchEl(on, 'Shortcut Coach', () => commitSettings({ coach: !on }).then(renderCoach))));
   CP.cat = new Mascot(holder, { size: 84, look: myLook() });
 
   // ---- where tips show up
@@ -5343,10 +5345,10 @@ async function renderWarrior() {
   if (!tips.length) {
     caught.append(h('p', { class: 'hint', text: coachOn
       ? `When you click something that has a shortcut, ${cat()} shows the keys in a little note and lists it here. Nothing yet: either you're already a warrior, or it's early days.`
-      : 'The shortcut coach is off. Turn it on from the Coach page to see what you still do with the mouse.' }),
+      : 'Shortcut Coach is off. Turn it on to see what you still do with the mouse.' }),
     h('div', { class: 'row' },
       h('button', { class: 'btn small', type: 'button', html: `${icon('sparkle')}<span>Show me a tip</span>`, onclick: () => invoke('coach_demo').catch(() => {}) }),
-      h('button', { class: 'link', type: 'button', text: 'Open the Coach page', onclick: () => setView('coach') })));
+      h('button', { class: 'link', type: 'button', text: 'Open Shortcut Coach', onclick: () => setView('coach') })));
   }
   for (const tip of tips.slice(0, 10)) {
     const muted = isMuted(tip.id);

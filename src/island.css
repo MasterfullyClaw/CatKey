@@ -20,10 +20,30 @@ svg.i.fill { fill: currentColor; stroke: none; }
 /* ---------- the island */
 .isl { position: absolute; left: 50%; top: 13px; transform: translateX(-50%); }
 .isl.notch { top: 0; }
+.isl.notch .rest-row { padding: 0 14px 2px 12px; }
+.isl.notch.note:not(.open) .body { width: 300px; }
+.isl.notch.wide:not(.open) .body { width: 330px; }
+.isl.notch .card { padding-top: 8px; }
 .body { position: relative; width: 196px; height: 36px; border-radius: 18px; background: var(--bg); overflow: hidden;
   box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 10px 28px -10px rgba(0,0,0,.7);
   transition: width .55s var(--spring), height .55s var(--spring), border-radius .5s var(--ease), box-shadow .4s; }
-.isl.notch .body { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
+.isl.notch .body { width: 204px; height: 32px; border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; border-bottom-left-radius: 17px; border-bottom-right-radius: 17px;
+  box-shadow: 0 10px 26px -12px rgba(0,0,0,.75); }
+.isl.notch.open .body { border-bottom-left-radius: 34px; border-bottom-right-radius: 34px; box-shadow: 0 24px 60px -18px rgba(0,0,0,.85), 0 0 70px -30px var(--glow); }
+/* the notch's shoulders: it melts into the top edge of the screen */
+.sh { position: absolute; top: 0; width: 14px; height: 14px; display: none; pointer-events: none; }
+.isl.notch .sh { display: block; }
+.sh.l { left: -14px; background: radial-gradient(circle at 0 100%, transparent 13.4px, var(--bg) 14px); }
+.sh.r { right: -14px; background: radial-gradient(circle at 100% 100%, transparent 13.4px, var(--bg) 14px); }
+/* a tail hangs from the notch's side and swishes now and then */
+.tail { position: absolute; right: -15px; top: 9px; width: 26px; height: 46px; z-index: -1; display: none; transform-origin: 5px 2px; animation: swish 7s ease-in-out infinite; }
+.isl.notch .tail { display: block; }
+.tail svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.tail .tl { fill: none; stroke: var(--bg); stroke-width: 6; stroke-linecap: round; }
+.tail .tip { fill: none; stroke: var(--ac); stroke-width: 6; stroke-linecap: round; opacity: .75; }
+@keyframes swish { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-16deg); } 82% { transform: rotate(10deg); } 88% { transform: rotate(-6deg); } 94% { transform: rotate(3deg); } }
+.isl.open .tail { right: -14px; top: 18px; }
+.isl.notch.dragover .tail { animation: swish 1.2s ease-in-out infinite; }
 .isl.note .body { width: 300px; }
 .isl.wide .body { width: 330px; }
 .isl.open .body { width: 560px; height: 236px; border-radius: 32px; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px -18px rgba(0,0,0,.85), 0 0 70px -30px var(--glow); }
@@ -37,12 +57,29 @@ svg.i.fill { fill: currentColor; stroke: none; }
 .ear svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .ear .o { fill: var(--bg); stroke: rgba(255,255,255,.08); stroke-width: 1; }
 .ear .in { fill: var(--ac); opacity: .5; }
-.isl.open .ear.l { left: 44px; transform: rotate(-18deg) scale(1.15); }
-.isl.open .ear.r { right: 44px; transform: rotate(18deg) scale(1.15); }
-.isl.dragover .ear.l { transform: rotate(-26deg) scale(1.1); }
-.isl.dragover .ear.r { transform: rotate(26deg) scale(1.1); }
-.isl.noears .ear, .isl.notch .ear { display: none; }
-.isl.twitch .ear.r { animation: twitch .5s ease-in-out; }
+.isl:not(.notch).open .ear.l { left: 44px; transform: rotate(-18deg) scale(1.15); }
+.isl:not(.notch).open .ear.r { right: 44px; transform: rotate(18deg) scale(1.15); }
+.isl:not(.notch).dragover .ear.l { transform: rotate(-26deg) scale(1.1); }
+.isl:not(.notch).dragover .ear.r { transform: rotate(26deg) scale(1.1); }
+.isl.noears .ear, .isl.noears .tail { display: none; }
+.isl.notch .ear { top: calc(100% - 5px); transform-origin: 50% 50%; }
+/* hanging from the notch like a cat peeking down over the edge: tips point down and a little out */
+.isl.notch .ear.l { left: 26px; transform: rotate(194deg); }
+.isl.notch .ear.r { right: 26px; transform: rotate(166deg); }
+.isl.notch.open .ear.l { left: 52px; transform: rotate(200deg) scale(1.15); }
+.isl.notch.open .ear.r { right: 52px; transform: rotate(160deg) scale(1.15); }
+.isl.notch.dragover .ear.l { transform: rotate(206deg) scale(1.1); }
+.isl.notch.dragover .ear.r { transform: rotate(154deg) scale(1.1); }
+.isl.notch.twitch .ear.r { animation: twitch-d .5s ease-in-out; }
+@keyframes twitch-d { 0%, 100% { transform: rotate(166deg); } 40% { transform: rotate(148deg); } 70% { transform: rotate(172deg); } }
+/* over a maximized window the notch slims to a thin strip, so it never covers tabs; point at it and it opens */
+.isl.slim:not(.open):not(.dragover) .body { height: 6px; width: 150px; border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+.isl.slim:not(.open):not(.dragover) :is(.rest-row, .ear, .tail) { opacity: 0; pointer-events: none; }
+.isl.slim:not(.open):not(.dragover) .sh { width: 6px; height: 6px; }
+.isl.slim:not(.open):not(.dragover) .sh.l { left: -6px; background: radial-gradient(circle at 0 100%, transparent 5.5px, var(--bg) 6px); }
+.isl.slim:not(.open):not(.dragover) .sh.r { right: -6px; background: radial-gradient(circle at 100% 100%, transparent 5.5px, var(--bg) 6px); }
+.ear, .tail { transition: transform .5s var(--spring), opacity .25s; }
+.isl:not(.notch).twitch .ear.r { animation: twitch .5s ease-in-out; }
 @keyframes twitch { 0%, 100% { transform: rotate(12deg); } 40% { transform: rotate(30deg); } 70% { transform: rotate(6deg); } }
 
 /* ---------- resting */
@@ -80,7 +117,10 @@ svg.i.fill { fill: currentColor; stroke: none; }
 .tab svg { width: 17px; height: 17px; }
 .tab:hover { color: var(--tx); background: var(--s2); }
 .tab[aria-selected="true"] { color: var(--tx); }
-.tab[aria-selected="true"]::after { content: ''; position: absolute; bottom: -3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 2px; background: var(--ac); box-shadow: 0 0 8px var(--glow); }
+.tab[aria-selected="true"] { background: var(--s2); }
+.tab[aria-selected="true"]::after { content: ''; position: absolute; bottom: -5px; left: 50%; width: 9px; height: 8px; margin-left: -4.5px; background: var(--ac);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cellipse cx='12' cy='15.5' rx='5.4' ry='4.6'/%3E%3Ccircle cx='5.2' cy='9.4' r='2.5'/%3E%3Ccircle cx='9.6' cy='4.6' r='2.5'/%3E%3Ccircle cx='14.4' cy='4.6' r='2.5'/%3E%3Ccircle cx='18.8' cy='9.4' r='2.5'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cellipse cx='12' cy='15.5' rx='5.4' ry='4.6'/%3E%3Ccircle cx='5.2' cy='9.4' r='2.5'/%3E%3Ccircle cx='9.6' cy='4.6' r='2.5'/%3E%3Ccircle cx='14.4' cy='4.6' r='2.5'/%3E%3Ccircle cx='18.8' cy='9.4' r='2.5'/%3E%3C/svg%3E") center/contain no-repeat; }
 .tabs .sp { width: 1px; height: 16px; background: var(--line); margin: 0 6px; }
 .tab .badge { position: absolute; top: 2px; right: 3px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--ac); color: #000; font: 700 9px/14px 'Geist Mono', monospace; }
 .pane { flex: 1; min-height: 0; position: relative; }
@@ -109,9 +149,13 @@ svg.i.fill { fill: currentColor; stroke: none; }
 .bar { display: flex; align-items: center; gap: 10px; margin-top: 6px; font: 500 11px 'Geist Mono', monospace; color: var(--mu); }
 .track { position: relative; flex: 1; height: 16px; cursor: pointer; }
 .track svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.track .rest-line { stroke: var(--s3); stroke-width: 3; stroke-linecap: round; }
-.track .done-line { stroke: var(--ac); stroke-width: 3; stroke-linecap: round; fill: none; filter: drop-shadow(0 0 4px var(--glow)); }
-.track .knob { fill: #fff; }
+.track { height: 20px; }
+/* the song is a string of yarn: what's played is twisted yarn, what's left a loose thread, and a ball of yarn rolls along it */
+.track .thread { stroke: rgba(255,255,255,.24); stroke-width: 1.6; stroke-linecap: round; fill: none; }
+.track .yarn { stroke: var(--ac); stroke-width: 4; stroke-linecap: round; fill: none; }
+.track .ply { stroke: rgba(255,255,255,.42); stroke-width: 4; stroke-dasharray: 1.6 3.2; fill: none; }
+.track .ball { fill: var(--ac); stroke: rgba(0,0,0,.35); stroke-width: 1; }
+.track .wrap { fill: none; stroke: rgba(255,255,255,.6); stroke-width: 1.2; stroke-linecap: round; }
 .track.noseek { cursor: default; }
 .empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; color: var(--mu); }
 .empty b { color: var(--tx); font-weight: 600; font-size: 14.5px; }

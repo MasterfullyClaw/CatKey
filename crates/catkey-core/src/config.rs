@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 /// 2 = 1.0.2: Alt+T (new tab) joined the starter set; user templates.
 /// 3 = 1.2.0: cat sounds are on by default.
-pub const CONFIG_VERSION: u32 = 6;
+pub const CONFIG_VERSION: u32 = 7;
 
 fn yes() -> bool {
     true
@@ -206,7 +206,7 @@ impl Default for SwitcherSettings {
     }
 }
 
-/// Paw prints (on by default) and the paw pointer (off unless chosen).
+/// Paw prints and the moving cat-paw pointer, both on by default.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PawSettings {
@@ -216,17 +216,22 @@ pub struct PawSettings {
     /// The pointer becomes a cat paw (Windows).
     #[serde(default)]
     pub cursor: bool,
-    /// An animated pointer (Windows): 4…13, see `cursor_art::STYLES`. 0 = none.
-    #[serde(default)]
+    /// An animated pointer (Windows): 4…13, see `cursor_art::STYLES`. 0 = none. The cat
+    /// paw (9) by default.
+    #[serde(default = "default_pointer")]
     pub style: u32,
     /// The paws' colours, from the cat you picked: fur, outline, toe beans (CSS colours).
     #[serde(default)]
     pub colors: Vec<String>,
 }
 
+fn default_pointer() -> u32 {
+    9
+}
+
 impl Default for PawSettings {
     fn default() -> Self {
-        Self { on: true, cursor: false, style: 0, colors: Vec::new() }
+        Self { on: true, cursor: false, style: 9, colors: Vec::new() }
     }
 }
 
@@ -236,9 +241,12 @@ impl Default for PawSettings {
 pub struct IslandSettings {
     #[serde(default = "yes")]
     pub on: bool,
-    /// "island" (floats just under the top edge) or "notch" (hangs from the edge).
+    /// "notch" (hangs from the top edge, the default) or "island" (floats just under it).
     #[serde(default = "island_style")]
     pub style: String,
+    /// Over a maximized window, slim down to a thin strip so it never covers tabs.
+    #[serde(default = "yes")]
+    pub slim: bool,
     /// Show what's playing, with play, skip and scrub.
     #[serde(default = "yes")]
     pub music: bool,
@@ -254,7 +262,7 @@ pub struct IslandSettings {
 }
 
 fn island_style() -> String {
-    "island".into()
+    "notch".into()
 }
 fn island_first() -> String {
     "last".into()
@@ -262,7 +270,7 @@ fn island_first() -> String {
 
 impl Default for IslandSettings {
     fn default() -> Self {
-        Self { on: true, style: island_style(), music: true, hide_fullscreen: true, ears: true, opens_on: island_first() }
+        Self { on: true, style: island_style(), slim: true, music: true, hide_fullscreen: true, ears: true, opens_on: island_first() }
     }
 }
 
@@ -802,6 +810,16 @@ impl Config {
             self.settings.paws.on = true;
             changed = true;
         }
+        if self.version < 7 {
+            // 2.2: the island hangs from the top edge, and the cat pointer is on.
+            self.settings.island.style = "notch".into();
+            if !self.settings.paws.cursor && self.settings.paws.style == 0 {
+                self.settings.paws.style = 9;
+            }
+            self.settings.paws.on = true;
+            self.settings.dock.on = true;
+            changed = true;
+        }
         changed
     }
 
@@ -1128,13 +1146,28 @@ mod tests {
         assert_eq!(cfg.settings.look.accent, "cat");
         assert!(cfg.settings.paws.on);
         // Turned off after that, they stay off.
-        let mut cfg: Config = serde_json::from_str(r#"{"version":6,"settings":{"paws":{"on":false},"look":{"surface":"light"}}}"#).unwrap();
+        let mut cfg: Config = serde_json::from_str(r#"{"version":7,"settings":{"paws":{"on":false},"look":{"surface":"light"}}}"#).unwrap();
         assert!(!cfg.migrate());
         assert!(!cfg.settings.paws.on);
         assert_eq!(cfg.settings.look.surface, "light");
         // A brand-new setup starts black, with paws.
         let fresh = Config::default();
         assert!(fresh.settings.paws.on && fresh.settings.look.surface == "black");
+    }
+
+    #[test]
+    fn two_point_two_has_the_notch_and_the_cat_pointer() {
+        let mut cfg: Config = serde_json::from_str(r#"{"version":6,"settings":{"island":{"style":"island"},"paws":{"on":false,"style":0},"dock":{"on":false}}}"#).unwrap();
+        assert!(cfg.migrate());
+        assert_eq!(cfg.settings.island.style, "notch");
+        assert!(cfg.settings.island.slim);
+        assert_eq!(cfg.settings.paws.style, 9);
+        assert!(cfg.settings.paws.on && cfg.settings.dock.on);
+        // A pointer picked before stays.
+        let mut cfg: Config = serde_json::from_str(r#"{"version":6,"settings":{"paws":{"style":5}}}"#).unwrap();
+        cfg.migrate();
+        assert_eq!(cfg.settings.paws.style, 5);
+        assert_eq!(Config::default().settings.paws.style, 9);
     }
 
     #[test]
@@ -1145,7 +1178,7 @@ mod tests {
         cfg.normalize();
         assert!(cfg.settings.dock.on);
         // Switched off after that, it stays off.
-        let mut cfg: Config = serde_json::from_str(r#"{"version":6,"settings":{"dock":{"on":false}}}"#).unwrap();
+        let mut cfg: Config = serde_json::from_str(r#"{"version":7,"settings":{"dock":{"on":false}}}"#).unwrap();
         assert!(!cfg.migrate());
         assert!(!cfg.settings.dock.on);
         // A brand-new setup has it on.

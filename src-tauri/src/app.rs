@@ -519,6 +519,7 @@ pub fn run(args: Vec<String>) {
             crate::commands::coach_take_adjust,
             crate::dock::dock_info,
             crate::island::island_info,
+            crate::island::island_slim,
             crate::island::island_open_settings,
             crate::media::media_now,
             crate::media::media_do,

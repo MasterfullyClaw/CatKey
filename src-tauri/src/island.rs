@@ -20,6 +20,8 @@ static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static NOW: Mutex<Option<IslandSettings>> = Mutex::new(None);
 static HIDDEN: AtomicBool = AtomicBool::new(false);
 static WATCHING: AtomicBool = AtomicBool::new(false);
+/// A maximized window is in front on the main screen: the island slims to a strip.
+static SLIM: AtomicBool = AtomicBool::new(false);
 
 pub fn start(app: &AppHandle, s: &IslandSettings) {
     *APP.lock().unwrap() = Some(app.clone());
@@ -153,6 +155,13 @@ fn watch() {
         let full = s.hide_fullscreen && unsafe { crate::coach::full_screen_app() };
         #[cfg(not(windows))]
         let full = false;
+        #[cfg(windows)]
+        let slim = s.slim && !full && unsafe { maximized_in_front() };
+        #[cfg(not(windows))]
+        let slim = false;
+        if SLIM.swap(slim, Ordering::SeqCst) != slim {
+            let _ = app.emit_to("island", "ck://island-slim", slim);
+        }
         if HIDDEN.swap(full, Ordering::SeqCst) != full {
             if let Some(w) = app.get_webview_window("island") {
                 if full {
@@ -164,6 +173,33 @@ fn watch() {
             }
         }
     });
+}
+
+/// Is the window in front maximized on the main screen (where the island hangs)? Then its
+/// tabs and title bar sit right under the island, so the island keeps to a thin strip.
+#[cfg(windows)]
+unsafe fn maximized_in_front() -> bool {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{MonitorFromPoint, MonitorFromWindow, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTOPRIMARY};
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, IsZoomed};
+    let fg = GetForegroundWindow();
+    if fg.is_null() || IsZoomed(fg) == 0 {
+        return false;
+    }
+    // Cat Key's own window doesn't count (it's maximized only when you asked for it).
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(fg, &mut pid);
+    if pid == GetCurrentProcessId() {
+        return false;
+    }
+    MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST) == MonitorFromPoint(POINT { x: 0, y: 0 }, MONITOR_DEFAULTTOPRIMARY)
+}
+
+/// Is the island slimmed right now? (The page asks when it loads.)
+#[tauri::command]
+pub fn island_slim() -> bool {
+    SLIM.load(Ordering::SeqCst)
 }
 
 /// The island's page asks for its settings when it loads.
