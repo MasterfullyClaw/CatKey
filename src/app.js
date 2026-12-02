@@ -478,7 +478,7 @@ const CAT_TOOLS = {
 function shareUi(dark, skin, vars = null) {
   const s = S.config.settings;
   try {
-    localStorage.setItem('catkey.ui.now', JSON.stringify({ look: myLook(), skin, dark, vars, surface: surfaceNow(), peek: switcherNow().peek, calm: !!lookNow().reduceMotion, pal: myCat().pal || null, name: cat(), sounds: s.sounds !== false, soundParts: s.soundParts || {}, soundVolume: s.soundVolume ?? 25 }));
+    localStorage.setItem('catkey.ui.now', JSON.stringify({ id: myCat().id, look: myLook(), skin, dark, vars, surface: surfaceNow(), peek: switcherNow().peek, calm: !!lookNow().reduceMotion, pal: myCat().pal || null, name: cat(), sounds: s.sounds !== false, soundParts: s.soundParts || {}, soundVolume: s.soundVolume ?? 25 }));
   } catch { /* the Dock keeps its last look */ }
 }
 
@@ -510,7 +510,7 @@ const SETTINGS_NAV = [
   ['island', 'Cat Island', 'island', 'A little black notch with cat ears, hanging from the top of your screen: what’s playing, ambience, your shelf, what you copied, the focus timer and how hard your computer works.'],
   ['appdock', 'Cat Taskbar', 'dockbar', 'In the Windows taskbar’s place: Start (a cat’s eye), your apps with a cat’s ears and tail, then the network, sound, battery and clock. Slide along it and the icons rise in a wave.'],
   ['widgets', 'Widgets', 'widgets', 'On your desktop: the date and time in big letters, a calendar, how hard your computer works, the focus timer and a to-do list. Drag them anywhere.'],
-  ['wallpaper', 'Live wallpaper', 'image', 'A living wallpaper behind your desktop icons: Cat Key’s own scenes with your cat (3D, or drawn anime style), any picture brought to life with rain, glow and grain, or any video you like (Lively’s 4K cat videos, say).'],
+  ['wallpaper', 'Live wallpaper', 'image', 'A living wallpaper behind your desktop icons: Cat Key’s own scenes with your cat (3D, or drawn anime style), our paintings of the meme cats (one can follow your cat), any picture brought to life with rain, glow and grain, or any video you like (Lively’s 4K cat videos, say).'],
   ['ambience', 'Ambience', 'waves', 'Sounds to work to: the purr, rain, a storm, a fire, wind, waves and a summer night. Mix as many as you like.'],
   ['switcher', 'App Switcher', 'paw', 'Rest the pointer in a corner, or on the paw, and your open windows show up.'],
   ['pointer', 'Pointer & Paws', 'select', 'Animated pointers, and the paw prints where you click, right-click and scroll.'],
@@ -2638,6 +2638,25 @@ const WALL_SCENES = [
   ['fireflies', 'Firefly glade', 'Your cat asleep on a mossy rock, fireflies drifting in the moonlight.', 'linear-gradient(160deg,#03100c,#0d2a22 55%,#2f4a2a)'],
   ['alley', 'Rainy alley', 'Drawn, anime style: your cat on a step under an awning, watching the rain fall down a lit-up alley.', 'linear-gradient(160deg,#0b1020,#1d2a4a 55%,#3a1a2a)'],
 ];
+// Our paintings, for the wallpaper (assets/art). The meme cats each have their own.
+const WALL_ART = [
+  ['moon', 'Rooftop moon', 'A caped cat on a roof, the city and the rain below.'],
+  ['crew', 'The crew', 'The meme cats in their capes, over a neon city.'],
+  ['squad', 'Super squad', 'Flying over the city, one on a keyboard.'],
+  ['memes', 'Meme parade', 'The meme cats on stage, confetti flying.'],
+  ['sonbol', '', 'In his helmet, under an orange moon.'],
+  ['khalid', '', 'In his wrap, over a misty valley.'],
+  ['khidir', '', 'With his shield, at a glowing gate.'],
+  ['yaqub', '', 'In the desert, under a full moon.'],
+  ['ismail', '', 'In his red cape, among the blossoms.'],
+  ['usman', '', 'Reading old scrolls by lamplight.'],
+  ['jasmine', '', 'In a field of white flowers.'],
+  ['mochi', '', 'Typing on a glowing pink keyboard.'],
+  ['teary', '', 'Thumbs up, in the rain.'],
+  ['wawa', '', 'Singing under a UFO.'],
+];
+const artTitle = (id) => WALL_ART.find(([k]) => k === id)?.[1] || (() => { const c = CATS.find((k) => k.id === id); return c ? catTitle(c) : id; })();
+const catArtId = () => (WALL_ART.slice(4).some(([k]) => k === myCat().id) ? myCat().id : 'crew');
 const WALL = { files: null, busy: '' };
 const wallNow = () => ({ on: false, source: 'scene:moonroof', quality: 'auto', pauseCovered: true, rain: true, life: true, grain: true, ...(S.config.settings.wallpaper || {}) });
 const setWall = (p) => commitSettings({ wallpaper: { ...wallNow(), ...p } });
@@ -2670,6 +2689,12 @@ function wallpaperSection() {
     settingRow('Live wallpaper', 'Plays behind your desktop icons, where the wallpaper is. Turned off, your own wallpaper comes straight back.',
       switchEl(w.on, 'Live wallpaper', () => setWall({ on: !w.on }))),
     h('div', { class: 'wall-grid' }, ...WALL_SCENES.map(([id, t, sub]) => card(`scene:${id}`, t, sub, `assets/wall/${id}.jpg`))),
+    h('div', { class: 'setting', style: { display: 'block' } },
+      h('div', { class: 't1', text: 'Our paintings', style: { marginBottom: '4px' } }),
+      h('div', { class: 't2', text: 'Every cat from the memes has its own painting. Pick “Follows your cat” and the wallpaper changes when you change cats (the others get the crew). Pick one painting to keep it whatever your cat is.' }),
+      h('div', { class: 'wall-grid' },
+        card('art:cat', 'Follows your cat', `Now: ${artTitle(catArtId())}`, `assets/art/thumbs/${catArtId()}.webp`),
+        ...WALL_ART.map(([id, , sub]) => card(`art:${id}`, artTitle(id), sub, `assets/art/thumbs/${id}.webp`)))),
     h('div', { class: 'setting', style: { display: 'block' } },
       h('div', { class: 't1', text: 'Your videos and pictures', style: { marginBottom: '4px' } }),
       h('div', { class: 't2', text: 'Any MP4, WebM or MOV video (it loops, without sound) or a picture. A picture comes to life: a slow drift, its lights breathing, rain falling over it and a little grain. Lively’s gallery has lovely 4K cat ones: download one, then add it here.' }),

@@ -7,7 +7,7 @@
 <meta name="description" content="Cat Key turns your desktop into a cat: the Cat Island at the top of your screen, a Cat Taskbar with a blinking Start, Cat Start, Cat Finder, cat clocks and live wallpapers, and underneath it all a shortcut manager and trainer that gets the keys into your hands. Free for Windows and Mac.">
 <meta property="og:title" content="Cat Key: your desktop, but it's a cat">
 <meta property="og:description" content="The Cat Island, a Cat Taskbar, Cat Start, Cat Finder and a shortcut trainer, with forty cats. Free for Windows and Mac.">
-<meta property="og:image" content="https://masterfullyclaw.github.io/CatKey/screens/start.jpg">
+<meta property="og:image" content="https://masterfullyclaw.github.io/CatKey/screens/hero.jpg">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="favicon.png">
 <link rel="stylesheet" href="mascot.css">
@@ -25,6 +25,7 @@
 <main>
 <!-- ======================================================== the cats, first -->
 <section class="hero" id="cats">
+  <div class="hero-art" id="hero-art" aria-hidden="true"><div class="layer"><img id="art-a" alt=""><img id="art-b" alt=""></div></div>
   <div class="stage">
     <div class="halo" aria-hidden="true"></div>
     <span id="bigcat" title="Pet the cat"></span>
@@ -46,6 +47,7 @@
 
 <!-- ======================================================== the island, live -->
 <section class="isl-sec" id="island">
+  <div class="sec-art" style="--art:url(art/moon.webp)" aria-hidden="true"></div>
   <div class="edge" aria-hidden="true"></div>
   <div class="isl-hold"><div class="island rest" id="isl" aria-label="The Cat Island">
     <div class="body">
@@ -85,7 +87,7 @@
 </div></section>
 
 <!-- ======================================================== the cat, alive -->
-<section class="sec cat-sec" id="alive"><div class="wrap">
+<section class="sec cat-sec" id="alive"><div class="sec-art" style="--art:url(art/memes.webp)" aria-hidden="true"></div><div class="wrap">
   <div class="head"><span class="kick">Your cat, everywhere</span><h2>It watches. It blinks. It <b>kneads</b>.</h2><p>Your cat follows your pointer, naps when you're away, leaves paw prints where you click, and walks across your screen now and then. Move your mouse around here.</p></div>
   <div class="poses" id="poses"></div>
 </div></section>
@@ -95,6 +97,7 @@
   <div class="head"><span class="kick">In the Windows taskbar's place</span><h2>The Cat Taskbar has <b>a tail</b>.</h2><p>Start is a cat's eye. Your apps rise in a wave as you slide along. Click the tail and every window steps aside.</p></div>
 </div>
   <div class="tb-demo" id="tbdemo">
+    <div class="desk-art" aria-hidden="true"></div>
     <div class="wins" id="tbwins">
       <div class="win w1"><div class="tt"><i></i><i></i><i></i><span>Notes</span></div><div class="wb"><b></b><b></b><b class="s"></b><b></b><b class="s"></b></div></div>
       <div class="win w2"><div class="tt"><i></i><i></i><i></i><span>Browser</span></div><div class="wb grid"><b></b><b></b><b></b><b></b><b></b><b></b></div></div>
@@ -145,13 +148,29 @@
 
 <!-- ======================================================== live wallpaper -->
 <section class="sec" id="wall"><div class="wrap">
-  <div class="split">
+  <div class="split wall-split">
     <div class="txt">
       <span class="kick">Behind your icons</span>
-      <h2>Wallpapers that <b>rain</b>.</h2>
-      <p>Drawn anime scenes with your cat in them: a rooftop under the moon, a firefly glade, a rainy alley. Or any picture of yours brought to life with rain, glowing lights and a little film grain.</p>
+      <h2>Your wallpaper, <b>or ours</b>.</h2>
+      <p>Add any picture or video of your own, or paste a link to one (Lively&rsquo;s 4K cat videos, say). Or pick one of ours: every cat from the memes has its own, and the crew has a few more. Pictures come to life with a slow drift, breathing lights, rain and a little grain.</p>
+      <label class="wall-try"><input type="file" id="wall-file" accept="image/*,video/*" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Try one of yours here</span></label>
+      <p class="small wall-hint">It only plays on this page; nothing gets uploaded.</p>
     </div>
-    <div class="pic rainy"><img class="blend" src="scene/desk.jpg" alt="The Rainy alley live wallpaper" loading="lazy"><canvas id="rain" aria-hidden="true"></canvas></div>
+    <div class="wall-view">
+      <div class="screen" id="wall-screen">
+        <img id="wall-img" alt="">
+        <canvas id="wall-3d" aria-hidden="true"></canvas>
+        <video id="wall-vid" muted loop playsinline hidden></video>
+        <canvas id="rain" aria-hidden="true"></canvas>
+        <div class="icons" aria-hidden="true"><i><b></b><span>Projects</span></i><i><b></b><span>Music</span></i><i><b></b><span>Cat pics</span></i></div>
+        <div class="wall-cap"><b id="wall-name"></b><span id="wall-note"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="wall-strip">
+    <button class="wall-nav" id="wall-prev" type="button" aria-label="Scroll back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="wall-track" id="wall-track"></div>
+    <button class="wall-nav" id="wall-next" type="button" aria-label="Scroll on"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
 </div></section>
 

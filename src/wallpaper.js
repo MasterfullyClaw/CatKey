@@ -1,5 +1,5 @@
-// The live wallpaper: Cat Key's own scenes (with your cat in them) or a video or picture of
-// yours. A picture comes to life (scenes/life.js): a slow drift, its lights breathing, rain
+// The live wallpaper: Cat Key's own scenes (with your cat in them), one of our paintings (or
+// the one of the cat you picked, when it follows your cat), or a video or picture of yours. A picture comes to life (scenes/life.js): a slow drift, its lights breathing, rain
 // over it and a little grain. Rust puts this window behind the desktop icons and says when
 // to pause.
 
@@ -9,6 +9,10 @@ const T = window.__TAURI__;
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__wallMock?.(cmd, args) ?? null));
 const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : null);
 export const SCENES = ['moonroof', 'fireflies', 'alley'];
+// Our paintings (assets/art). The meme cats each have their own; the others get the crew.
+export const ART = ['moon', 'crew', 'squad', 'memes', 'sonbol', 'khalid', 'khidir', 'yaqub', 'ismail', 'usman', 'jasmine', 'mochi', 'teary', 'wawa'];
+const CAT_ART = ART.slice(4);
+const catArt = (id) => (CAT_ART.includes(id) ? id : 'crew');
 
 const S = { settings: null, live: null, video: null, paused: false, key: '' };
 
@@ -27,14 +31,17 @@ async function show() {
   const s = S.settings;
   if (!s) return;
   const u = look();
-  const key = `${s.source}|${s.quality}|${s.rain}|${s.life}|${s.grain}|${JSON.stringify(catColours(u))}`;
+  const follows = s.source === 'art:cat';
+  const key = `${s.source}|${s.quality}|${s.rain}|${s.life}|${s.grain}|${follows ? catArt(u.id) : JSON.stringify(catColours(u))}`;
   if (key === S.key) return;
   S.key = key;
   clear();
   const [kind, name] = String(s.source || 'scene:moonroof').split(/:(.*)/s);
-  if (kind === 'file' && name) {
-    const url = `http://ckwall.localhost/${encodeURIComponent(name)}`;
-    if (/\.(mp4|webm|mov)$/i.test(name)) {
+  if ((kind === 'file' || kind === 'art') && name) {
+    const url = kind === 'art'
+      ? `assets/art/${name === 'cat' ? catArt(u.id) : ART.includes(name) ? name : 'crew'}.webp`
+      : `http://ckwall.localhost/${encodeURIComponent(name)}`;
+    if (kind === 'file' && /\.(mp4|webm|mov)$/i.test(name)) {
       const v = document.createElement('video');
       Object.assign(v, { src: url, muted: true, loop: true, autoplay: true, playsInline: true });
       v.className = 'fade';

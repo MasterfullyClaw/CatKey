@@ -5,6 +5,7 @@
 import { Mascot, CATS, catGroup, POSES } from './js/mascot.js';
 import { paletteVars } from './js/theme.js';
 import { catClock, startCatClock } from './js/catclock.js';
+import { depthPicture } from './js/depthpic.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const root = document.documentElement;
@@ -103,6 +104,29 @@ function accentOf(c) {
   };
 }
 
+// The painted backgrounds: each cat's own when it has one, the crew for the rest.
+const CAT_ART = new Set(['yaqub', 'khalid', 'khidir', 'ismail', 'usman', 'sonbol', 'jasmine', 'mochi', 'teary', 'wawa']);
+const GENERAL_ART = 'art/crew.webp';
+const artImgs = [$('#art-a'), $('#art-b')];
+let artNow = '', artFront = 0;
+function setArt(src) {
+  if (src === artNow) return;
+  artNow = src;
+  const next = artImgs[1 - artFront];
+  const show = () => { next.classList.add('on'); artImgs[artFront].classList.remove('on'); artFront = 1 - artFront; };
+  next.onload = show;
+  next.src = src;
+  if (next.complete && next.naturalWidth) show();
+}
+const artFor = (c) => (CAT_ART.has(c.id) ? `art/cats/${c.id}.webp` : GENERAL_ART);
+// A little depth: the painting leans away from the pointer.
+addEventListener('pointermove', (e) => {
+  if (calm || scrollY > innerHeight) return;
+  const art = $('#hero-art');
+  art.style.setProperty('--px', `${((e.clientX / innerWidth - 0.5) * -18).toFixed(1)}px`);
+  art.style.setProperty('--py', `${((e.clientY / innerHeight - 0.5) * -12).toFixed(1)}px`);
+}, { passive: true });
+
 const big = $('#bigcat');
 let bigCat = null;
 let current = 0;
@@ -121,6 +145,7 @@ function choose(i, sound = true) {
   p?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: sound ? 'smooth' : 'auto' });
   sitDown(c);
   paintCursor(accentOf(c)['--ac']);
+  setArt(artFor(c));
   if (sound) meow();
 }
 const rail = $('#rail');
@@ -507,7 +532,86 @@ addEventListener('pointermove', (e) => {
   eye.querySelector('.look').style.transform = `translate(${((dx / d) * 6 * k).toFixed(1)}px, ${((dy / d) * 2.6 * k).toFixed(1)}px)`;
 }, { passive: true });
 
-// ------------------------------------------------------------------ rain on the wallpaper
+// ------------------------------------------------------------------ the wallpapers: yours, or one of ours
+
+const WALL_CATS = ['sonbol', 'khalid', 'khidir', 'yaqub', 'ismail', 'usman', 'jasmine', 'mochi', 'teary', 'wawa'];
+const WALLS = [
+  { id: 'moon', name: 'Rooftop moon', src: 'art/moon.webp', depth: 'art/depth/moon.jpg', rain: true },
+  { id: 'crew', name: 'The crew', src: 'art/crew.webp' },
+  { id: 'squad', name: 'Super squad', src: 'art/squad.webp' },
+  { id: 'memes', name: 'Meme parade', src: 'art/memes.webp' },
+  ...WALL_CATS.map((id) => { const c = CATS.find((k) => k.id === id); return { id, name: c ? c.full || c.name : id, src: `art/cats/${id}.webp`, rain: id === 'teary' }; }),
+];
+const wallScreen = $('#wall-screen');
+const wallImg = $('#wall-img'), wallVid = $('#wall-vid'), wallTrack = $('#wall-track');
+let wall3dRef = $('#wall-3d');
+let wallLive = null, wallOn = '', wallMine = '';
+const PLUS = '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+wallTrack.innerHTML = `<button class="wt add" type="button" data-add="1"><span class="th">${PLUS}</span>Add your own</button>`
+  + WALLS.map((w) => `<button class="wt" type="button" data-w="${w.id}" aria-pressed="false"><span class="th" style="background-image:url(art/thumbs/${w.id}.webp)">${w.depth ? '<span class="tag">3D</span>' : ''}</span>${w.name}</button>`).join('');
+
+function wallStop() { wallLive?.stop(); wallLive = null; wallScreen.classList.remove('d3'); }
+async function showWall(id) {
+  const w = WALLS.find((x) => x.id === id);
+  if (!w || wallOn === id) return;
+  wallOn = id;
+  for (const b of wallTrack.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', String(b.dataset.w === id));
+  wallVid.pause(); wallVid.hidden = true; wallImg.hidden = false;
+  wallImg.src = w.src;
+  wallScreen.classList.toggle('wet', !!w.rain);
+  $('#wall-name').textContent = w.name;
+  $('#wall-note').textContent = w.depth ? 'moves in 3D, follows your mouse' : '';
+  wallStop();
+  if (w.depth) {
+    // a fresh canvas each time: a WebGL canvas can't be reused once its context is lost
+    const c = wall3dRef.cloneNode(); wall3dRef.replaceWith(c); wall3dRef = c;
+    const live = await depthPicture(c, w.src, w.depth, { still: calm }).catch(() => null);
+    if (wallOn !== id) { live?.stop(); return; }
+    wallLive = live;
+    if (live) wallScreen.classList.add('d3');
+  }
+}
+function showMine(file) {
+  if (!file) return;
+  if (wallMine) URL.revokeObjectURL(wallMine);
+  wallMine = URL.createObjectURL(file);
+  wallOn = 'mine'; wallStop();
+  for (const b of wallTrack.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', 'false');
+  wallScreen.classList.remove('wet');
+  const video = file.type.startsWith('video/');
+  wallImg.hidden = video; wallVid.hidden = !video;
+  if (video) { wallVid.src = wallMine; wallVid.play().catch(() => {}); } else wallImg.src = wallMine;
+  $('#wall-name').textContent = file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Yours';
+  $('#wall-note').textContent = video ? 'loops, without sound' : 'comes to life in the app';
+}
+const wallFile = $('#wall-file');
+wallFile.onchange = () => showMine(wallFile.files[0]);
+// the strip: click to pick, drag or scroll sideways to look through them
+let dragX = null, dragMoved = false;
+wallTrack.addEventListener('pointerdown', (e) => { dragX = e.clientX; dragMoved = false; });
+addEventListener('pointermove', (e) => {
+  if (dragX === null) return;
+  const dx = e.clientX - dragX;
+  if (Math.abs(dx) > 4) { dragMoved = true; wallTrack.classList.add('drag'); }
+  if (dragMoved) { wallTrack.scrollLeft -= dx; dragX = e.clientX; }
+});
+addEventListener('pointerup', () => { dragX = null; setTimeout(() => wallTrack.classList.remove('drag'), 0); });
+wallTrack.addEventListener('click', (e) => {
+  if (dragMoved) { e.preventDefault(); return; }
+  const b = e.target.closest('.wt');
+  if (!b) return;
+  if (b.dataset.add) wallFile.click(); else showWall(b.dataset.w);
+});
+wallTrack.addEventListener('wheel', (e) => {
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+  const max = wallTrack.scrollWidth - wallTrack.clientWidth;
+  if ((e.deltaY < 0 && wallTrack.scrollLeft <= 0) || (e.deltaY > 0 && wallTrack.scrollLeft >= max - 1)) return;
+  e.preventDefault(); wallTrack.scrollLeft += e.deltaY;
+}, { passive: false });
+$('#wall-prev').onclick = () => wallTrack.scrollBy({ left: -wallTrack.clientWidth * 0.8, behavior: 'smooth' });
+$('#wall-next').onclick = () => wallTrack.scrollBy({ left: wallTrack.clientWidth * 0.8, behavior: 'smooth' });
+// start once the section is close, so the page opens light
+new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); showWall('moon'); } }, { rootMargin: '600px' }).observe(wallScreen);
 
 (function rain() {
   const c = $('#rain');
@@ -524,10 +628,10 @@ addEventListener('pointermove', (e) => {
   const tick = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     const b = c.getBoundingClientRect();
-    if (b.bottom > 0 && b.top < innerHeight) {
+    if (b.bottom > 0 && b.top < innerHeight && wallScreen.classList.contains('wet')) {
       if (!drops.length) size();
       g.clearRect(0, 0, c.width, c.height);
-      g.strokeStyle = 'rgba(200,215,250,.3)'; g.lineWidth = 1; g.beginPath();
+      g.strokeStyle = 'rgba(200,215,250,.28)'; g.lineWidth = 1; g.beginPath();
       for (const d of drops) {
         const sp = 420 + d.z * 600;
         d.y += sp * dt; d.x += sp * dt * 0.1;
