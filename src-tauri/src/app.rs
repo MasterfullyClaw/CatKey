@@ -166,6 +166,8 @@ pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
     crate::dock::set_settings(&awake.dock);
     crate::paws::set_settings(&awake.paws);
     crate::switcher::set_settings(&awake.switcher);
+    // The island isn't a keyboard thing: it stays while the cat naps (music, the shelf).
+    crate::island::set_settings(&cfg.settings.island);
     crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds);
     if old.settings.purr_volume != cfg.settings.purr_volume {
         crate::purr::set_volume_only(cfg.settings.purr_volume);
@@ -516,6 +518,10 @@ pub fn run(args: Vec<String>) {
             crate::commands::coach_adjust,
             crate::commands::coach_take_adjust,
             crate::dock::dock_info,
+            crate::island::island_info,
+            crate::island::island_open_settings,
+            crate::media::media_now,
+            crate::media::media_do,
             crate::dock::dock_open,
             crate::dock::dock_peek,
             crate::dock::dock_pin,
@@ -595,6 +601,7 @@ pub fn run(args: Vec<String>) {
             crate::dock::start(&handle, handle.state::<AppState>().dir.clone(), &dock_settings);
             crate::paws::start(&handle, &coach_settings.paws);
             crate::switcher::start(&handle, &coach_settings.switcher);
+            crate::island::start(&handle, &settings.island);
             if !cfg!(debug_assertions) {
                 crate::updater::start_background(handle.clone());
             }

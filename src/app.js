@@ -14,6 +14,7 @@ const invoke = (cmd, args) => backend.invoke(cmd, args);
 // ------------------------------------------------------------------ icons
 
 const I = {
+  island: '<rect x="4" y="7" width="16" height="7" rx="3.5"/><path d="M6.5 7 8 4.2 9.6 7M14.4 7 16 4.2 17.5 7"/><path d="M8 18h8" opacity=".5"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.9 1.4-1.8-.4-1.1.4-2.2 1.6-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
   sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   stethoscope: '<path d="M6 3v6a5 5 0 0 0 10 0V3M11 14v2a5 5 0 0 0 10 0v-2"/><circle cx="21" cy="12" r="2"/>',
@@ -416,7 +417,7 @@ function spotNote(spot, mac) {
     ? { 'top-left': 'The Apple menu stays clickable: the panel opens just below it.', top: 'Rest in the middle of the menu bar.',
       'top-right': 'Your menu bar icons stay clickable: it waits for the pointer to rest.', left: 'Rest on the middle of the left edge.',
       right: 'Rest on the middle of the right edge.', 'bottom-left': 'Rest in the corner by the Dock.', 'bottom-right': 'Rest in the corner by the Dock.' }
-    : { 'top-left': 'A quiet corner: nothing much lives there.', top: 'Rest on the middle of the top edge.',
+    : { 'top-left': 'A quiet corner: nothing much lives there.', top: 'The Cat Island lives in the middle of the top edge: with the island on, pick another spot.',
       'top-right': 'Close buttons live there: a quick click still closes, it only opens when the pointer rests.',
       left: 'Rest on the middle of the left edge.', right: 'Rest on the middle of the right edge.',
       'bottom-left': 'Start lives there: a quick click still opens Start.', 'bottom-right': 'Show desktop lives there: a quick click still works.' };
@@ -474,6 +475,7 @@ const SECTIONS = [
 const SETTINGS_NAV = [
   ['general', 'General', 'sliders', 'Startup, admin apps, the pause key, nap zones and updates.'],
   ['appearance', 'Appearance', 'palette', 'Your cat, the background and the accent colour that every Cat Key window wears.'],
+  ['island', 'Cat Island', 'island', 'A little black island with cat ears at the top of your screen: what’s playing, your shelf, what you copied and the focus timer.'],
   ['dock', 'Cat Dock', 'app', 'The cat on the edge of your screen: drop files, see what you copied, focus timers.'],
   ['switcher', 'App switcher', 'paw', 'Rest the pointer in a corner, or on the paw, and your open windows show up.'],
   ['pointer', 'Pointer & paws', 'select', 'Animated pointers, and the paw prints where you click, right-click and scroll.'],
@@ -484,7 +486,7 @@ const SETTINGS_NAV = [
   ['about', 'About', 'info', 'Who makes Cat Key, support, and what’s coming.'],
 ];
 const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
-const PREFS = ['general', 'appearance', 'dock', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
+const PREFS = ['general', 'appearance', 'island', 'dock', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
 // Old page names (links, saved views) still land somewhere sensible.
 const VIEW_ALIAS = { settings: 'general', styling: 'appearance', features: 'dock' };
 const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || (view === 'search' ? { id: 'search', pages: [['search']] } : SECTIONS[0]);
@@ -1258,6 +1260,7 @@ function wire() {
   $('#scrim').onclick = () => { if (E) closeEditor(); else if (PK) closePack(); else if (SETTINGS_OPEN) closeSettings(); };
 
   backend.listen('ck://fired', (e) => onFired(e.payload));
+  backend.listen('ck://goto', (e) => { if (typeof e.payload === 'string') { FIND = ''; setView(e.payload); } });
   backend.listen('ck://enabled', (e) => { S.config = { ...S.config, enabled: !!e.payload }; renderHero(); renderList(); });
   backend.listen('ck://error', (e) => toast(String(e.payload), { kind: 'err', ms: 7000 }));
   backend.listen('ck://record', (e) => {
@@ -2352,6 +2355,7 @@ function renderSettings() {
   const PAGES = {
     general: ['Quick settings', 'How it behaves', 'Nap zones', 'Updates'],
     appearance: ['Preview', 'Your cat', 'Background', 'Accent colour', 'Motion'],
+    island: ['Cat Island'],
     dock: ['Cat Dock'],
     switcher: ['App switcher'],
     pointer: ['Pointer', 'Paws'],
@@ -2360,7 +2364,7 @@ function renderSettings() {
     checkup: ['Checkup', 'Try a shortcut'],
   };
   const body = $('.drawer-body', d);
-  body.append(updatesBlock('h2'), ...lookSections(), pointerSection());
+  body.append(updatesBlock('h2'), ...lookSections(), pointerSection(), islandSection());
   const pageOf = (title) => Object.keys(PAGES).find((k) => PAGES[k].includes(title));
   const q = FIND.trim().toLowerCase();
   // Each section in its page's order, so the pages read top to bottom the same way every time.
@@ -2397,6 +2401,30 @@ function renderSettings() {
     ? (found ? `${found} match${found === 1 ? '' : 'es'}. Change them right here, or open their page.` : 'Nothing matches. Try another word, like “sound”, “paw” or “startup”.')
     : nav?.[3] || '' }));
   if (page !== 'general') $('.drawer-foot', d)?.remove();
+}
+
+// ---- The Cat Island
+const islandNow = () => ({ on: true, style: 'island', music: true, hideFullscreen: true, ears: true, opensOn: 'last', ...(S.config.settings.island || {}) });
+const setIsland = (p) => commitSettings({ island: { ...islandNow(), ...p } });
+function islandSection() {
+  const is = islandNow();
+  const mac = PLAT() === 'mac';
+  const seg = (label, cur, opts, fn) => h('div', { class: 'seg soft', role: 'group', 'aria-label': label },
+    ...opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(cur === v), text: l, onclick: () => fn(v) })));
+  return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Island', style: { marginBottom: '4px' } }),
+    settingRow('Show the Cat Island', 'A little black island at the top of the screen. Resting, it shows the song that’s playing, a running timer, or what you just copied. Rest the pointer on it and it opens. Clicks anywhere around it go straight through, and it never takes the keyboard.',
+      switchEl(is.on, 'Show the Cat Island', () => setIsland({ on: !is.on }))),
+    settingRow('Shape', 'Island floats just under the top edge, with cat ears. Notch hangs from the edge, like a laptop’s camera notch.',
+      seg('Shape', is.style, [['island', 'Island'], ['notch', 'Notch']], (v) => setIsland({ style: v }))),
+    settingRow('Cat ears', `Little ears in ${cat()}’s colour on top of the island. They twitch when something happens.`,
+      switchEl(is.ears !== false, 'Cat ears', () => setIsland({ ears: is.ears === false }))),
+    settingRow('What’s playing', mac ? 'Music shows on Windows for now.' : 'The song from Spotify, a browser or any music app, with play, skip and scrub, read from Windows’ own media controls.',
+      switchEl(is.music !== false, 'What’s playing', () => setIsland({ music: is.music === false }))),
+    settingRow('Step aside for games and films', 'Hides while something fills the whole screen.',
+      switchEl(is.hideFullscreen !== false, 'Step aside for games and films', () => setIsland({ hideFullscreen: is.hideFullscreen === false }))),
+    settingRow('When it opens', 'The card it opens on: the one you left it on, or always the music.',
+      seg('When it opens', is.opensOn, [['last', 'Last card'], ['music', 'Music']], (v) => setIsland({ opensOn: v }))),
+    h('p', { class: 'hint', style: { margin: '12px 0 0' }, text: 'The shelf, what you copied and the focus timer are the same ones the Cat Dock has, so either one works.' }));
 }
 
 // ---- Appearance: the cat, the surface and the accent, chosen separately

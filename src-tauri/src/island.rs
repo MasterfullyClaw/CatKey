@@ -1,0 +1,184 @@
+//! The Cat Island: a little black island at the top of the screen, with cat ears. Resting,
+//! it shows what's going on (the song playing, a running focus timer, a copy, a drop);
+//! rest the pointer on it and it opens into cards: music, the shelf, what you copied and
+//! the focus timer. It's one see-through window, clipped to the island itself, so clicks
+//! anywhere else reach the app underneath, and it never takes the keyboard. It steps
+//! aside while a game or a film fills the screen.
+
+use crate::shape::SeeThrough;
+use catkey_core::config::IslandSettings;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+/// The window: room for the open island and its shadow (CSS pixels).
+const W: f64 = 640.0;
+const H: f64 = 360.0;
+
+static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
+static NOW: Mutex<Option<IslandSettings>> = Mutex::new(None);
+static HIDDEN: AtomicBool = AtomicBool::new(false);
+static WATCHING: AtomicBool = AtomicBool::new(false);
+
+pub fn start(app: &AppHandle, s: &IslandSettings) {
+    *APP.lock().unwrap() = Some(app.clone());
+    crate::media::start(app);
+    set_settings(s);
+}
+
+fn app_handle() -> Option<AppHandle> {
+    APP.lock().ok()?.clone()
+}
+
+pub fn settings() -> IslandSettings {
+    NOW.lock().ok().and_then(|n| n.clone()).unwrap_or_default()
+}
+
+pub fn set_settings(s: &IslandSettings) {
+    let before = NOW.lock().unwrap().replace(s.clone());
+    let Some(app) = app_handle() else { return };
+    let _ = app.emit("ck://island-settings", s);
+    if before.as_ref() == Some(s) && app.get_webview_window("island").is_some() == s.on {
+        return;
+    }
+    if s.on {
+        show(&app);
+        watch();
+    } else if let Some(w) = app.get_webview_window("island") {
+        crate::shape::hide(&w);
+    }
+}
+
+fn show(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let w = match app.get_webview_window("island") {
+            Some(w) => w,
+            None => match build(&app) {
+                Some(w) => w,
+                None => return,
+            },
+        };
+        place(&w);
+        if !HIDDEN.load(Ordering::SeqCst) {
+            reveal(&w);
+        }
+    });
+}
+
+fn reveal(w: &WebviewWindow) {
+    #[cfg(windows)]
+    crate::coach::show_quietly(w);
+    #[cfg(not(windows))]
+    let _ = w.show();
+}
+
+fn build(app: &AppHandle) -> Option<WebviewWindow> {
+    let b = WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
+        .title("Cat Island")
+        .inner_size(W, H)
+        .decorations(false)
+        .see_through()
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focused(false)
+        .visible(false);
+    #[cfg(windows)]
+    let b = b.disable_drag_drop_handler();
+    let w = b.build().map_err(|e| crate::log(&format!("island window: {e}"))).ok()?;
+    #[cfg(windows)]
+    {
+        // Buttons take clicks, but the island never takes the keyboard from your app,
+        // and it stays out of Alt+Tab. Files dropped on it go onto the shelf.
+        crate::dock_drop::tool_window(&w);
+        if let Ok(h) = w.hwnd() {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE};
+            unsafe {
+                let hwnd = h.0 as windows_sys::Win32::Foundation::HWND;
+                let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_NOACTIVATE as isize);
+            }
+        }
+        crate::dock_drop::attach(&w);
+    }
+    #[cfg(target_os = "macos")]
+    let _ = w.set_visible_on_all_workspaces(true);
+    #[cfg(not(windows))]
+    w.on_window_event(|e| {
+        if let tauri::WindowEvent::DragDrop(ev) = e {
+            match ev {
+                tauri::DragDropEvent::Enter { .. } => crate::dock::drag_phase("enter"),
+                tauri::DragDropEvent::Leave => crate::dock::drag_phase("leave"),
+                tauri::DragDropEvent::Drop { paths, .. } => {
+                    crate::dock::dropped(paths.iter().map(|p| p.to_string_lossy().to_string()).collect(), String::new());
+                    crate::dock::drag_phase("drop");
+                }
+                _ => {}
+            }
+        }
+    });
+    std::thread::sleep(Duration::from_millis(300));
+    crate::log("island: window ready");
+    Some(w)
+}
+
+/// Top centre of the main screen (the island hangs at its very top).
+pub fn place(w: &WebviewWindow) {
+    let Some(m) = w.primary_monitor().ok().flatten().or_else(|| w.current_monitor().ok().flatten()) else { return };
+    let k = m.scale_factor();
+    let (mx, my) = (m.position().x as f64, m.position().y as f64);
+    let mw = m.size().width as f64;
+    let (wpx, hpx) = (W * k, H * k);
+    let x = mx + (mw - wpx) / 2.0;
+    let _ = w.set_size(PhysicalSize::new(wpx.round() as u32, hpx.round() as u32));
+    let _ = w.set_position(PhysicalPosition::new(x.round() as i32, my.round() as i32));
+}
+
+/// While a game or a film fills the screen, the island steps aside (if that's chosen).
+fn watch() {
+    if WATCHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::spawn(|| loop {
+        std::thread::sleep(Duration::from_millis(900));
+        let Some(app) = app_handle() else { continue };
+        let s = settings();
+        if !s.on {
+            continue;
+        }
+        #[cfg(windows)]
+        let full = s.hide_fullscreen && unsafe { crate::coach::full_screen_app() };
+        #[cfg(not(windows))]
+        let full = false;
+        if HIDDEN.swap(full, Ordering::SeqCst) != full {
+            if let Some(w) = app.get_webview_window("island") {
+                if full {
+                    crate::shape::hide(&w);
+                } else {
+                    place(&w);
+                    reveal(&w);
+                }
+            }
+        }
+    });
+}
+
+/// The island's page asks for its settings when it loads.
+#[tauri::command]
+pub fn island_info() -> IslandSettings {
+    settings()
+}
+
+/// The island's own settings button: open Cat Key on the island's page.
+#[tauri::command]
+pub fn island_open_settings(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+    let _ = app.emit_to("main", "ck://goto", "island");
+}

@@ -130,6 +130,9 @@ pub struct Settings {
     /// How every Cat Key window looks: the surface and the accent colour.
     #[serde(default)]
     pub look: LookSettings,
+    /// The Cat Island at the top of the screen.
+    #[serde(default)]
+    pub island: IslandSettings,
     /// A little cat sound on every key, and soft sounds for copy, paste and friends.
     #[serde(default)]
     pub key_sounds: KeySounds,
@@ -224,6 +227,42 @@ pub struct PawSettings {
 impl Default for PawSettings {
     fn default() -> Self {
         Self { on: true, cursor: false, style: 0, colors: Vec::new() }
+    }
+}
+
+/// The Cat Island: a little black island at the top of the screen.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct IslandSettings {
+    #[serde(default = "yes")]
+    pub on: bool,
+    /// "island" (floats just under the top edge) or "notch" (hangs from the edge).
+    #[serde(default = "island_style")]
+    pub style: String,
+    /// Show what's playing, with play, skip and scrub.
+    #[serde(default = "yes")]
+    pub music: bool,
+    /// Step aside while a game or a film fills the screen.
+    #[serde(default = "yes")]
+    pub hide_fullscreen: bool,
+    /// Little cat ears on top of the island.
+    #[serde(default = "yes")]
+    pub ears: bool,
+    /// The card it opens on: "last" (where you left it) or "music".
+    #[serde(default = "island_first")]
+    pub opens_on: String,
+}
+
+fn island_style() -> String {
+    "island".into()
+}
+fn island_first() -> String {
+    "last".into()
+}
+
+impl Default for IslandSettings {
+    fn default() -> Self {
+        Self { on: true, style: island_style(), music: true, hide_fullscreen: true, ears: true, opens_on: island_first() }
     }
 }
 
@@ -433,6 +472,7 @@ impl Default for Settings {
             paws: PawSettings::default(),
             switcher: SwitcherSettings::default(),
             look: LookSettings::default(),
+            island: IslandSettings::default(),
         }
     }
 }

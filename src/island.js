@@ -1,0 +1,381 @@
+// The Cat Island: resting, a little black pill with cat ears that shows what's going on
+// (the song playing, a running focus timer, a copy, a drop, or the cat's eyes and the
+// time). Rest the pointer on it and it springs open into cards: music, the shelf, what
+// you copied and the focus timer. Rust places the window, clips it to the island, reads
+// the music and runs the shelf; this page draws it all in the app's accent colour.
+
+import { autoShape } from './shape.js';
+
+const T = window.__TAURI__;
+const MOCK = !T;
+const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__islMock?.(cmd, args) ?? null));
+const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : null);
+const $ = (s) => document.querySelector(s);
+const isl = $('#isl');
+
+const I = {
+  music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  shelf: '<path d="M3 7l2-3h14l2 3M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7M3 7h18M9 11h6"/>',
+  clip: '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/>',
+  timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  pause: '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>',
+  next: '<path d="M5 6v12l8.5-6zM14 6v12l8.5-6z"/>',
+  prev: '<path d="M19 6v12l-8.5-6zM10 6v12l-8.5-6z"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  open: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+  folder: '<path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>',
+  pin: '<path d="M9 4h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 15v6"/>',
+  paw: '<ellipse cx="12" cy="16" rx="4.6" ry="3.8"/><circle cx="6.6" cy="10.6" r="2.1"/><circle cx="10" cy="7.2" r="2.1"/><circle cx="14" cy="7.2" r="2.1"/><circle cx="17.4" cy="10.6" r="2.1"/>',
+  down: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+};
+const FILLED = new Set(['play', 'pause', 'next', 'prev', 'paw']);
+const icon = (n) => `<svg class="i${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'html') el.innerHTML = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+
+const S = {
+  settings: { on: true, style: 'island', music: true, ears: true, opensOn: 'last' },
+  open: false, tab: 'music', media: null, items: [], clips: [], timer: null,
+  note: null, noteUntil: 0, drag: false, calm: false,
+};
+try { S.tab = localStorage.getItem('catkey.island.tab') || 'music'; } catch { /* first time */ }
+
+// ------------------------------------------------------------------ the app's colours
+
+function dress() {
+  let u = {};
+  try { u = JSON.parse(localStorage.getItem('catkey.ui.now') || 'null') || {}; } catch { /* default colours */ }
+  const v = u.vars || {};
+  for (const k of ['--ac', '--act', '--acs', '--glow']) if (v[k]) document.documentElement.style.setProperty(k, v[k]);
+  S.calm = !!u.calm;
+  document.documentElement.classList.toggle('calm', S.calm);
+}
+dress();
+window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.now') dress(); });
+
+// ------------------------------------------------------------------ open and close
+
+let openTimer = 0;
+let closeTimer = 0;
+function setOpen(open) {
+  clearTimeout(openTimer);
+  clearTimeout(closeTimer);
+  if (S.open === open) return;
+  S.open = open;
+  if (open && S.settings.opensOn === 'music' && S.settings.music) S.tab = 'music';
+  if (open && S.tab === 'music' && !S.settings.music) S.tab = 'shelf';
+  isl.classList.toggle('open', open);
+  if (open) { renderCard(); waveLoop(); }
+  shape.now(1100);
+}
+isl.addEventListener('pointerenter', () => {
+  clearTimeout(closeTimer);
+  if (!S.open) openTimer = setTimeout(() => setOpen(true), 130);
+});
+isl.addEventListener('pointerleave', () => {
+  clearTimeout(openTimer);
+  if (S.open && !S.drag && !S.holding) closeTimer = setTimeout(() => setOpen(false), 420);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+
+// The window is clipped to the island (and its ears): clicks anywhere else go through.
+const shape = autoShape([['#isl .body', 0], ['#isl .ear', 0]]);
+
+// ------------------------------------------------------------------ resting
+
+const fmt = (s) => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const clock = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '');
+function timerLeft(t = S.timer) {
+  if (!t || t.state === 'idle') return 0;
+  return t.state === 'running' ? Math.max(0, (t.endsAt - Date.now()) / 1000) : (t.leftMs || 0) / 1000;
+}
+const eyes = (happy = false) => h('span', { class: `eyes${happy ? ' happy' : ''}` }, h('i'), h('i'));
+const eq = (on) => h('span', { class: `eq${on ? '' : ' paused'}` }, h('i', { style: { height: '6px' } }), h('i', { style: { height: '12px' } }), h('i', { style: { height: '9px' } }), h('i', { style: { height: '4px' } }));
+function ring(frac) {
+  const c = 2 * Math.PI * 6;
+  return h('span', { html: `<svg class="ring" viewBox="0 0 16 16"><circle class="tr" cx="8" cy="8" r="6"/><circle class="dn" cx="8" cy="8" r="6" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - frac)}"/></svg>` });
+}
+
+function renderRest() {
+  const L = $('#r-left'), M = $('#r-mid'), R = $('#r-right');
+  L.textContent = ''; M.textContent = ''; R.textContent = '';
+  let mode = 'idle';
+  if (S.note && Date.now() < S.noteUntil) mode = 'note';
+  else if (S.timer && S.timer.state !== 'idle') mode = 'timer';
+  else if (S.settings.music && S.media?.playing) mode = 'music';
+  isl.classList.toggle('note', mode === 'note');
+  isl.classList.toggle('wide', mode === 'music' || mode === 'timer');
+  if (mode === 'note') {
+    L.append(h('span', { class: 'note-ic', html: icon(S.note.kind === 'drop' ? 'down' : S.note.kind === 'copy' ? 'clip' : 'paw') }));
+    M.textContent = S.note.text;
+    R.append(eyes(true));
+  } else if (mode === 'timer') {
+    const t = S.timer;
+    L.append(ring(t.totalMs ? 1 - (timerLeft() * 1000) / t.totalMs : 0));
+    M.textContent = t.label || (t.state === 'paused' ? 'Paused' : 'Focus');
+    R.textContent = fmt(timerLeft());
+  } else if (mode === 'music') {
+    L.append(h('span', { class: 'art-s', style: S.media.art ? { backgroundImage: `url("${S.media.art}")` } : {} }));
+    M.textContent = S.media.title;
+    R.append(eq(true));
+  } else {
+    L.append(eyes());
+    R.textContent = clock();
+    R.style.color = 'var(--mu)';
+  }
+  if (mode !== 'idle') R.style.color = '';
+}
+
+/** A note on the resting island for a moment: a copy, a drop… */
+function note(kind, text, ms = 2600) {
+  S.note = { kind, text };
+  S.noteUntil = Date.now() + ms;
+  isl.classList.remove('twitch'); void isl.offsetWidth; isl.classList.add('twitch');
+  renderRest();
+  setTimeout(renderRest, ms + 30);
+}
+
+// ------------------------------------------------------------------ open: the cards
+
+const TABS = [['music', 'Music', 'music'], ['shelf', 'Shelf', 'shelf'], ['clips', 'What you copied', 'clip'], ['timer', 'Focus timer', 'timer']];
+function renderCard() {
+  const tabs = $('#tabs');
+  tabs.textContent = '';
+  for (const [id, label, ic] of TABS) {
+    if (id === 'music' && !S.settings.music) continue;
+    const n = id === 'shelf' ? S.items.length : 0;
+    tabs.append(h('button', { class: 'tab', type: 'button', role: 'tab', 'aria-selected': String(S.tab === id), title: label, 'aria-label': label, html: icon(ic),
+      onclick: () => { S.tab = id; try { localStorage.setItem('catkey.island.tab', id); } catch { /* fine */ } renderCard(); } },
+      n ? h('span', { class: 'badge', text: n > 9 ? '9+' : String(n) }) : null));
+  }
+  tabs.append(h('span', { class: 'sp' }), h('button', { class: 'tab', type: 'button', title: 'Island settings in Cat Key', 'aria-label': 'Island settings', html: icon('gear'), onclick: () => invoke('island_open_settings') }));
+  const pane = $('#pane');
+  pane.textContent = '';
+  isl.classList.toggle('tall', false);
+  pane.append(S.tab === 'shelf' ? shelfPane() : S.tab === 'clips' ? clipsPane() : S.tab === 'timer' ? timerPane() : musicPane());
+}
+
+// ---- music
+let wave = { phase: 0, raf: 0 };
+function trackSvg(frac, playing, w = 300) {
+  const x = Math.max(0, Math.min(1, frac)) * w;
+  let d = `M0 8`;
+  if (playing) for (let i = 0; i <= x; i += 2) d += ` L${i} ${8 + Math.sin((i + wave.phase) / 4.2) * 3}`;
+  else d += ` L${x} 8`;
+  return `<svg viewBox="0 0 ${w} 16" preserveAspectRatio="none"><line class="rest-line" x1="${x}" y1="8" x2="${w}" y2="8"/><path class="done-line" d="${d}"/><circle class="knob" cx="${x}" cy="8" r="${S.media?.canSeek ? 5 : 0}"/></svg>`;
+}
+function posNow() {
+  const m = S.media;
+  if (!m) return 0;
+  const p = m.position + (m.playing ? (Date.now() - m.at) / 1000 : 0);
+  return m.duration ? Math.min(p, m.duration) : p;
+}
+function appName(id) {
+  const s = String(id || '').toLowerCase();
+  const known = { spotify: 'Spotify', chrome: 'Chrome', msedge: 'Edge', firefox: 'Firefox', arc: 'Arc', zunemusic: 'Media Player', applemusic: 'Apple Music', vlc: 'VLC', youtube: 'YouTube', brave: 'Brave', opera: 'Opera', tidal: 'TIDAL', deezer: 'Deezer', soundcloud: 'SoundCloud' };
+  for (const [k, v] of Object.entries(known)) if (s.includes(k)) return v;
+  return (s.split(/[!\\/]/).pop() || '').replace(/\.exe$/, '').replace(/_[a-z0-9]{10,}$/, '') || 'Music';
+}
+function musicPane() {
+  const m = S.media;
+  if (!m) {
+    return h('div', { class: 'empty' }, h('span', { class: 'zz', text: 'z z z' }), h('b', { text: 'Nothing playing' }),
+      h('span', { text: 'Play something in Spotify, a browser or any music app, and it shows up here.' }));
+  }
+  const frac = m.duration ? posNow() / m.duration : 0;
+  const track = h('div', { class: `track${m.canSeek ? '' : ' noseek'}`, html: trackSvg(frac, m.playing) });
+  if (m.canSeek) track.addEventListener('click', (e) => {
+    const r = track.getBoundingClientRect();
+    const at = ((e.clientX - r.left) / r.width) * m.duration;
+    S.media = { ...m, position: at, at: Date.now() };
+    invoke('media_do', { action: 'seek', at }).catch(() => {});
+    paintWave();
+  });
+  const act = (a) => () => {
+    if (a === 'toggle' && S.media) { S.media = { ...S.media, playing: !S.media.playing, position: posNow(), at: Date.now() }; renderCard(); renderRest(); }
+    invoke('media_do', { action: a }).catch(() => {});
+  };
+  return h('div', { class: 'music' },
+    h('div', { class: `art${m.art ? '' : ' none'}`, style: m.art ? { backgroundImage: `url("${m.art}")` } : {}, html: m.art ? '' : icon('music') }),
+    h('div', { class: 'mus' },
+      h('div', { class: 'top' },
+        h('div', { class: 'who' }, h('div', { class: 't', text: m.title, title: m.title }), h('div', { class: 'a', text: m.artist || m.album || '' }), h('div', { class: 'src', text: appName(m.app) })),
+        h('div', { class: 'ctl' },
+          h('button', { type: 'button', title: 'Previous', 'aria-label': 'Previous', html: icon('prev'), onclick: act('prev') }),
+          h('button', { class: 'pp', type: 'button', title: m.playing ? 'Pause' : 'Play', 'aria-label': m.playing ? 'Pause' : 'Play', html: icon(m.playing ? 'pause' : 'play'), onclick: act('toggle') }),
+          h('button', { type: 'button', title: 'Next', 'aria-label': 'Next', html: icon('next'), onclick: act('next') }))),
+      h('div', { class: 'bar' }, h('span', { class: 'pos', text: fmt(posNow()) }), track, h('span', { text: m.duration ? `-${fmt(m.duration - posNow())}` : '' }))));
+}
+function paintWave() {
+  const t = $('.music .track');
+  if (!t || !S.media) return;
+  t.innerHTML = trackSvg(S.media.duration ? posNow() / S.media.duration : 0, S.media.playing);
+  const p = $('.music .pos');
+  if (p) p.textContent = fmt(posNow());
+  const left = p?.parentElement?.lastElementChild;
+  if (left && S.media.duration) left.textContent = `-${fmt(S.media.duration - posNow())}`;
+}
+function waveLoop() {
+  cancelAnimationFrame(wave.raf);
+  const step = () => {
+    wave.raf = 0;
+    if (!S.open || S.tab !== 'music' || !S.media) return;
+    if (S.media.playing && !S.calm) wave.phase -= 0.9;
+    paintWave();
+    wave.raf = requestAnimationFrame(step);
+  };
+  wave.raf = requestAnimationFrame(step);
+}
+
+// ---- shelf (the same shelf as the Cat Dock)
+const base = (p) => String(p).split(/[\\/]/).pop();
+const EMOJI = { pdf: '📕', png: '🖼️', jpg: '🖼️', jpeg: '🖼️', gif: '🖼️', webp: '🖼️', mp4: '🎬', mov: '🎬', mp3: '🎵', wav: '🎵', zip: '🗜️', txt: '📝', md: '📝', doc: '📄', docx: '📄', xls: '📊', xlsx: '📊', ppt: '📽️', pptx: '📽️', exe: '⚙️' };
+const emoji = (p) => EMOJI[String(p).split('.').pop().toLowerCase()] || '📄';
+const icons = new Map();
+function fileIcon(path, el) {
+  if (icons.has(path)) { if (icons.get(path)) el.replaceChildren(h('img', { src: icons.get(path), alt: '' })); return; }
+  invoke('app_icon', { path }).then((u) => { icons.set(path, u || ''); if (u) el.replaceChildren(h('img', { src: u, alt: '' })); }).catch(() => icons.set(path, ''));
+}
+function shelfPane() {
+  if (!S.items.length) {
+    return h('div', { class: 'empty' }, h('span', { class: 'zz', html: icon('down'), style: { width: '28px', height: '28px' } }), h('b', { text: 'Drop files, links or text on the island' }),
+      h('span', { text: 'They wait on the shelf. Drag them back out into any folder or app.' }));
+  }
+  const strip = h('div', { class: 'strip' });
+  for (const it of [...S.items].reverse()) {
+    const files = it.kind === 'files';
+    const first = files ? it.paths[0] : '';
+    const ico = h('span', { class: 'ico', text: files ? (it.paths.length > 1 ? '🗂️' : emoji(first)) : it.kind === 'link' ? '🔗' : '📝' });
+    if (files && it.paths.length === 1) fileIcon(first, ico);
+    const title = files ? (it.paths.length > 1 ? `${base(first)} +${it.paths.length - 1}` : base(first)) : it.kind === 'link' ? it.text.replace(/^https?:\/\//, '').split('/')[0] : it.text.split('\n')[0];
+    const ib = (ic, label, fn) => h('button', { type: 'button', title: label, 'aria-label': label, html: icon(ic), onclick: (e) => { e.stopPropagation(); fn(); } });
+    const card = h('div', { class: 'it', title: files ? 'Drag it out to a folder or an app' : it.text.slice(0, 200) },
+      h('div', { class: 'acts' },
+        ib('copy', 'Copy', () => invoke('dock_copy_item', { id: it.id }).then(() => note('copy', 'Copied')).catch(() => {})),
+        files ? ib('folder', 'Show in folder', () => invoke('dock_reveal', { id: it.id }).catch(() => {})) : null,
+        ib('x', 'Remove', () => invoke('dock_remove', { id: it.id }))),
+      ico, h('b', { text: title || '(empty)' }), h('span', { class: 'sub', text: files ? (it.cut ? 'Moves when dragged' : 'Copies when dragged') : it.kind === 'link' ? 'Link' : `${it.text.length.toLocaleString()} characters` }));
+    card.addEventListener('dblclick', () => (files || it.kind === 'link' ? invoke('dock_open_item', { id: it.id }) : invoke('dock_copy_item', { id: it.id }).then(() => note('copy', 'Copied'))).catch(() => {}));
+    if (files) {
+      let down = null;
+      card.addEventListener('pointerdown', (e) => { if (e.button === 0 && !e.target.closest('.acts')) down = { x: e.clientX, y: e.clientY }; });
+      card.addEventListener('pointermove', (e) => {
+        if (!down || (Math.abs(e.clientX - down.x) < 5 && Math.abs(e.clientY - down.y) < 5)) return;
+        down = null;
+        S.holding = true;
+        invoke('dock_drag_out', { id: it.id }).finally(() => { S.holding = false; });
+      });
+      card.addEventListener('pointerup', () => { down = null; });
+    } else {
+      card.draggable = true;
+      card.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', it.text); if (it.kind === 'link') e.dataTransfer.setData('text/uri-list', it.text); });
+    }
+    strip.append(card);
+  }
+  return strip;
+}
+
+// ---- what you copied
+function clipsPane() {
+  if (!S.clips.length) return h('div', { class: 'empty' }, h('b', { text: 'Nothing copied yet' }), h('span', { text: 'Copy something anywhere: it shows up here, ready to copy again.' }));
+  const strip = h('div', { class: 'strip' });
+  for (const c of S.clips.slice(0, 30)) {
+    const files = c.kind === 'files';
+    const ib = (ic, label, fn) => h('button', { type: 'button', title: label, 'aria-label': label, html: icon(ic), onclick: (e) => { e.stopPropagation(); fn(); } });
+    strip.append(h('div', { class: `it clip${c.pinned ? ' pinned' : ''}`, title: 'Click to copy it again',
+      onclick: () => invoke('clip_copy', { id: c.id }).then(() => note('copy', 'Copied again')).catch(() => {}) },
+    h('div', { class: 'acts' }, ib('pin', c.pinned ? 'Unpin' : 'Pin', () => invoke('clip_pin', { id: c.id, pinned: !c.pinned })), ib('x', 'Forget it', () => invoke('clip_delete', { id: c.id }))),
+    h('div', { class: 'txt', text: files ? c.paths.map(base).join(', ') : c.text })));
+  }
+  return strip;
+}
+
+// ---- focus timer (the same timer as the Cat Dock)
+function timerPane() {
+  const t = S.timer || { state: 'idle' };
+  const total = (t.totalMs || 1) / 1000;
+  const left = timerLeft(t);
+  const C = 2 * Math.PI * 54;
+  const dial = h('div', { class: 'dial', html: `<svg viewBox="0 0 128 128"><circle class="tr" cx="64" cy="64" r="54"/><circle class="dn" cx="64" cy="64" r="54" stroke-dasharray="${C}" stroke-dashoffset="${t.state === 'idle' ? C : C * (left / total)}"/></svg>` },
+    h('div', { class: 'num' }, h('b', { text: t.state === 'idle' ? '0:00' : fmt(left) }), h('span', { text: t.state === 'idle' ? 'Ready' : t.label || (t.state === 'paused' ? 'Paused' : 'Focus') })));
+  const start = (m) => invoke('timer_start', { minutes: m, label: '' });
+  const fx = t.state === 'idle'
+    ? h('div', { class: 'fx' }, h('div', { class: 'hint', text: 'One thing at a time. Your cat keeps watch, and lets you know when it’s done.' }),
+      h('div', { class: 'chips' }, ...[5, 15, 25, 50].map((m) => h('button', { class: `chip${m === 25 ? ' strong' : ''}`, type: 'button', text: `${m} min`, onclick: () => start(m) }))))
+    : h('div', { class: 'fx' }, h('div', { class: 'hint', text: t.state === 'paused' ? 'Paused. Go on when you’re ready.' : 'Focusing. The island shows the time left.' }),
+      h('div', { class: 'chips' },
+        t.state === 'running' ? h('button', { class: 'chip', type: 'button', text: 'Pause', onclick: () => invoke('timer_pause') }) : h('button', { class: 'chip strong', type: 'button', text: 'Go on', onclick: () => invoke('timer_resume') }),
+        h('button', { class: 'chip', type: 'button', text: 'Stop', onclick: () => invoke('timer_stop') })));
+  return h('div', { class: 'focus' }, dial, fx);
+}
+
+// ------------------------------------------------------------------ drops
+
+function dragPhase(phase) {
+  S.drag = phase === 'enter';
+  isl.classList.toggle('dragover', S.drag);
+  if (phase === 'drop') {
+    isl.classList.remove('caught'); void isl.offsetWidth; isl.classList.add('caught');
+    note('drop', 'On the shelf');
+  }
+  shape.now(900);
+}
+$('.drop-ic').innerHTML = icon('down');
+
+// ------------------------------------------------------------------ start
+
+function applySettings(s) {
+  S.settings = { ...S.settings, ...(s || {}) };
+  isl.classList.toggle('notch', S.settings.style === 'notch');
+  isl.classList.toggle('noears', S.settings.ears === false);
+  renderRest();
+  if (S.open) renderCard();
+}
+
+setInterval(() => {
+  renderRest();
+  if (S.open && S.tab === 'timer' && S.timer && S.timer.state !== 'idle') renderCard();
+}, 1000);
+
+async function boot() {
+  applySettings(await invoke('island_info').catch(() => null));
+  S.media = await invoke('media_now').catch(() => null);
+  const dock = await invoke('dock_info').catch(() => null);
+  if (dock) { S.items = dock.items || []; S.clips = dock.clips || []; S.timer = dock.timer || null; }
+  renderRest();
+  listen('ck://island-settings', (e) => applySettings(e.payload));
+  listen('ck://media', (e) => { S.media = e.payload || null; renderRest(); if (S.open && S.tab === 'music') { renderCard(); waveLoop(); } });
+  listen('ck://dock-items', (e) => { S.items = e.payload || []; if (S.open) renderCard(); });
+  listen('ck://dock-clips', (e) => {
+    const next = e.payload || [];
+    const fresh = next[0] && next[0].id !== S.clips[0]?.id && next.length >= S.clips.length;
+    S.clips = next;
+    if (fresh) note('copy', next[0].kind === 'files' ? `Copied ${next[0].paths.length} file${next[0].paths.length === 1 ? '' : 's'}` : `Copied “${next[0].text.replace(/\s+/g, ' ').slice(0, 40)}”`);
+    if (S.open && S.tab === 'clips') renderCard();
+  });
+  listen('ck://timer', (e) => { S.timer = e.payload || null; renderRest(); if (S.open && S.tab === 'timer') renderCard(); });
+  listen('ck://dock-drag', (e) => dragPhase(e.payload));
+  listen('ck://island-note', (e) => note(e.payload?.kind || 'paw', e.payload?.text || ''));
+}
+boot();
+
+// For checking the page in a browser (no Cat Key behind it).
+if (MOCK) {
+  window.__isl = { S, setOpen, renderRest, renderCard, note, dragPhase, applySettings, set: (p) => { Object.assign(S, p); renderRest(); if (S.open) renderCard(); } };
+}

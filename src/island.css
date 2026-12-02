@@ -1,0 +1,169 @@
+/* The Cat Island. Always black (it sits on top of anything), with the app's accent:
+   resting it's a small pill with cat ears; rest the pointer on it and it springs open. */
+
+@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Geist Mono'; src: url('assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'Fredoka'; src: url('assets/fonts/fredoka.woff2') format('woff2'); font-weight: 300 700; font-display: block; }
+
+:root { --ac: #FF8CC6; --act: #FFC6E2; --acs: rgba(255,140,198,.16); --glow: rgba(255,140,198,.35);
+  --bg: #000; --s1: #0F0F11; --s2: #18181B; --s3: #222226; --line: rgba(255,255,255,.09); --tx: #F5F5F6; --mu: #9B9BA3;
+  --spring: cubic-bezier(.34,1.42,.64,1); --ease: cubic-bezier(.22,1,.36,1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; cursor: default;
+  font: 450 13.5px/1.4 Geist, 'Segoe UI', system-ui, sans-serif; color: var(--tx); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; border-radius: 8px; }
+svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.fill { fill: currentColor; stroke: none; }
+
+/* ---------- the island */
+.isl { position: absolute; left: 50%; top: 13px; transform: translateX(-50%); }
+.isl.notch { top: 0; }
+.body { position: relative; width: 196px; height: 36px; border-radius: 18px; background: var(--bg); overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 10px 28px -10px rgba(0,0,0,.7);
+  transition: width .55s var(--spring), height .55s var(--spring), border-radius .5s var(--ease), box-shadow .4s; }
+.isl.notch .body { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
+.isl.note .body { width: 300px; }
+.isl.wide .body { width: 330px; }
+.isl.open .body { width: 560px; height: 236px; border-radius: 32px; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 24px 60px -18px rgba(0,0,0,.85), 0 0 70px -30px var(--glow); }
+.isl.open.tall .body { height: 300px; }
+.isl.dragover .body { width: 380px; height: 120px; border-radius: 28px; box-shadow: 0 0 0 2px var(--ac), 0 0 40px -6px var(--glow); }
+
+/* cat ears on the island's top corners: they ride along as it grows, and twitch now and then */
+.ear { position: absolute; top: -11px; width: 22px; height: 17px; z-index: -1; transform-origin: 50% 100%; transition: transform .5s var(--spring), opacity .3s; }
+.ear.l { left: 20px; transform: rotate(-12deg); }
+.ear.r { right: 20px; transform: rotate(12deg); }
+.ear svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ear .o { fill: var(--bg); stroke: rgba(255,255,255,.08); stroke-width: 1; }
+.ear .in { fill: var(--ac); opacity: .5; }
+.isl.open .ear.l { left: 44px; transform: rotate(-18deg) scale(1.15); }
+.isl.open .ear.r { right: 44px; transform: rotate(18deg) scale(1.15); }
+.isl.dragover .ear.l { transform: rotate(-26deg) scale(1.1); }
+.isl.dragover .ear.r { transform: rotate(26deg) scale(1.1); }
+.isl.noears .ear, .isl.notch .ear { display: none; }
+.isl.twitch .ear.r { animation: twitch .5s ease-in-out; }
+@keyframes twitch { 0%, 100% { transform: rotate(12deg); } 40% { transform: rotate(30deg); } 70% { transform: rotate(6deg); } }
+
+/* ---------- resting */
+.rest-row { position: absolute; inset: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 10px; transition: opacity .2s; }
+.isl.open .rest-row, .isl.dragover .rest-row { opacity: 0; pointer-events: none; }
+.r-left { flex: none; display: flex; align-items: center; }
+.r-mid { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 550; font-size: 12.5px; text-align: center; opacity: 0; transition: opacity .25s .1s; }
+.isl.note .r-mid, .isl.wide .r-mid { opacity: 1; }
+.r-right { flex: none; display: flex; align-items: center; gap: 6px; color: var(--act); font: 600 12px 'Geist Mono', monospace; }
+
+/* the cat's eyes, resting in the island: they blink and look around */
+.eyes { display: flex; gap: 7px; padding-left: 4px; }
+.eyes i { width: 7px; height: 9px; border-radius: 50%; background: var(--ac); box-shadow: 0 0 8px var(--glow); animation: blink 6s infinite; transform-origin: 50% 60%; }
+.eyes i:last-child { animation-delay: .04s; }
+@keyframes blink { 0%, 46%, 50%, 100% { transform: scaleY(1); } 48% { transform: scaleY(.1); } }
+.eyes.happy i { height: 5px; border-radius: 6px 6px 0 0; background: transparent; border: 2px solid var(--ac); border-bottom: 0; box-shadow: none; animation: none; }
+.art-s { width: 22px; height: 22px; border-radius: 6px; background: var(--s3) center/cover; box-shadow: 0 0 0 1px var(--line); }
+.eq { display: flex; align-items: flex-end; gap: 2px; height: 14px; }
+.eq i { width: 3px; border-radius: 2px; background: var(--ac); animation: eq .9s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: -.3s; } .eq i:nth-child(3) { animation-delay: -.6s; } .eq i:nth-child(4) { animation-delay: -.15s; }
+.eq.paused i { animation: none; height: 3px !important; opacity: .6; }
+@keyframes eq { 0%, 100% { height: 4px; } 50% { height: 14px; } }
+.ring { width: 16px; height: 16px; }
+.ring circle { fill: none; stroke-width: 3; }
+.ring .tr { stroke: var(--s3); } .ring .dn { stroke: var(--ac); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.note-ic { color: var(--ac); display: flex; }
+.note-ic svg { width: 16px; height: 16px; }
+
+/* ---------- open */
+.card { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 12px 18px 16px; opacity: 0; pointer-events: none; transform: scale(.96); transform-origin: 50% 0;
+  transition: opacity .18s, transform .45s var(--spring); }
+.isl.open .card { opacity: 1; pointer-events: auto; transform: none; transition: opacity .3s .12s, transform .5s var(--spring); }
+.tabs { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; height: 30px; margin-bottom: 8px; }
+.tab { position: relative; width: 34px; height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; color: var(--mu); transition: color .15s, background .15s; }
+.tab svg { width: 17px; height: 17px; }
+.tab:hover { color: var(--tx); background: var(--s2); }
+.tab[aria-selected="true"] { color: var(--tx); }
+.tab[aria-selected="true"]::after { content: ''; position: absolute; bottom: -3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 2px; background: var(--ac); box-shadow: 0 0 8px var(--glow); }
+.tabs .sp { width: 1px; height: 16px; background: var(--line); margin: 0 6px; }
+.tab .badge { position: absolute; top: 2px; right: 3px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--ac); color: #000; font: 700 9px/14px 'Geist Mono', monospace; }
+.pane { flex: 1; min-height: 0; position: relative; }
+.pane > * { animation: in .35s var(--ease); }
+@keyframes in { from { opacity: 0; transform: translateY(4px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* music */
+.music { display: flex; gap: 18px; align-items: center; height: 100%; padding: 0 4px; }
+.art { position: relative; flex: none; width: 112px; height: 112px; border-radius: 18px; background: var(--s2) center/cover; box-shadow: 0 0 0 1px var(--line), 0 14px 30px -12px var(--glow); overflow: hidden; }
+.art.none { display: flex; align-items: center; justify-content: center; color: var(--mu); }
+.art.none svg { width: 36px; height: 36px; }
+.mus { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.mus .top { display: flex; align-items: flex-start; gap: 10px; }
+.mus .who { flex: 1; min-width: 0; }
+.mus .t { font: 650 18px/1.25 Geist, sans-serif; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mus .a { color: var(--act); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mus .src { font: 500 10.5px 'Geist Mono', monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--mu); margin-top: 2px; }
+.ctl { display: flex; align-items: center; gap: 6px; }
+.ctl button { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; border-radius: 19px; color: var(--tx); transition: background .15s, transform .25s var(--spring); }
+.ctl button:hover { background: var(--s2); }
+.ctl button:active { transform: scale(.88); }
+.ctl button svg { width: 20px; height: 20px; }
+.ctl .pp { width: 44px; height: 44px; border-radius: 22px; background: var(--tx); color: #000; }
+.ctl .pp:hover { background: #fff; }
+.ctl .pp svg { width: 22px; height: 22px; }
+.bar { display: flex; align-items: center; gap: 10px; margin-top: 6px; font: 500 11px 'Geist Mono', monospace; color: var(--mu); }
+.track { position: relative; flex: 1; height: 16px; cursor: pointer; }
+.track svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.track .rest-line { stroke: var(--s3); stroke-width: 3; stroke-linecap: round; }
+.track .done-line { stroke: var(--ac); stroke-width: 3; stroke-linecap: round; fill: none; filter: drop-shadow(0 0 4px var(--glow)); }
+.track .knob { fill: #fff; }
+.track.noseek { cursor: default; }
+.empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; color: var(--mu); }
+.empty b { color: var(--tx); font-weight: 600; font-size: 14.5px; }
+.empty .zz { font: 600 26px Fredoka, sans-serif; color: var(--ac); letter-spacing: .1em; animation: zz 2.4s ease-in-out infinite; }
+@keyframes zz { 0%, 100% { transform: translateY(0); opacity: .6; } 50% { transform: translateY(-4px); opacity: 1; } }
+
+/* shelf and clipboard: a row of cards that scrolls sideways */
+.strip { display: flex; gap: 10px; height: 100%; overflow-x: auto; overflow-y: hidden; padding: 2px 2px 8px; scroll-snap-type: x proximity; }
+.strip::-webkit-scrollbar { height: 6px; } .strip::-webkit-scrollbar-thumb { background: var(--s3); border-radius: 3px; }
+.it { position: relative; flex: none; width: 116px; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 16px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line);
+  scroll-snap-align: start; transition: background .15s, transform .25s var(--spring); }
+.it:hover { background: var(--s2); transform: translateY(-2px); }
+.it .ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--s3); font-size: 22px; overflow: hidden; }
+.it .ico img { width: 34px; height: 34px; object-fit: contain; }
+.it b { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it .sub { font-size: 11px; color: var(--mu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it .acts { position: absolute; top: 6px; right: 6px; display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
+.it:hover .acts { opacity: 1; }
+.it .acts button { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: rgba(0,0,0,.6); color: var(--tx); }
+.it .acts button:hover { background: var(--ac); color: #000; }
+.it .acts svg { width: 13px; height: 13px; }
+.it.clip { width: 170px; }
+.it.clip .txt { font-size: 12px; line-height: 1.35; color: var(--tx); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.it.clip.pinned { box-shadow: inset 0 0 0 1px var(--ac); }
+.it.add { justify-content: center; align-items: center; text-align: center; color: var(--mu); border: 1.5px dashed var(--s3); background: transparent; box-shadow: none; font-size: 12px; }
+.it.add .ico { background: var(--acs); color: var(--act); }
+
+/* focus timer */
+.focus { display: flex; align-items: center; gap: 22px; height: 100%; padding: 0 10px; }
+.dial { position: relative; flex: none; width: 128px; height: 128px; }
+.dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.dial circle { fill: none; stroke-width: 9; }
+.dial .tr { stroke: var(--s2); } .dial .dn { stroke: var(--ac); stroke-linecap: round; filter: drop-shadow(0 0 6px var(--glow)); transition: stroke-dashoffset 1s linear; }
+.dial .num { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.dial .num b { font: 600 26px 'Geist Mono', monospace; letter-spacing: -.02em; }
+.dial .num span { font-size: 11px; color: var(--mu); max-width: 96px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { height: 34px; padding: 0 14px; border-radius: 17px; background: var(--s2); color: var(--tx); font-weight: 600; transition: background .15s, transform .25s var(--spring); }
+.chip:hover { background: var(--s3); }
+.chip:active { transform: scale(.94); }
+.chip.strong { background: var(--ac); color: #000; }
+.fx .hint { color: var(--mu); font-size: 12.5px; }
+
+/* drop */
+.drop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; opacity: 0; pointer-events: none; transition: opacity .2s; color: var(--act); font-size: 15px; }
+.drop-ic svg { width: 24px; height: 24px; }
+.isl.dragover .drop { opacity: 1; }
+.isl.caught .body { animation: caught .5s var(--spring); }
+@keyframes caught { 30% { transform: scale(1.06); } }
+
+/* calm motion */
+.calm .body, .calm .ear, .calm .card { transition-timing-function: ease !important; transition-duration: .2s !important; }
+.calm .eq i, .calm .eyes i, .calm .zz { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .body, .ear, .card { transition-duration: .15s !important; transition-timing-function: ease !important; } .eq i, .eyes i, .zz { animation: none !important; } }

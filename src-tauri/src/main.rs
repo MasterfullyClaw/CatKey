@@ -23,6 +23,8 @@ mod mcp;
 mod shape;
 mod paws;
 mod switcher;
+mod island;
+mod media;
 mod tray;
 mod vitals;
 #[cfg(target_os = "macos")]

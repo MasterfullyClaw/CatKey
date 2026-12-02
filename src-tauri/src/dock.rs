@@ -491,6 +491,7 @@ pub fn drag_phase(phase: &str) {
             }
         }
         let _ = app.emit_to("dock", "ck://dock-drag", phase.to_string());
+        let _ = app.emit_to("island", "ck://dock-drag", phase.to_string());
     }
 }
 

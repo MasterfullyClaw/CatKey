@@ -14,7 +14,8 @@
     "canvas",
     "rec",
     "paws",
-    "glass-*"
+    "glass-*",
+    "island"
   ],
   "permissions": [
     "core:default",
