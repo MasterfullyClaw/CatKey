@@ -16,7 +16,8 @@
     "paws",
     "glass-*",
     "island",
-    "appdock"
+    "appdock",
+    "widgets"
   ],
   "permissions": [
     "core:default",

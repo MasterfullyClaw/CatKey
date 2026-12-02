@@ -64,6 +64,7 @@ const I = {
   storm: '<path d="M7 14.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 7.1a3.7 3.7 0 0 1 .3 7.4"/><path d="M12.5 12.5 10 17h3.5L11 21.5"/>',
   fire: '<path d="M12 3c.6 3 4.5 5 4.5 9.5a4.5 4.5 0 0 1-9 0c0-2.2 1.1-3.6 2.2-4.6.1 1.8.9 3 2 3.1-.4-3.2-.6-5.6.3-8z"/>',
   wind: '<path d="M3 8.5h10.5a2.75 2.75 0 1 0-2.6-3.6M3 12.5h15a3 3 0 1 1-2.8 4M3 16.5h7"/>',
+  widgets: '<rect x="3" y="3" width="8" height="8" rx="2.2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2.2"/><rect x="3" y="13" width="8" height="8" rx="2.2"/>',
   dockbar: '<rect x="2.5" y="13" width="19" height="7.5" rx="3.2"/><rect x="5.5" y="15.2" width="3.2" height="3.2" rx="1"/><rect x="10.4" y="15.2" width="3.2" height="3.2" rx="1"/><rect x="15.3" y="15.2" width="3.2" height="3.2" rx="1"/><path d="M5 13l1.4-3.2L8 13M16 13l1.6-3.2L19 13"/>',
   waves: '<path d="M2.5 10c1.6-1.8 3.2-1.8 4.75 0s3.15 1.8 4.75 0 3.2-1.8 4.75 0 3.15 1.8 4.75 0M2.5 15.5c1.6-1.8 3.2-1.8 4.75 0s3.15 1.8 4.75 0 3.2-1.8 4.75 0 3.15 1.8 4.75 0"/>',
   night: '<path d="M19.5 14.6A7.6 7.6 0 1 1 9.4 4.5a6.1 6.1 0 0 0 10.1 10.1z"/><path d="M17 3.5v3M15.5 5h3"/>',
@@ -494,6 +495,7 @@ const SETTINGS_NAV = [
   ['appearance', 'Appearance', 'palette', 'Your cat, the background and the accent colour that every Cat Key window wears.'],
   ['island', 'Cat Island', 'island', 'A little black notch with cat ears, hanging from the top of your screen: what’s playing, ambience, your shelf, what you copied, the focus timer and how hard your computer works.'],
   ['appdock', 'Cat Dock', 'dockbar', 'Your apps in a black-glass bar along the bottom of the screen, with a cat’s ears and tail. Slide along it and the icons rise in a wave; the song and the focus timer sit at its end.'],
+  ['widgets', 'Widgets', 'widgets', 'On your desktop: the date and time in big letters, a calendar, how hard your computer works, the focus timer and a to-do list. Drag them anywhere.'],
   ['ambience', 'Ambience', 'waves', 'Sounds to work to: the purr, rain, a storm, a fire, wind, waves and a summer night. Mix as many as you like.'],
   ['switcher', 'App Switcher', 'paw', 'Rest the pointer in a corner, or on the paw, and your open windows show up.'],
   ['pointer', 'Pointer & Paws', 'select', 'Animated pointers, and the paw prints where you click, right-click and scroll.'],
@@ -504,9 +506,9 @@ const SETTINGS_NAV = [
   ['about', 'About', 'info', 'Who makes Cat Key, support, and what’s coming.'],
 ];
 const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
-const PREFS = ['general', 'appearance', 'island', 'appdock', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
+const PREFS = ['general', 'appearance', 'island', 'appdock', 'widgets', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
 /** Things the cat does for you (in the sidebar above the settings). */
-const TOOLS = ['island', 'appdock', 'ambience', 'switcher'];
+const TOOLS = ['island', 'appdock', 'widgets', 'ambience', 'switcher'];
 // Old page names (links, saved views) still land somewhere sensible.
 const VIEW_ALIAS = { settings: 'general', styling: 'appearance', features: 'island', dock: 'island' };
 const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || (view === 'search' ? { id: 'search', pages: [['search']] } : SECTIONS[0]);
@@ -2391,13 +2393,14 @@ function renderSettings() {
     switcher: ['App switcher'],
     pointer: ['Pointer', 'Paws'],
     appdock: ['Cat Dock'],
+    widgets: ['Widgets'],
     ambience: ['Ambience'],
     sounds: ['Sounds'],
     data: ['Your shortcuts', 'Your data and backups'],
     checkup: ['Checkup', 'Try a shortcut'],
   };
   const body = $('.drawer-body', d);
-  body.append(updatesBlock('h2'), ...lookSections(), pointerSection(), islandSection(), appDockSection(), ambienceSection());
+  body.append(updatesBlock('h2'), ...lookSections(), pointerSection(), islandSection(), appDockSection(), widgetsSection(), ambienceSection());
   const pageOf = (title) => Object.keys(PAGES).find((k) => PAGES[k].includes(title));
   const q = FIND.trim().toLowerCase();
   // Each section in its page's order, so the pages read top to bottom the same way every time.
@@ -2499,6 +2502,36 @@ function appDockSection() {
     h('div', { class: 'row-between', style: { paddingTop: '10px' } },
       h('span', { class: 'hint', text: 'Want it instead of the taskbar? Let Windows hide the taskbar until you point at it.' }),
       h('button', { class: 'btn small', type: 'button', text: 'Taskbar settings', onclick: () => invoke('appdock_taskbar_settings').catch((e) => toast(String(e), { kind: 'warn' })) })));
+}
+
+// ---- Desktop widgets (Windows)
+const WIDGET_KINDS = [
+  ['clock', 'Date and time', 'The day, the date and the time in big letters, in your colour.'],
+  ['calendar', 'Calendar', 'This month, today marked with a paw, and the week number.'],
+  ['computer', 'Your computer', 'Processor, graphics and memory, with a little line of the last two minutes.'],
+  ['timer', 'Focus timer', 'Start a focus timer right from the desktop (the same one the island has).'],
+  ['todo', 'To do', 'Your to-do list: add, tick off, clear. It’s kept in your data folder (todo.json).'],
+];
+const widgetsNow = () => ({ on: true, clock: 'big', color: 'accent', items: [], ...(S.config.settings.widgets || {}) });
+const setWidgets = (p) => commitSettings({ widgets: { ...widgetsNow(), ...p } });
+function widgetsSection() {
+  const w = widgetsNow();
+  const mac = PLAT() === 'mac';
+  if (mac) return h('section', { style: { gap: '0' } }, h('h2', { text: 'Widgets', style: { marginBottom: '4px' } }), h('p', { class: 'hint', text: 'Desktop widgets are for Windows for now.' }));
+  const item = (k) => w.items.find((i) => i.kind === k);
+  const seg = (label, cur, opts, fn) => h('div', { class: 'seg soft', role: 'group', 'aria-label': label },
+    ...opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(cur === v), text: l, onclick: () => fn(v) })));
+  const COLORS = [['accent', accentNow(), 'Your cat’s colour'], ['white', '#F5F5F6', 'White'], ['#FFD166', '#FFD166', 'Gold'], ['#5EE3B0', '#5EE3B0', 'Mint'], ['#6EC3FF', '#6EC3FF', 'Sky'], ['#B79CFF', '#B79CFF', 'Lilac']];
+  return h('section', { style: { gap: '0' } }, h('h2', { text: 'Widgets', style: { marginBottom: '4px' } }),
+    settingRow('Widgets on the desktop', 'They sit on your desktop, under every window, and come forward when you look at the desktop. Drag any of them where you like.',
+      switchEl(w.on, 'Widgets on the desktop', () => setWidgets({ on: !w.on }))),
+    ...WIDGET_KINDS.map(([k, title, desc]) => settingRow(title, desc,
+      switchEl(!!item(k)?.on, title, () => setWidgets({ items: w.items.map((i) => (i.kind === k ? { ...i, on: !i.on } : i)) })))),
+    settingRow('Date and time style', w.clock === 'clock' ? 'The time, very large, with the date under it.' : w.clock === 'minimal' ? 'The time and date, small and quiet.' : 'The day number in huge letters, with the weekday, month and time beside it.',
+      seg('Date and time style', w.clock, [['big', 'Big date'], ['clock', 'Big time'], ['minimal', 'Minimal']], (v) => setWidgets({ clock: v }))),
+    settingRow('Colour', 'For the date and time, today on the calendar and the timer.',
+      h('div', { class: 'acc-row', role: 'radiogroup', 'aria-label': 'Widget colour' }, ...COLORS.map(([v, c, t]) =>
+        h('button', { class: 'acc-sw', type: 'button', role: 'radio', 'aria-checked': String(w.color === v), title: t, style: { '--c': c }, onclick: () => setWidgets({ color: v }) })))));
 }
 
 // ---- Ambience: the purr, rain, a storm, a fire, wind, waves and a summer night
@@ -5039,15 +5072,17 @@ async function cgDo(cmd, args = {}, ok = '') {
     return null;
   }
 }
+const AI_EM = { claude: '🧡', chatgpt: '💚', gemini: '💙' };
+const AI_NAME = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini' };
 async function cgSend(app, dest) {
   const p = cgPrefs();
-  const name = app === 'chatgpt' ? 'ChatGPT' : 'Claude';
+  const name = AI_NAME[app] || 'Claude';
   toast(`Opening ${name}…`);
   const msg = await cgDo('catgpt_send', { req: { app, dest, ids: [...CG.sel], text: CG.ask.trim(), now: !!p.now, video: !!p.video } });
   if (msg) { toast(msg, { ms: 6000 }); CG.sel.clear(); CG.ask = ''; renderCatGPT(); }
 }
 function cgSendMenu(anchor, app) {
-  const name = app === 'chatgpt' ? 'ChatGPT' : 'Claude';
+  const name = AI_NAME[app] || 'Claude';
   const pop = h('div', { class: 'pop', role: 'menu' },
     menuItem('plus', `A new ${name} chat`, () => cgSend(app, 'new')),
     menuItem('app', 'The chat that’s open', () => cgSend(app, 'open')),
@@ -5112,8 +5147,9 @@ function renderCatGPT() {
       } }),
       h('button', { class: 'btn small', type: 'button', text: 'Choose keys', onclick: () => openEditor({ id: newId(), enabled: true, name: 'CatGPT', trigger: '', action: { type: 'launch', target: 'catkey://catgpt', args: '' }, scope: { mode: 'all', apps: [] } }, { isNew: true }) }));
   const appRows = info.apps.map((a) => settingRow(
-    `${a.id === 'claude' ? '🧡' : '💚'} ${a.name} app`,
-    a.installed ? `On this computer${a.deep ? '. New chats open with your words already typed in.' : '.'}` : `Not on this computer yet. Get it from ${a.id === 'claude' ? 'claude.com/download' : 'chatgpt.com/download'}.`,
+    a.id === 'gemini' ? `${AI_EM.gemini} Gemini` : `${AI_EM[a.id] || '✦'} ${a.name} app`,
+    a.id === 'gemini' ? 'Opens in your browser (gemini.google.com), signed in the way you already are. The pictures and your words are pasted into a new chat.'
+      : a.installed ? `On this computer${a.deep ? '. New chats open with your words already typed in.' : '.'}` : `Not on this computer yet. Get it from ${a.id === 'claude' ? 'claude.com/download' : 'chatgpt.com/download'}.`,
     h('div', { class: 'row' },
       h('label', { class: 'cg-radio' }, h('input', { type: 'radio', name: 'cg-app', checked: p.app === a.id, disabled: !a.installed, onchange: () => cgSetPrefs({ app: a.id }) }), h('span', { text: 'Default' })),
       switchEl(a.installed && p.use?.[a.id] !== false, `${a.name} in the wheel`, () => cgSetPrefs({ use: { ...(p.use || {}), [a.id]: p.use?.[a.id] === false } })))));
@@ -5158,7 +5194,7 @@ function renderCatGPT() {
   const noteBox = h('textarea', { class: 'field', rows: '2', placeholder: 'Ask something with it (optional): “What’s wrong on this page?”', value: CG.ask, oninput: (e) => { CG.ask = e.target.value; } });
   const pickInfo = CG.sel.size ? `${CG.sel.size} picked` : fresh.length ? `The ${fresh.length} new one${fresh.length > 1 ? 's' : ''} go${fresh.length > 1 ? '' : 'es'}` : 'Nothing new: a screenshot is taken';
   const sendBtns = info.apps.filter((a) => a.installed && p.use?.[a.id] !== false).map((a) =>
-    h('button', { class: `btn ${p.app === a.id ? 'primary' : ''}`, type: 'button', html: `<span class="em">${a.id === 'claude' ? '🧡' : '💚'}</span><span>Send to ${a.name}</span>${icon('chev', 'dd')}`, onclick: (e) => cgSendMenu(e.currentTarget, a.id) }));
+    h('button', { class: `btn ${p.app === a.id ? 'primary' : ''}`, type: 'button', html: `<span class="em">${AI_EM[a.id] || '✦'}</span><span>Send to ${a.name}</span>${icon('chev', 'dd')}`, onclick: (e) => (a.id === 'gemini' ? cgSend('gemini', 'new') : cgSendMenu(e.currentTarget, a.id)) }));
   box.append(h('section', { class: 'wr-card cg-basket' },
     h('div', { class: 'row-between' }, h('h3', { text: `The basket${items.length ? ` · ${items.length}` : ''}` }),
       h('div', { class: 'row' },

@@ -191,6 +191,7 @@ fn apps_now() -> Vec<AiApp> {
             vec![
                 AiApp { id: "claude", name: "Claude", installed: claude, deep: claude },
                 AiApp { id: "chatgpt", name: "ChatGPT", installed: codex, deep: codex },
+                AiApp { id: "gemini", name: "Gemini", installed: true, deep: false },
             ]
         }
     }
@@ -214,10 +215,19 @@ fn detect_apps() -> Vec<AiApp> {
     let list = vec![
         AiApp { id: "claude", name: "Claude", installed: claude, deep: claude_link },
         AiApp { id: "chatgpt", name: "ChatGPT", installed: chatgpt, deep: codex_link },
+        // Gemini lives in the browser: always there.
+        AiApp { id: "gemini", name: "Gemini", installed: true, deep: false },
     ];
     *APPS.lock().unwrap() = Some((Instant::now(), list.clone()));
     list
 }
+
+/// Browsers Gemini can be open in (Windows exes, Mac bundle ids).
+#[cfg_attr(not(windows), allow(dead_code))]
+const BROWSERS: [&str; 8] = ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "arc.exe", "opera.exe", "vivaldi.exe", "zen.exe"];
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const BROWSERS_MAC: [&str; 7] = ["com.google.chrome", "com.apple.safari", "org.mozilla.firefox", "com.microsoft.edgemac", "com.brave.browser", "company.thebrowser.browser", "com.vivaldi.vivaldi"];
+const GEMINI: &str = "https://gemini.google.com/app";
 
 /// Is this app the one in front?
 fn in_front(which: &str) -> bool {
@@ -226,6 +236,8 @@ fn in_front(which: &str) -> bool {
         let b = crate::cg::front_bundle();
         match which {
             "claude" => b == "com.anthropic.claudefordesktop",
+            // Gemini is a page in the browser that was just asked to open it.
+            "gemini" => b.contains("gemini") || BROWSERS_MAC.iter().any(|x| b == *x),
             _ => b == "com.openai.codex" || b == "com.openai.chat",
         }
     }
@@ -234,6 +246,7 @@ fn in_front(which: &str) -> bool {
         let e = crate::cg::front_exe();
         match which {
             "claude" => e.contains("claude"),
+            "gemini" => e.contains("gemini") || (BROWSERS.iter().any(|b| e == *b) && crate::cg::front_title().contains("Gemini")),
             _ => e.contains("chatgpt") || e.contains("codex") || e.contains("openai"),
         }
     }
@@ -252,6 +265,19 @@ fn wait_front(which: &str, ms: u64) -> bool {
 
 /// Bring the app forward as it is (the chat that's open stays open). Opens it if it isn't running.
 fn bring(which: &str) -> Result<(), String> {
+    if which == "gemini" {
+        // A Gemini tab that's already in front of a browser window, or a new one.
+        #[cfg(windows)]
+        {
+            let hit = crate::win::switch_windows().into_iter().find(|i| i.title.contains("Gemini") && BROWSERS.iter().any(|b| i.exe == *b));
+            if let Some(i) = hit {
+                if crate::win::switch_to(&i.id, false) {
+                    return Ok(());
+                }
+            }
+        }
+        return crate::win::open_url(GEMINI);
+    }
     #[cfg(target_os = "macos")]
     {
         let bundle = if which == "claude" { Some("com.anthropic.claudefordesktop") } else { chatgpt_bundle() };
@@ -275,6 +301,9 @@ fn bring(which: &str) -> Result<(), String> {
 }
 
 fn missing(which: &str) -> String {
+    if which == "gemini" {
+        return "Couldn't open Gemini in your browser.".into();
+    }
     format!("The {} app isn't on this computer. Get it from {}.", if which == "claude" { "Claude" } else { "ChatGPT" },
         if which == "claude" { "claude.com/download" } else { "chatgpt.com/download" })
 }
@@ -318,6 +347,11 @@ fn open_chat(which: &str, dest: &str, text: &str) -> Result<bool, String> {
     }
     let q = |key: &str| if text.is_empty() { String::new() } else { format!("?{key}={}", enc(text)) };
     match (which, dest) {
+        // Gemini: a new chat in the browser; the words are pasted in after the page loads.
+        ("gemini", "new") => {
+            crate::win::open_url(GEMINI)?;
+            Ok(false)
+        }
         ("claude", "new") if a.deep => {
             open_link("claude", &format!("claude://claude.ai/new{}", q("q")))?;
             Ok(!text.is_empty())
@@ -428,15 +462,21 @@ fn send_blocking(req: SendReq) -> Result<String, String> {
     }
     files.retain(|f| Path::new(f).exists());
     files.truncate(20);
-    let which = if req.app == "chatgpt" { "chatgpt" } else { "claude" };
+    let which = match req.app.as_str() {
+        "chatgpt" => "chatgpt",
+        "gemini" => "gemini",
+        _ => "claude",
+    };
     let dest = if req.dest.is_empty() { "new" } else { req.dest.as_str() };
     let old_clip = crate::win::clipboard_text();
     let filled = open_chat(which, dest, &text)?;
     if !wait_front(which, 12000) {
-        return Err(format!("{} didn't come to the front. Open it once, then try again.", if which == "claude" { "Claude" } else { "ChatGPT" }));
+        return Err(format!("{} didn't come to the front. Open it once, then try again.", match which { "claude" => "Claude", "gemini" => "Gemini", _ => "ChatGPT" }));
     }
     // Give the message box a moment to be ready.
-    std::thread::sleep(Duration::from_millis(if dest == "new" || dest.starts_with("chat:") || dest.starts_with("recent:") { 1400 } else { 500 }));
+    // A web page needs longer than an app to get its message box ready.
+    let settle = if which == "gemini" && dest == "new" { 2600 } else if dest == "new" || dest.starts_with("chat:") || dest.starts_with("recent:") { 1400 } else { 500 };
+    std::thread::sleep(Duration::from_millis(settle));
     if !files.is_empty() {
         if !crate::win::clipboard_write_files(&files, false) {
             return Err("The clipboard was busy. Try again.".into());
@@ -1105,6 +1145,9 @@ pub async fn catgpt_recent(app: String) -> Vec<Recent> {
 }
 
 fn recent_chats(which: &str) -> Vec<Recent> {
+    if which == "gemini" {
+        return Vec::new();
+    }
     if which == "chatgpt" {
         // The ChatGPT app opens its six most recent chats with ⌘⌥1–6 / Ctrl+Alt+1–6.
         return (1..=6).map(|n| Recent { title: format!("Recent chat {n}"), dest: format!("recent:{n}") }).collect();
@@ -1191,6 +1234,10 @@ pub fn ci_test() {
     let d = crate::appdock::appdock_info();
     crate::log(&format!("catgpt: appdock shown {} apps {} open {}", vis("appdock"), d.apps.len(), d.apps.iter().filter(|a| !a.windows.is_empty()).count()));
     ci_picture("appdock");
+    // 2.5: the desktop widgets (at the back, so only what the windows leave uncovered shows).
+    crate::widgets::set_settings(&catkey_core::config::WidgetSettings::default());
+    std::thread::sleep(Duration::from_secs(3));
+    crate::log(&format!("catgpt: widgets shown {} todos {}", vis("widgets"), crate::widgets::widgets_todos().len()));
     crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into() });
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: bow shown {}", vis("bow")));

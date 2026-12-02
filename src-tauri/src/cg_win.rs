@@ -347,6 +347,24 @@ pub fn front_exe() -> String {
     }
 }
 
+/// The title of the window in front ("Gemini - Google Chrome").
+pub fn front_title() -> String {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowTextLengthW, GetWindowTextW};
+    unsafe {
+        let fg: HWND = GetForegroundWindow();
+        if fg.is_null() {
+            return String::new();
+        }
+        let len = GetWindowTextLengthW(fg);
+        if len <= 0 {
+            return String::new();
+        }
+        let mut buf = vec![0u16; len as usize + 1];
+        let n = GetWindowTextW(fg, buf.as_mut_ptr(), buf.len() as i32);
+        String::from_utf16_lossy(&buf[..n.max(0) as usize])
+    }
+}
+
 /// Bring a running app's window to the front (by words in its exe name). False if none is open.
 pub fn activate(words: &[&str]) -> bool {
     let items = crate::win::switch_windows();

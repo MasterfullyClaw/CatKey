@@ -1,0 +1,296 @@
+// Desktop widgets: the date and time in big letters, a calendar, how hard the computer works,
+// the focus timer and a to-do list. Drag any of them where you like; Rust keeps the window
+// at the back of everything (in front of the desktop only while you look at it) and clips it
+// to the widgets, so the desktop icons around them still work.
+
+import { autoShape } from './shape.js';
+
+const T = window.__TAURI__;
+const MOCK = !T;
+const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__wMock?.(cmd, args) ?? null));
+const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : null);
+const board = document.getElementById('board');
+
+const S = { settings: null, todos: [], vitals: null, hist: { cpu: [], gpu: [], mem: [] }, timer: null, preset: 25, adding: false, calm: false };
+
+const ICON = {
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
+  x: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>',
+};
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'html') el.innerHTML = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+
+// ------------------------------------------------------------------ colours
+
+function dress() {
+  let u = {};
+  try { u = JSON.parse(localStorage.getItem('catkey.ui.now') || 'null') || {}; } catch { /* default colours */ }
+  const v = u.vars || {};
+  for (const k of ['--ac', '--act', '--acs', '--glow']) if (v[k]) document.documentElement.style.setProperty(k, v[k]);
+  S.calm = !!u.calm;
+  document.documentElement.classList.toggle('calm', S.calm);
+  document.documentElement.classList.toggle('glass', (u.surface || 'black') !== 'black');
+  tint();
+}
+function tint() {
+  const c = S.settings?.color || 'accent';
+  const val = c === 'accent' ? 'var(--ac)' : c === 'white' ? '#F5F5F6' : /^#[0-9a-f]{6}$/i.test(c) ? c : 'var(--ac)';
+  document.documentElement.style.setProperty('--tint', val);
+}
+dress();
+window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.now') dress(); });
+
+const shape = autoShape([['.w', 0]]);
+
+// ------------------------------------------------------------------ the widgets
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const time = (d = new Date()) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+}
+
+function clockW() {
+  const d = new Date();
+  const style = S.settings?.clock || 'big';
+  if (style === 'clock' || style === 'minimal') {
+    return h('div', { class: `clock ${style === 'clock' ? 'only' : 'minimal'}` },
+      h('div', { class: 'tm', text: time(d) }),
+      h('div', { class: 'dt' }, `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`, h('span', { class: 'paw' })));
+  }
+  return h('div', { class: 'clock big' },
+    h('div', { class: 'day', text: String(d.getDate()).padStart(2, '0') }),
+    h('div', { class: 'side' },
+      h('div', { class: 'wd', text: DAYS[d.getDay()] }),
+      h('div', { class: 'my', text: `${MONTHS[d.getMonth()]} ${d.getFullYear()}` }),
+      h('div', { class: 'tm' }, time(d), h('span', { class: 'paw' }))));
+}
+
+function calendarW() {
+  const d = new Date();
+  const first = new Date(d.getFullYear(), d.getMonth(), 1);
+  const start = new Date(first);
+  start.setDate(1 - first.getDay());
+  const grid = h('div', { class: 'grid' }, ...['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => h('i', { text: x })));
+  for (let i = 0; i < 42; i++) {
+    const c = new Date(start);
+    c.setDate(start.getDate() + i);
+    if (i >= 35 && c.getMonth() !== d.getMonth()) break;
+    const today = c.toDateString() === d.toDateString();
+    grid.append(h('span', { class: `${c.getMonth() !== d.getMonth() ? 'out' : ''}${today ? ' today' : ''}`, text: String(c.getDate()) }));
+  }
+  return h('div', { class: 'card cal' },
+    h('div', { class: 'top' }, h('span', { class: 'n', text: String(d.getDate()) }),
+      h('span', { class: 'md' }, h('span', { text: DAYS[d.getDay()].slice(0, 3) }), h('span', { text: MONTHS[d.getMonth()].slice(0, 3) })),
+      h('span', { class: 'wk', text: `Week ${isoWeek(d)}` })),
+    grid);
+}
+
+function spark(list, color) {
+  const n = 40;
+  const pts = list.slice(-n);
+  if (pts.length < 2) return `<svg viewBox="0 0 100 18" preserveAspectRatio="none"><path d="M0 17 L100 17" stroke="${color}" opacity=".3"/></svg>`;
+  const step = 100 / (n - 1);
+  const off = (n - pts.length) * step;
+  const xy = pts.map((v, i) => [off + i * step, 17 - (Math.max(0, Math.min(100, v)) / 100) * 16]);
+  const line = xy.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const area = `${line} L${xy[xy.length - 1][0].toFixed(1)} 18 L${xy[0][0].toFixed(1)} 18 Z`;
+  return `<svg viewBox="0 0 100 18" preserveAspectRatio="none"><path class="fill" d="${area}" fill="${color}"/><path d="${line}" stroke="${color}"/></svg>`;
+}
+function computerW() {
+  const v = S.vitals || {};
+  const row = (k, label, color) => h('div', { class: `row${v[k] == null ? ' na' : ''}` }, h('b', { text: label }), h('span', { html: spark(S.hist[k], color) }),
+    h('em', { text: v[k] == null ? (S.vitals ? '—' : '…') : `${Math.round(v[k])}%` }));
+  const busy = Math.max(v.cpu ?? 0, v.gpu ?? 0);
+  const heat = v.heat == null ? '' : ` · ${['cool', 'warm', 'hot', 'very hot'][v.heat] || ''}`;
+  return h('div', { class: 'card pc' },
+    row('cpu', 'CPU', 'var(--tint)'), row('gpu', 'GPU', '#9C8CFF'), row('mem', 'RAM', '#5EC8FF'),
+    h('div', { class: `mood${busy >= 85 ? ' serious' : ''}` }, h('span', {}, h('i'), ' ', h('i')),
+      h('span', { text: (!S.vitals ? 'Reading the counters…' : busy >= 85 ? 'Working hard' : busy >= 50 ? 'Busy, but comfortable' : 'Relaxed') + heat })));
+}
+
+const fmt = (s) => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function timerLeft(t = S.timer) {
+  if (!t || t.state === 'idle') return S.preset * 60;
+  return t.state === 'running' ? Math.max(0, (t.endsAt - Date.now()) / 1000) : (t.leftMs || 0) / 1000;
+}
+function timerW() {
+  const t = S.timer && S.timer.state !== 'idle' ? S.timer : null;
+  const c = 2 * Math.PI * 32;
+  const frac = t && t.totalMs ? 1 - (timerLeft() * 1000) / t.totalMs : 0;
+  const run = t?.state === 'running';
+  const btn = (ic, label, fn, cls = '') => h('button', { class: `ib solid ${cls}`, type: 'button', title: label, 'aria-label': label, html: ICON[ic], onclick: fn });
+  return h('div', { class: 'card tmr' },
+    h('div', { class: 'ring', html: `<svg viewBox="0 0 74 74"><circle class="tr" cx="37" cy="37" r="32"/><circle class="dn" cx="37" cy="37" r="32" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - frac)).toFixed(1)}"/></svg><b>${fmt(timerLeft())}</b>` }),
+    h('div', { class: 'side' },
+      h('b', { text: 'Focus timer' }),
+      h('span', { text: t ? (run ? (t.label || 'Focusing') : 'Paused') : `${S.preset} minutes` }),
+      h('div', { class: 'btns' },
+        t ? btn(run ? 'pause' : 'play', run ? 'Pause' : 'Go on', () => invoke(run ? 'timer_pause' : 'timer_resume'), 'go')
+          : btn('play', 'Start', () => invoke('timer_start', { minutes: S.preset, label: 'Focus' }), 'go'),
+        t ? btn('stop', 'Stop', () => invoke('timer_stop')) : h('button', { class: 'ib', type: 'button', title: '5 minutes less', html: ICON.minus, onclick: () => { S.preset = Math.max(5, S.preset - 5); repaint('timer'); } }),
+        t ? null : h('button', { class: 'ib', type: 'button', title: '5 minutes more', html: ICON.plus, onclick: () => { S.preset = Math.min(120, S.preset + 5); repaint('timer'); } }))));
+}
+
+function saveTodos() { invoke('widgets_todos_save', { todos: S.todos }).catch(() => {}); }
+function todoW() {
+  const list = h('ul', {}, ...S.todos.map((t) => h('li', { class: t.done ? 'done' : '' },
+    h('button', { class: 'chk', type: 'button', 'aria-label': t.done ? 'Not done' : 'Done', onclick: () => { t.done = !t.done; saveTodos(); repaint('todo'); } }, h('i')),
+    h('span', { text: t.text }),
+    h('button', { class: 'ib x', type: 'button', 'aria-label': 'Remove', html: ICON.x, onclick: () => { S.todos = S.todos.filter((x) => x !== t); saveTodos(); repaint('todo'); } }))));
+  const left = S.todos.filter((t) => !t.done).length;
+  const done = S.todos.length - left;
+  let input = null;
+  if (S.adding) {
+    const finish = (keep) => {
+      const text = input.value.trim();
+      if (keep && text) { S.todos = [...S.todos, { id: Math.random().toString(36).slice(2, 10), text, done: false }]; saveTodos(); }
+      S.adding = keep && !!text;
+      invoke('widgets_typing', { on: S.adding }).catch(() => {});
+      repaint('todo');
+      if (S.adding) requestAnimationFrame(() => board.querySelector('.todo input')?.focus());
+    };
+    input = h('input', { type: 'text', placeholder: 'Something to do…', maxlength: '200', spellcheck: 'true',
+      onkeydown: (e) => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); },
+      onblur: () => setTimeout(() => { if (S.adding && document.activeElement !== input) { S.adding = false; invoke('widgets_typing', { on: false }).catch(() => {}); repaint('todo'); } }, 120) });
+  }
+  return h('div', { class: 'card todo' },
+    h('div', { class: 'hd' }, h('b', { text: 'To do' }),
+      h('button', { class: 'ib', type: 'button', title: 'Add a to-do', 'aria-label': 'Add a to-do', html: ICON.plus,
+        onclick: () => { S.adding = true; invoke('widgets_typing', { on: true }).catch(() => {}); repaint('todo'); requestAnimationFrame(() => board.querySelector('.todo input')?.focus()); } })),
+    S.todos.length ? list : (S.adding ? null : h('div', { class: 'empty', text: 'Nothing to do. + adds one.' })),
+    input ? h('div', { class: 'add' }, input) : null,
+    done ? h('div', { class: 'foot' }, h('span', { text: `${left} left` }), h('button', { type: 'button', text: `Clear ${done} done`, onclick: () => { S.todos = S.todos.filter((t) => !t.done); saveTodos(); repaint('todo'); } })) : null);
+}
+
+const MAKE = { clock: clockW, calendar: calendarW, computer: computerW, timer: timerW, todo: todoW };
+
+// ------------------------------------------------------------------ placing and dragging
+
+/** Rebuild one widget in place (the clock each minute, the timer each second…). */
+function repaint(kind) {
+  const old = board.querySelector(`.w[data-kind="${kind}"]`);
+  const it = S.settings?.items?.find((i) => i.kind === kind);
+  if (!old || !it || S.dragging) return;
+  const el = MAKE[kind]();
+  el.classList.add('w');
+  el.dataset.kind = kind;
+  el.style.left = old.style.left;
+  el.style.top = old.style.top;
+  draggable(el, it);
+  old.replaceWith(el);
+  shape.now(300);
+}
+
+function paint() {
+  const s = S.settings;
+  if (!s) return;
+  board.classList.add('first');
+  clearTimeout(paint.t);
+  paint.t = setTimeout(() => board.classList.remove('first'), 800);
+  const keep = board.querySelector('.todo input');
+  const typed = keep ? keep.value : null;
+  board.textContent = '';
+  if (!s.on) { shape.now(300); return; }
+  for (const it of s.items || []) {
+    if (!it.on || !MAKE[it.kind]) continue;
+    const el = MAKE[it.kind]();
+    el.classList.add('w');
+    el.dataset.kind = it.kind;
+    el.style.left = `${Math.round(it.x * innerWidth)}px`;
+    el.style.top = `${Math.round(it.y * innerHeight)}px`;
+    draggable(el, it);
+    board.append(el);
+  }
+  if (typed != null) { const i = board.querySelector('.todo input'); if (i) { i.value = typed; i.focus(); } }
+  keepInside();
+  shape.now(600);
+}
+/** A widget past the edge (a smaller screen than before) comes back in. */
+function keepInside() {
+  for (const el of board.querySelectorAll('.w')) {
+    const r = el.getBoundingClientRect();
+    if (r.right > innerWidth) el.style.left = `${Math.max(0, innerWidth - r.width - 8)}px`;
+    if (r.bottom > innerHeight) el.style.top = `${Math.max(0, innerHeight - r.height - 8)}px`;
+  }
+}
+function draggable(el, it) {
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button, input')) return;
+    const sx = e.clientX, sy = e.clientY;
+    const ox = el.offsetLeft, oy = el.offsetTop;
+    let moved = false;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (!moved && Math.hypot(dx, dy) < 5) return;
+      moved = true;
+      S.dragging = true;
+      el.classList.add('dragging');
+      el.style.left = `${Math.max(0, Math.min(innerWidth - 40, ox + dx))}px`;
+      el.style.top = `${Math.max(0, Math.min(innerHeight - 40, oy + dy))}px`;
+      shape.now(200);
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.classList.remove('dragging');
+      S.dragging = false;
+      if (moved) {
+        it.x = el.offsetLeft / innerWidth;
+        it.y = el.offsetTop / innerHeight;
+        invoke('widgets_move', { kind: it.kind, x: it.x, y: it.y }).catch(() => {});
+      }
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+  });
+}
+
+// The clock and the running timer tick; the rest changes when told.
+setInterval(() => {
+  if (new Date().getSeconds() === 0) { repaint('clock'); repaint('calendar'); }
+  if (S.timer?.state === 'running') repaint('timer');
+}, 1000);
+window.addEventListener('resize', () => paint());
+
+async function boot() {
+  S.settings = await invoke('widgets_info').catch(() => null);
+  tint();
+  S.todos = (await invoke('widgets_todos').catch(() => null)) || [];
+  const d = await invoke('dock_info').catch(() => null);
+  if (d) S.timer = d.timer || null;
+  paint();
+  listen('ck://widgets-settings', (e) => { S.settings = e.payload; tint(); paint(); });
+  listen('ck://todos', (e) => { if (!S.adding) { S.todos = e.payload || []; repaint('todo'); } });
+  listen('ck://timer', (e) => { S.timer = e.payload || null; repaint('timer'); });
+  listen('ck://vitals', (e) => {
+    S.vitals = e.payload || null;
+    for (const k of ['cpu', 'gpu', 'mem']) { if (S.vitals?.[k] != null) { S.hist[k].push(S.vitals[k]); if (S.hist[k].length > 60) S.hist[k].shift(); } }
+    repaint('computer');
+  });
+}
+boot();
+
+if (MOCK) window.__w = { S, paint };

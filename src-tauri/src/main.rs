@@ -13,6 +13,7 @@ mod keysound;
 mod purr;
 mod ambience;
 mod appdock;
+mod widgets;
 mod updater;
 #[cfg(windows)]
 mod dock_drop;

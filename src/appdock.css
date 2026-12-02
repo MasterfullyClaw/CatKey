@@ -134,3 +134,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .calm .tail, .calm .ear svg, .calm .app img, .calm .app .ph { animation: none !important; }
 .calm .bar { transition: transform .2s ease; }
 @media (prefers-reduced-motion: reduce) { .tail, .ear svg, .app img, .app .ph { animation: none !important; } }
+
+/* the black look: solid black, like the island */
+.solid { --glass: #000; }
+.solid .bar { background: #000; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), 0 18px 40px -14px rgba(0,0,0,.8), 0 0 50px -24px var(--glow); }
+.solid .ear .o, .solid .tail .tl { fill: #000; stroke: rgba(255,255,255,.07); }
+.solid .tail .tl { fill: none; stroke: #000; }
+.solid .tile { background: #0E0E10; }

@@ -147,6 +147,10 @@ pub struct Settings {
     /// The Cat Dock: a bar of apps along the bottom (or a side) of the screen (Windows).
     #[serde(default)]
     pub app_dock: AppDockSettings,
+    /// Widgets on the desktop: the date and time, a calendar, your computer, the focus
+    /// timer and a to-do list (Windows).
+    #[serde(default)]
+    pub widgets: WidgetSettings,
     /// A little cat sound on every key, and soft sounds for copy, paste and friends.
     #[serde(default)]
     pub key_sounds: KeySounds,
@@ -253,6 +257,55 @@ fn default_pointer() -> u32 {
 impl Default for PawSettings {
     fn default() -> Self {
         Self { on: true, cursor: false, style: 9, colors: Vec::new() }
+    }
+}
+
+/// Desktop widgets. Each one can be switched on or off and dragged anywhere; where it sits is
+/// kept as a fraction of the screen, so it stays put when the resolution changes.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetSettings {
+    #[serde(default = "yes")]
+    pub on: bool,
+    #[serde(default = "widget_items")]
+    pub items: Vec<WidgetItem>,
+    /// The big date and time: "big" (day number, weekday, month and time), "clock" (the time,
+    /// large) or "minimal".
+    #[serde(default = "widget_clock")]
+    pub clock: String,
+    /// "accent" (your cat's colour), "white", or a colour like "#FFD166".
+    #[serde(default = "widget_color")]
+    pub color: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WidgetItem {
+    /// "clock", "calendar", "computer", "timer" or "todo".
+    pub kind: String,
+    #[serde(default = "yes")]
+    pub on: bool,
+    /// Top-left corner, as a fraction of the screen (0–1).
+    pub x: f64,
+    pub y: f64,
+}
+
+fn widget_items() -> Vec<WidgetItem> {
+    [("clock", true, 0.34, 0.1), ("calendar", true, 0.018, 0.17), ("computer", true, 0.018, 0.035), ("timer", true, 0.875, 0.025), ("todo", true, 0.875, 0.135)]
+        .into_iter()
+        .map(|(k, on, x, y)| WidgetItem { kind: k.into(), on, x, y })
+        .collect()
+}
+fn widget_clock() -> String {
+    "big".into()
+}
+fn widget_color() -> String {
+    "accent".into()
+}
+
+impl Default for WidgetSettings {
+    fn default() -> Self {
+        Self { on: true, items: widget_items(), clock: widget_clock(), color: widget_color() }
     }
 }
 
@@ -587,6 +640,7 @@ impl Default for Settings {
             island: IslandSettings::default(),
             ambience: AmbienceSettings::default(),
             app_dock: AppDockSettings::default(),
+            widgets: WidgetSettings::default(),
         }
     }
 }
@@ -1296,6 +1350,7 @@ mod tests {
         assert!(cfg.settings.dock.on);
         assert!(!Config::default().settings.dock.on);
         assert_eq!(Config::default().settings.sound_volume, 25);
+        assert_eq!(Config::default().settings.widgets.items.len(), 5);
         let d = Config::default().settings.app_dock;
         assert!(d.on && d.edge == "bottom" && d.magnify && d.hide == "maximized" && !d.seeded);
     }

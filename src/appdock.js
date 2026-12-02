@@ -56,6 +56,9 @@ function dress() {
   for (const k of ['--ac', '--act', '--acs', '--glow']) if (v[k]) document.documentElement.style.setProperty(k, v[k]);
   S.calm = !!u.calm;
   document.documentElement.classList.toggle('calm', S.calm);
+  // The black look (the default) makes the dock solid black, like the island; other looks get glass.
+  const black = (u.surface || 'black') === 'black';
+  document.documentElement.classList.toggle('solid', black);
   setSoundsEnabled(u.sounds !== false);
   setSoundParts(u.soundParts || {});
   setSoundVolume(u.soundVolume ?? 25);

@@ -15,9 +15,10 @@ const card = $('#card');
 const cat = new Mascot($('#cat'), { size: 52, track: true });
 const DWELL = 420;
 const W = { p: null, mode: 'main', app: null, hot: null, start: 0, raf: 0, busy: false };
-const APP_NAME = { claude: 'Claude', chatgpt: 'ChatGPT' };
+const APP_NAME = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini' };
+const APP_EM = { claude: '🧡', chatgpt: '💚', gemini: '💙' };
 export function prefs() {
-  const d = { app: 'claude', now: false, video: false, use: { claude: true, chatgpt: true } };
+  const d = { app: 'claude', now: false, video: false, use: { claude: true, chatgpt: true, gemini: true } };
   try { return { ...d, ...JSON.parse(localStorage.getItem('catkey.catgpt') || '{}') }; } catch { return d; }
 }
 function setPrefs(patch) {
@@ -120,7 +121,7 @@ function mainRing() {
     { em: '📎', lb: 'Add a file', say: 'Pick files for the basket', act: addFiles },
     { em: '🧺', lb: 'Basket', badge: W.p?.fresh || 0, say: 'See everything in Cat Key', act: openBasket },
   ];
-  for (const a of apps()) list.push({ em: a.id === 'claude' ? '🧡' : '💚', lb: a.name, say: 'New chat, this chat or a recent one', act: () => appRing(a.id) });
+  for (const a of apps()) list.push({ em: APP_EM[a.id] || '✦', lb: a.name, say: a.id === 'gemini' ? 'A new chat in your browser' : 'New chat, this chat or a recent one', act: () => appRing(a.id) });
   if (!apps().length) list.push({ em: '🔌', lb: 'Connect', say: 'Claude or ChatGPT: in Cat Key → CatGPT', act: openBasket });
   petals(list);
   restHub();
@@ -139,7 +140,7 @@ function appRing(app) {
       act: () => { setPrefs({ now: !prefs().now }); appRing(app); } },
     { em: '↩️', lb: 'Back', say: 'The other choices', act: mainRing, dwell: 520 },
   ];
-  petals(list);
+  petals(app === 'gemini' ? list.filter((x) => x.lb !== 'Recent') : list);
   hubText(APP_NAME[app], sendSay(app));
 }
 

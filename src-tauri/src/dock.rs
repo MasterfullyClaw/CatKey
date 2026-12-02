@@ -687,7 +687,7 @@ fn watch() {
         };
         // The island shows the shelf, the copies and the computer's vitals now; the ball is
         // only there for anyone who turns it back on.
-        let island = crate::island::settings().on;
+        let island = crate::island::settings().on || crate::widgets::wants_vitals();
         if !on && !island {
             continue;
         }

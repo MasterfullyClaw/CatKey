@@ -241,7 +241,7 @@ function renderCard() {
 }
 
 // ---- CatGPT: show Claude or ChatGPT what's on your screen, from the island
-const AI_NAMES = { claude: 'Claude', chatgpt: 'ChatGPT' };
+const AI_NAMES = { claude: 'Claude', chatgpt: 'ChatGPT', gemini: 'Gemini' };
 async function aiLoad() {
   const info = await invoke('catgpt_info').catch(() => null);
   if (info) { S.ai = info; if (S.open && S.tab === 'ai') renderCard(); }
@@ -276,7 +276,7 @@ function aiPane() {
   const ask = h('input', { class: 'ai-ask', type: 'text', placeholder: fresh ? 'Ask about it (or leave it blank)' : 'Ask about your screen…', spellcheck: 'false',
     onkeydown: (e) => { if (e.key === 'Enter') aiSend(apps[0]?.id || 'claude', ask.value.trim()); e.stopPropagation(); } });
   const apps = (info.apps || []).filter((a) => a.installed);
-  const list = apps.length ? apps : [{ id: 'claude', name: 'Claude' }, { id: 'chatgpt', name: 'ChatGPT' }];
+  const list = apps.length ? apps : [{ id: 'claude', name: 'Claude' }, { id: 'chatgpt', name: 'ChatGPT' }, { id: 'gemini', name: 'Gemini' }];
   return h('div', { class: 'aip' },
     h('div', { class: 'ai-acts' },
       act('shot', 'Screenshot', 'camera', 'Whole screen'),
