@@ -1265,15 +1265,36 @@ pub fn ci_test() {
     crate::log(&format!("catgpt: wallpaper shown {}", vis("wallpaper")));
     ci_picture("wallpaper");
     // 2.8: Cat Start over the wallpaper, then Cat Finder, the island's control centre and the web.
+    // 2.10.1: when the cat's colour changes, Cat Start (even while hidden) and Cat Finder take it.
+    let colour = |label: &str| {
+        if let Some(w) = app().and_then(|a| a.get_webview_window(label)) {
+            let _ = w.eval("window.__TAURI__.core.invoke('page_log', { msg: 'colour ' + getComputedStyle(document.documentElement).getPropertyValue('--ac').trim() })");
+        }
+    };
     crate::catstart::toggle();
     std::thread::sleep(Duration::from_secs(4));
     crate::log(&format!("catgpt: cat start shown {}", vis("catstart")));
+    colour("catstart");
+    if let Some(a) = app() {
+        crate::catstart::catstart_hide(a.clone());
+    }
+    std::thread::sleep(Duration::from_secs(1));
+    if let Some(m) = &main {
+        let _ = m.eval("(() => { try { const u = JSON.parse(localStorage.getItem('catkey.ui.now') || '{}'); u.vars = Object.assign({}, u.vars, { '--ac': '#5EB1FF', '--act': '#BFE0FF', '--acs': 'rgba(94,177,255,.16)', '--glow': 'rgba(94,177,255,.35)' }); localStorage.setItem('catkey.ui.now', JSON.stringify(u)); window.__TAURI__.event.emit('ck://look', null); } catch (e) {} })()");
+    }
+    std::thread::sleep(Duration::from_secs(2));
+    crate::log("catgpt: the cat's colour is now #5EB1FF");
+    colour("catstart");
+    crate::catstart::toggle();
+    std::thread::sleep(Duration::from_secs(3));
+    colour("catstart");
     ci_picture("catstart");
     if let Some(a) = app() {
         crate::catstart::catstart_hide(a.clone());
         crate::finder::open(&a, None);
         std::thread::sleep(Duration::from_secs(4));
         crate::log(&format!("catgpt: cat finder shown {}", vis("finder")));
+        colour("finder");
         ci_picture("finder");
         let c = crate::control::all();
         crate::log(&format!("catgpt: controls volume {:?} muted {} brightness {:?} wifi {:?} bluetooth {:?}", c.volume, c.muted, c.brightness, c.wifi, c.bluetooth));

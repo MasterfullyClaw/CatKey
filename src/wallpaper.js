@@ -102,6 +102,7 @@ async function boot() {
   listen('ck://wallpaper', (e) => { S.settings = e.payload; show(); });
   listen('ck://wallpaper-pause', (e) => pause(e.payload));
   window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.now') show(); });
+  listen('ck://look', () => show());
 }
 boot();
 window.__wall = { S, show, pause };

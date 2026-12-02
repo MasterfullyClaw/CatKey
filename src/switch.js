@@ -54,6 +54,9 @@ function applyUi() {
   cat.setName(u.name || 'Mochi');
 }
 window.addEventListener('storage', (e) => { if (e.key === 'catkey.ui.now') applyUi(); });
+// The app also says so straight away when your cat or its colour changes (a window that's
+// hidden can miss the storage event), and a window that comes up checks again.
+window.__TAURI__?.event.listen('ck://look', () => applyUi());
 applyUi();
 
 // ------------------------------------------------------------------ what each row says

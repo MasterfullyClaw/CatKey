@@ -76,6 +76,9 @@ function dress() {
 }
 dress();
 window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.now') dress(); });
+// The app also says so straight away when your cat or its colour changes (a window that's
+// hidden can miss the storage event), and a window that comes up checks again.
+window.__TAURI__?.event.listen('ck://look', () => dress());
 
 // The window is clipped to the bar (and its ears, tail, name bubble and menu).
 const shape = autoShape([['#bar', 0], ['.app', 0], ['.ear', 0], ['.tail', 2], ['#tip.on', 2], ['#menu', 0], ['.tucked #catch', 0]]);

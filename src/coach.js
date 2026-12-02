@@ -14,6 +14,9 @@ function dress() {
 }
 dress();
 window.addEventListener('storage', (e) => { if (e.key === 'catkey.ui.now') dress(); });
+// The app also says so straight away when your cat or its colour changes (a window that's
+// hidden can miss the storage event), and a window that comes up checks again.
+window.__TAURI__?.event.listen('ck://look', () => dress());
 
 const T = window.__TAURI__;
 // On a Mac the keys wear their Mac names (⌘ ⌥ ⌃ ⇧).

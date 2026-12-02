@@ -478,7 +478,11 @@ const CAT_TOOLS = {
 function shareUi(dark, skin, vars = null) {
   const s = S.config.settings;
   try {
-    localStorage.setItem('catkey.ui.now', JSON.stringify({ id: myCat().id, look: myLook(), skin, dark, vars, surface: surfaceNow(), peek: switcherNow().peek, calm: !!lookNow().reduceMotion, pal: myCat().pal || null, name: cat(), sounds: s.sounds !== false, soundParts: s.soundParts || {}, soundVolume: s.soundVolume ?? 25 }));
+    const now = JSON.stringify({ id: myCat().id, look: myLook(), skin, dark, vars, surface: surfaceNow(), peek: switcherNow().peek, calm: !!lookNow().reduceMotion, pal: myCat().pal || null, name: cat(), sounds: s.sounds !== false, soundParts: s.soundParts || {}, soundVolume: s.soundVolume ?? 25 });
+    if (localStorage.getItem('catkey.ui.now') === now) return;
+    localStorage.setItem('catkey.ui.now', now);
+    // Every other window (Cat Start, Cat Finder, the taskbar, the island…) dresses again now.
+    window.__TAURI__?.event.emit('ck://look', null).catch(() => {});
   } catch { /* the Dock keeps its last look */ }
 }
 

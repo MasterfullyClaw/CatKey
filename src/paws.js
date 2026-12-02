@@ -34,6 +34,9 @@ function paint() {
 }
 paint();
 window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.now') paint(); });
+// The app also says so straight away when your cat or its colour changes (a window that's
+// hidden can miss the storage event), and a window that comes up checks again.
+window.__TAURI__?.event.listen('ck://look', () => paint());
 
 function put(cls, x, y, rot, extra = {}, art = svg) {
   const el = document.createElement('span');

@@ -329,6 +329,14 @@ main, header, footer { position: relative; z-index: 1; }
 .blend { -webkit-mask: radial-gradient(ellipse 70% 72% at 50% 50%, #000 58%, transparent 100%); mask: radial-gradient(ellipse 70% 72% at 50% 50%, #000 58%, transparent 100%); }
 .blend-b { max-width: 560px; margin: 0 auto; filter: drop-shadow(0 40px 60px rgba(0,0,0,.8)) drop-shadow(0 0 80px color-mix(in srgb, var(--ac) 18%, transparent));
   -webkit-mask: linear-gradient(180deg, #000 70%, transparent); mask: linear-gradient(180deg, #000 70%, transparent); }
+/* Cat Start and Cat Finder in whichever cat's colour: the picture without its accent, plus
+   the accent added back where (and as much as) the app paints it */
+.acpic { position: relative; isolation: isolate; background: var(--b) center / 100% 100% no-repeat; }
+.acpic::after { content: ''; position: absolute; inset: 0; background: var(--ac); transition: background .5s ease;
+  -webkit-mask: var(--m) center / 100% 100% no-repeat; mask: var(--m) center / 100% 100% no-repeat; mix-blend-mode: screen; mix-blend-mode: plus-lighter; }
+.start-wrap { max-width: 600px; margin: 0 auto; padding: 20px; -webkit-mask: linear-gradient(180deg, #000 70%, transparent); mask: linear-gradient(180deg, #000 70%, transparent); }
+.start-pic { aspect-ratio: 1280 / 1400; border-radius: 3.44% / 3.14%; overflow: hidden; box-shadow: 0 30px 60px rgba(0,0,0,.8), 0 0 70px color-mix(in srgb, var(--ac) 22%, transparent); }
+.finder-pic { aspect-ratio: 1680 / 1080; }
 .bigeye { width: 220px; margin-top: 34px; }
 .bigeye svg { width: 100%; height: auto; overflow: visible; }
 @media (max-width: 860px) { .split { grid-template-columns: 1fr; } .split.rev .txt { order: 0; } }

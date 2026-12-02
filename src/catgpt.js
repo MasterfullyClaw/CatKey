@@ -36,6 +36,9 @@ function dress() {
   setSoundVolume(u.soundVolume ?? 25);
 }
 window.addEventListener('storage', (e) => { if (e.key === 'catkey.ui.now') dress(); });
+// The app also says so straight away when your cat or its colour changes (a window that's
+// hidden can miss the storage event), and a window that comes up checks again.
+window.__TAURI__?.event.listen('ck://look', () => dress());
 
 const el = (tag, cls, text) => { const d = document.createElement(tag); if (cls) d.className = cls; if (text != null) d.textContent = text; return d; };
 
