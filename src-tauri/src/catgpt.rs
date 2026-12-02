@@ -1238,6 +1238,19 @@ pub fn ci_test() {
     crate::widgets::set_settings(&catkey_core::config::WidgetSettings::default());
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: widgets shown {} todos {}", vis("widgets"), crate::widgets::widgets_todos().len()));
+    // 2.6: the live wallpaper (Moon roof), with Cat Key's window out of the way for the picture.
+    crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings { on: true, ..Default::default() });
+    let main = app().and_then(|a| a.get_webview_window("main"));
+    if let Some(m) = &main {
+        let _ = m.minimize();
+    }
+    std::thread::sleep(Duration::from_secs(8));
+    crate::log(&format!("catgpt: wallpaper shown {}", vis("wallpaper")));
+    ci_picture("wallpaper");
+    if let Some(m) = &main {
+        let _ = m.unminimize();
+    }
+    crate::wallpaper::set_settings(&catkey_core::config::WallpaperSettings::default());
     crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into() });
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: bow shown {}", vis("bow")));

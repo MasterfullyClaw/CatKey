@@ -14,6 +14,7 @@ mod purr;
 mod ambience;
 mod appdock;
 mod widgets;
+mod wallpaper;
 mod updater;
 #[cfg(windows)]
 mod dock_drop;

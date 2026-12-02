@@ -170,6 +170,7 @@ pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
     crate::island::set_settings(&cfg.settings.island);
     crate::appdock::set_settings(&cfg.settings.app_dock);
     crate::widgets::set_settings(&cfg.settings.widgets);
+    crate::wallpaper::set_settings(&cfg.settings.wallpaper);
     crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds, cfg.settings.sound_volume);
     crate::ambience::configure(&cfg.settings.ambience, cfg.settings.purr_volume);
     if old.settings.launch_at_startup != cfg.settings.launch_at_startup
@@ -456,6 +457,8 @@ pub fn run(args: Vec<String>) {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        // Your wallpaper videos, from Cat Key's wallpapers folder only.
+        .register_uri_scheme_protocol("ckwall", |_ctx, req| crate::wallpaper::serve(&req))
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             crate::commands::get_state,
@@ -546,6 +549,14 @@ pub fn run(args: Vec<String>) {
             crate::widgets::widgets_typing,
             crate::widgets::widgets_move,
             crate::widgets::widgets_open_settings,
+            crate::wallpaper::wallpaper_info,
+            crate::wallpaper::wallpaper_paused,
+            crate::wallpaper::wallpaper_files,
+            crate::wallpaper::wallpaper_add_file,
+            crate::wallpaper::wallpaper_download,
+            crate::wallpaper::wallpaper_remove,
+            crate::wallpaper::wallpaper_pick,
+            crate::wallpaper::wallpaper_open_folder,
             crate::ambience::ambience_state,
             crate::ambience::ambience_set,
             crate::ambience::ambience_volume,
@@ -636,6 +647,7 @@ pub fn run(args: Vec<String>) {
             crate::island::start(&handle, &settings.island);
             crate::appdock::start(&handle, &settings.app_dock);
             crate::widgets::start(&handle, &settings.widgets);
+            crate::wallpaper::start(&handle, &settings.wallpaper);
             if !cfg!(debug_assertions) {
                 crate::updater::start_background(handle.clone());
             }
@@ -737,6 +749,7 @@ pub fn run(args: Vec<String>) {
             save_stats(app);
             crate::coach::flush(true);
             crate::ambience::stop_all();
+            crate::wallpaper::stop();
             std::thread::sleep(Duration::from_millis(60));
         }
         // Mac: clicking Cat Key in the Dock brings the window back.

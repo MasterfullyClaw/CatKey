@@ -1,0 +1,457 @@
+//! Live wallpapers: a window that sits behind the desktop icons, in the layer where Windows
+//! draws the wallpaper, and plays either one of Cat Key's own scenes (coded in 3D, with our
+//! cats) or a video or picture of your own (an MP4 from Lively's gallery, say).
+//!
+//! It pauses while a window is maximized or a game fills the screen, so it never takes the
+//! graphics card from you, and the normal wallpaper comes back the moment it's turned off.
+//! Your videos are copied into Cat Key's folder (wallpapers/) and played from there by a
+//! little `ckwall://` address that serves only that folder. Windows only.
+
+use catkey_core::config::WallpaperSettings;
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
+static NOW: Mutex<Option<WallpaperSettings>> = Mutex::new(None);
+static WATCHING: AtomicBool = AtomicBool::new(false);
+static PAUSED: AtomicBool = AtomicBool::new(false);
+
+/// Files a wallpaper can be.
+const KINDS: [&str; 7] = ["mp4", "webm", "mov", "jpg", "jpeg", "png", "gif"];
+const MAX_BYTES: u64 = 600 * 1024 * 1024;
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct WallFile {
+    pub name: String,
+    pub bytes: u64,
+    pub video: bool,
+}
+
+fn app_handle() -> Option<AppHandle> {
+    APP.lock().ok()?.clone()
+}
+
+pub fn settings() -> WallpaperSettings {
+    NOW.lock().ok().and_then(|n| n.clone()).unwrap_or_default()
+}
+
+pub fn dir() -> PathBuf {
+    let d = crate::app::config_dir().join("wallpapers");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+pub fn start(app: &AppHandle, s: &WallpaperSettings) {
+    *APP.lock().unwrap() = Some(app.clone());
+    set_settings(s);
+}
+
+pub fn set_settings(s: &WallpaperSettings) {
+    let before = NOW.lock().unwrap().replace(s.clone());
+    let Some(app) = app_handle() else { return };
+    if !cfg!(windows) {
+        return;
+    }
+    let _ = app.emit_to("wallpaper", "ck://wallpaper", s);
+    if s.on {
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            if app2.get_webview_window("wallpaper").is_none() {
+                if let Some(w) = build(&app2) {
+                    #[cfg(windows)]
+                    unsafe {
+                        win::attach(&w)
+                    };
+                    #[cfg(not(windows))]
+                    let _ = w;
+                }
+            }
+        });
+        watch();
+    } else if before.map(|b| b.on).unwrap_or(false) {
+        if let Some(w) = app.get_webview_window("wallpaper") {
+            let _ = w.destroy();
+        }
+        #[cfg(windows)]
+        unsafe {
+            win::repaint_desktop()
+        };
+    }
+}
+
+/// When Cat Key quits: give the desktop its own wallpaper back.
+pub fn stop() {
+    if let Some(w) = app_handle().and_then(|a| a.get_webview_window("wallpaper")) {
+        let _ = w.destroy();
+        #[cfg(windows)]
+        unsafe {
+            win::repaint_desktop()
+        };
+    }
+}
+
+fn build(app: &AppHandle) -> Option<WebviewWindow> {
+    let b = WebviewWindowBuilder::new(app, "wallpaper", WebviewUrl::App("wallpaper.html".into()))
+        .title("Cat Key wallpaper")
+        .inner_size(1280.0, 720.0)
+        .decorations(false)
+        .shadow(false)
+        .skip_taskbar(true)
+        .resizable(false)
+        .focused(false)
+        .visible(false);
+    let w = b.build().map_err(|e| crate::log(&format!("wallpaper window: {e}"))).ok()?;
+    std::thread::sleep(Duration::from_millis(250));
+    crate::log("wallpaper: window ready");
+    Some(w)
+}
+
+/// Pause while a window is maximized on the main screen or a game fills it.
+fn watch() {
+    if WATCHING.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    std::thread::Builder::new()
+        .name("catkey-wallpaper".into())
+        .spawn(|| loop {
+            std::thread::sleep(Duration::from_millis(1000));
+            let s = settings();
+            if !s.on {
+                continue;
+            }
+            #[cfg(windows)]
+            let covered = unsafe { crate::island::maximized_in_front() || crate::coach::full_screen_app() };
+            #[cfg(not(windows))]
+            let covered = false;
+            let pause = covered && s.pause_covered;
+            if PAUSED.swap(pause, Ordering::SeqCst) != pause {
+                if let Some(app) = app_handle() {
+                    let _ = app.emit_to("wallpaper", "ck://wallpaper-pause", pause);
+                }
+            }
+        })
+        .ok();
+}
+
+fn clean_name(name: &str) -> String {
+    let base = Path::new(name).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let safe: String = base.chars().map(|c| if c.is_alphanumeric() || "-_. ".contains(c) { c } else { '_' }).collect();
+    safe.trim().trim_start_matches('.').chars().take(90).collect()
+}
+
+fn ext_ok(name: &str) -> bool {
+    let e = Path::new(name).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    KINDS.contains(&e.as_str())
+}
+
+fn is_video(name: &str) -> bool {
+    let n = name.to_lowercase();
+    n.ends_with(".mp4") || n.ends_with(".webm") || n.ends_with(".mov")
+}
+
+/// What `ckwall://` serves: a file in the wallpapers folder, by name only, with byte ranges
+/// (videos ask for them to start playing before the whole file is read).
+pub fn serve(req: &tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    use std::io::{Read, Seek, SeekFrom};
+    use tauri::http::Response;
+    let not_found = || Response::builder().status(404).body(Vec::new()).unwrap();
+    let raw = req.uri().path().trim_start_matches('/');
+    let name = percent_decode(raw);
+    let clean = clean_name(&name);
+    if clean.is_empty() || clean != name || !ext_ok(&clean) {
+        return not_found();
+    }
+    let path = dir().join(&clean);
+    let Ok(mut f) = std::fs::File::open(&path) else { return not_found() };
+    let len = f.metadata().map(|m| m.len()).unwrap_or(0);
+    let mime = match Path::new(&clean).extension().map(|e| e.to_string_lossy().to_lowercase()).as_deref() {
+        Some("mp4") => "video/mp4",
+        Some("webm") => "video/webm",
+        Some("mov") => "video/quicktime",
+        Some("png") => "image/png",
+        Some("gif") => "image/gif",
+        _ => "image/jpeg",
+    };
+    let range = req.headers().get("range").and_then(|v| v.to_str().ok()).and_then(|r| r.strip_prefix("bytes=")).and_then(|r| {
+        let (a, b) = r.split_once('-')?;
+        let start: u64 = a.trim().parse().ok()?;
+        let end: u64 = if b.trim().is_empty() { len.saturating_sub(1) } else { b.trim().parse().ok()? };
+        Some((start, end.min(len.saturating_sub(1))))
+    });
+    match range {
+        Some((start, end)) if start <= end && start < len => {
+            // At most 4 MB a piece: the player asks for the next one.
+            let end = end.min(start + 4 * 1024 * 1024 - 1);
+            let mut buf = vec![0u8; (end - start + 1) as usize];
+            if f.seek(SeekFrom::Start(start)).is_err() || f.read_exact(&mut buf).is_err() {
+                return not_found();
+            }
+            Response::builder()
+                .status(206)
+                .header("Content-Type", mime)
+                .header("Accept-Ranges", "bytes")
+                .header("Content-Range", format!("bytes {start}-{end}/{len}"))
+                .header("Content-Length", buf.len().to_string())
+                .body(buf)
+                .unwrap()
+        }
+        _ => {
+            if len > 32 * 1024 * 1024 {
+                // A big video without a range: hand over the start, and say ranges work.
+                let mut buf = vec![0u8; 4 * 1024 * 1024];
+                let n = f.read(&mut buf).unwrap_or(0);
+                buf.truncate(n);
+                return Response::builder()
+                    .status(206)
+                    .header("Content-Type", mime)
+                    .header("Accept-Ranges", "bytes")
+                    .header("Content-Range", format!("bytes 0-{}/{len}", n.saturating_sub(1)))
+                    .body(buf)
+                    .unwrap();
+            }
+            let mut buf = Vec::with_capacity(len as usize);
+            let _ = f.read_to_end(&mut buf);
+            Response::builder().status(200).header("Content-Type", mime).header("Accept-Ranges", "bytes").body(buf).unwrap()
+        }
+    }
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+// ------------------------------------------------------------------ commands
+
+#[tauri::command]
+pub fn wallpaper_info() -> WallpaperSettings {
+    settings()
+}
+
+/// Is it paused right now (a maximized window or a game in front)?
+#[tauri::command]
+pub fn wallpaper_paused() -> bool {
+    PAUSED.load(Ordering::SeqCst)
+}
+
+/// Your own wallpapers (in Cat Key's wallpapers folder).
+#[tauri::command]
+pub fn wallpaper_files() -> Vec<WallFile> {
+    let mut out: Vec<WallFile> = std::fs::read_dir(dir())
+        .map(|rd| {
+            rd.flatten()
+                .filter_map(|e| {
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if !ext_ok(&name) {
+                        return None;
+                    }
+                    let bytes = e.metadata().map(|m| m.len()).unwrap_or(0);
+                    Some(WallFile { video: is_video(&name), name, bytes })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out
+}
+
+/// Copy a video or picture you picked into the wallpapers folder. Returns its name there.
+#[tauri::command]
+pub async fn wallpaper_add_file(path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let src = PathBuf::from(&path);
+        let name = clean_name(&path);
+        if !ext_ok(&name) {
+            return Err("Pick an MP4, WebM or MOV video, or a JPG, PNG or GIF picture.".into());
+        }
+        let len = std::fs::metadata(&src).map(|m| m.len()).map_err(|_| "Couldn't read that file.".to_string())?;
+        if len > MAX_BYTES {
+            return Err("That one is over 600 MB. Pick a smaller video.".into());
+        }
+        let to = dir().join(&name);
+        std::fs::copy(&src, &to).map_err(|e| format!("Couldn't copy it: {e}"))?;
+        Ok(name)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Download a video or picture from a link (a direct https link to the file).
+#[tauri::command]
+pub async fn wallpaper_download(url: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let url = url.trim().to_string();
+        if !url.starts_with("https://") {
+            return Err("Paste an https:// link straight to an MP4, WebM or picture.".into());
+        }
+        let last = url.split(['?', '#']).next().unwrap_or("").rsplit('/').next().unwrap_or("").to_string();
+        let mut name = clean_name(&percent_decode(&last));
+        if !ext_ok(&name) {
+            let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            name = format!("wallpaper-{secs}.mp4");
+        }
+        let to = dir().join(&name);
+        #[cfg(windows)]
+        let mut cmd = {
+            use std::os::windows::process::CommandExt;
+            let mut c = std::process::Command::new("curl.exe");
+            c.creation_flags(0x0800_0000);
+            c
+        };
+        #[cfg(not(windows))]
+        let mut cmd = std::process::Command::new("/usr/bin/curl");
+        let st = cmd
+            .args(["-sS", "-L", "--fail", "-m", "900", "--max-filesize", &MAX_BYTES.to_string(), "-o"])
+            .arg(&to)
+            .arg(&url)
+            .stdin(std::process::Stdio::null())
+            .status()
+            .map_err(|e| format!("Couldn't start the download: {e}"))?;
+        let size = std::fs::metadata(&to).map(|m| m.len()).unwrap_or(0);
+        if !st.success() || size < 10_000 {
+            let _ = std::fs::remove_file(&to);
+            return Err("That link didn't give a video or picture. Use the direct download link (it ends in .mp4 or .webm).".into());
+        }
+        // A web page instead of a video: it starts with "<".
+        let head = std::fs::read(&to).map(|b| b.iter().take(64).copied().collect::<Vec<u8>>()).unwrap_or_default();
+        if head.iter().find(|c| !c.is_ascii_whitespace()) == Some(&b'<') {
+            let _ = std::fs::remove_file(&to);
+            return Err("That link opens a web page, not the video itself. On the page, copy the download button's link instead.".into());
+        }
+        Ok(name)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Pick a video or picture on this computer and copy it in. None: the picker was closed.
+#[tauri::command]
+pub async fn wallpaper_pick(app: AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog().file().set_title("A video or picture for your wallpaper").add_filter("Video or picture", &KINDS).blocking_pick_file()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(file) = picked else { return Ok(None) };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    wallpaper_add_file(path.to_string_lossy().to_string()).await.map(Some)
+}
+
+#[tauri::command]
+pub fn wallpaper_remove(name: String) -> Result<(), String> {
+    let clean = clean_name(&name);
+    if clean != name || !ext_ok(&clean) {
+        return Err("Not one of yours.".into());
+    }
+    std::fs::remove_file(dir().join(clean)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn wallpaper_open_folder() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        crate::win::open_path(&dir().to_string_lossy())
+    }
+    #[cfg(not(windows))]
+    {
+        Err("Windows only.".into())
+    }
+}
+
+#[cfg(windows)]
+mod win {
+    use std::ptr::null;
+    use tauri::WebviewWindow;
+    use windows_sys::core::BOOL;
+    use windows_sys::Win32::Foundation::{HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
+    }
+
+    unsafe extern "system" fn find_worker(top: HWND, lp: LPARAM) -> BOOL {
+        let shell = wide("SHELLDLL_DefView");
+        let worker = wide("WorkerW");
+        if !FindWindowExW(top, std::ptr::null_mut(), shell.as_ptr(), null()).is_null() {
+            // The WorkerW right after the one holding the icons is the wallpaper's layer.
+            let w = FindWindowExW(std::ptr::null_mut(), top, worker.as_ptr(), null());
+            if !w.is_null() {
+                *(lp as *mut HWND) = w;
+                return 0;
+            }
+        }
+        1
+    }
+
+    /// The window behind the desktop icons where the wallpaper is drawn.
+    unsafe fn wallpaper_layer() -> HWND {
+        let progman = FindWindowW(wide("Progman").as_ptr(), null());
+        if progman.is_null() {
+            return std::ptr::null_mut();
+        }
+        // Ask the desktop to split the wallpaper into its own layer (what every live-wallpaper app does).
+        let mut res: usize = 0;
+        SendMessageTimeoutW(progman, 0x052C, 0xD, 0x1, SMTO_NORMAL, 1000, &mut res);
+        SendMessageTimeoutW(progman, 0x052C, 0, 0, SMTO_NORMAL, 1000, &mut res);
+        // Windows 11 24H2 and later: the layer is a child of Progman.
+        let child = FindWindowExW(progman, std::ptr::null_mut(), wide("WorkerW").as_ptr(), null());
+        if !child.is_null() {
+            return child;
+        }
+        let mut found: HWND = std::ptr::null_mut();
+        EnumWindows(Some(find_worker), &mut found as *mut HWND as LPARAM);
+        found
+    }
+
+    /// Put the wallpaper window into that layer, over the main screen.
+    pub unsafe fn attach(w: &WebviewWindow) {
+        let Ok(h) = w.hwnd() else { return };
+        let hwnd = h.0 as HWND;
+        let layer = wallpaper_layer();
+        if layer.is_null() {
+            crate::log("wallpaper: no wallpaper layer found");
+            return;
+        }
+        let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
+        SetWindowLongPtrW(hwnd, GWL_STYLE, (style & !((WS_POPUP | WS_CAPTION | WS_THICKFRAME) as isize)) | WS_CHILD as isize);
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | (WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW) as isize);
+        SetParent(hwnd, layer);
+        // The layer spans every screen, from the left-most one: the main screen sits at (0,0)
+        // of the virtual screen, so its place inside the layer is minus that origin.
+        let vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
+        let vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
+        let (mw, mh) = (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+        SetWindowPos(hwnd, std::ptr::null_mut(), -vx, -vy, mw, mh, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        ShowWindow(hwnd, SW_SHOWNA);
+        crate::log(&format!("wallpaper: in the desktop layer, {mw}x{mh} at {},{}", -vx, -vy));
+    }
+
+    /// Redraw the desktop's own wallpaper (after ours goes away).
+    pub unsafe fn repaint_desktop() {
+        let mut buf = [0u16; 1024];
+        if SystemParametersInfoW(SPI_GETDESKWALLPAPER, buf.len() as u32, buf.as_mut_ptr() as *mut _, 0) != 0 {
+            SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, buf.as_mut_ptr() as *mut _, 0);
+        }
+    }
+}

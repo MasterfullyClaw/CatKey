@@ -1247,8 +1247,8 @@ select.field { padding: 0 10px; }
 
 /* Settings, Features and Styling are pages now. */
 .prefs-page { display: none; flex-direction: column; gap: 0; }
-:is(.view-general, .view-appearance, .view-island, .view-appdock, .view-widgets, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) .prefs-page { display: flex; }
-:is(.view-general, .view-appearance, .view-island, .view-appdock, .view-widgets, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) :is(.toolbar, .list, .list-head, .suggest) { display: none; }
+:is(.view-general, .view-appearance, .view-island, .view-appdock, .view-widgets, .view-wallpaper, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) .prefs-page { display: flex; }
+:is(.view-general, .view-appearance, .view-island, .view-appdock, .view-widgets, .view-wallpaper, .view-ambience, .view-switcher, .view-pointer, .view-sounds, .view-data, .view-checkup, .view-search) :is(.toolbar, .list, .list-head, .suggest) { display: none; }
 .prefs-page .drawer-head { display: block; padding: 6px 0 14px; }
 .prefs-page .drawer-head h1 { margin: 0; font: 600 30px Fredoka, Nunito, sans-serif; }
 .prefs-page .drawer-head .hint { margin: 4px 0 0; }
@@ -1448,3 +1448,18 @@ body, .ck { font-family: var(--sans); }
 .amb-ctl .range { width: 130px; }
 /* sidebar labels stay on one line */
 .side-item .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* live wallpaper: scene cards and your files */
+.wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; padding: 12px 0 4px; }
+.wall-card { border: 0; display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 8px; border-radius: 16px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .15s, transform .2s; }
+.wall-card:hover { transform: translateY(-2px); }
+.wall-card.on { box-shadow: inset 0 0 0 2px var(--ac), 0 0 26px -10px var(--glow); }
+.wall-card b { font-weight: 650; padding: 4px 4px 0; }
+.wall-card .hint { padding: 0 4px 4px; font-size: 12px; }
+.wall-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 11px; background: #05070d; overflow: hidden; }
+.wall-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wall-files { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.wall-file { display: flex; align-items: center; gap: 6px; border-radius: 12px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); padding-right: 6px; }
+.wall-file.on { box-shadow: inset 0 0 0 2px var(--ac); }
+.wall-file-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 12px; text-align: left; }
+.wall-file-main .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }

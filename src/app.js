@@ -64,6 +64,8 @@ const I = {
   storm: '<path d="M7 14.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 7.1a3.7 3.7 0 0 1 .3 7.4"/><path d="M12.5 12.5 10 17h3.5L11 21.5"/>',
   fire: '<path d="M12 3c.6 3 4.5 5 4.5 9.5a4.5 4.5 0 0 1-9 0c0-2.2 1.1-3.6 2.2-4.6.1 1.8.9 3 2 3.1-.4-3.2-.6-5.6.3-8z"/>',
   wind: '<path d="M3 8.5h10.5a2.75 2.75 0 1 0-2.6-3.6M3 12.5h15a3 3 0 1 1-2.8 4M3 16.5h7"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5.5-5.5L6 20"/>',
+  video: '<rect x="3" y="5" width="13" height="14" rx="3"/><path d="M16 10l5-3v10l-5-3"/>',
   widgets: '<rect x="3" y="3" width="8" height="8" rx="2.2"/><rect x="13" y="3" width="8" height="5" rx="2"/><rect x="13" y="10" width="8" height="11" rx="2.2"/><rect x="3" y="13" width="8" height="8" rx="2.2"/>',
   dockbar: '<rect x="2.5" y="13" width="19" height="7.5" rx="3.2"/><rect x="5.5" y="15.2" width="3.2" height="3.2" rx="1"/><rect x="10.4" y="15.2" width="3.2" height="3.2" rx="1"/><rect x="15.3" y="15.2" width="3.2" height="3.2" rx="1"/><path d="M5 13l1.4-3.2L8 13M16 13l1.6-3.2L19 13"/>',
   waves: '<path d="M2.5 10c1.6-1.8 3.2-1.8 4.75 0s3.15 1.8 4.75 0 3.2-1.8 4.75 0 3.15 1.8 4.75 0M2.5 15.5c1.6-1.8 3.2-1.8 4.75 0s3.15 1.8 4.75 0 3.2-1.8 4.75 0 3.15 1.8 4.75 0"/>',
@@ -496,6 +498,7 @@ const SETTINGS_NAV = [
   ['island', 'Cat Island', 'island', 'A little black notch with cat ears, hanging from the top of your screen: what’s playing, ambience, your shelf, what you copied, the focus timer and how hard your computer works.'],
   ['appdock', 'Cat Dock', 'dockbar', 'Your apps in a black-glass bar along the bottom of the screen, with a cat’s ears and tail. Slide along it and the icons rise in a wave; the song and the focus timer sit at its end.'],
   ['widgets', 'Widgets', 'widgets', 'On your desktop: the date and time in big letters, a calendar, how hard your computer works, the focus timer and a to-do list. Drag them anywhere.'],
+  ['wallpaper', 'Live wallpaper', 'image', 'A living wallpaper behind your desktop icons: Cat Key’s own 3D scenes with your cat, or any video you like (Lively’s 4K cat videos, say).'],
   ['ambience', 'Ambience', 'waves', 'Sounds to work to: the purr, rain, a storm, a fire, wind, waves and a summer night. Mix as many as you like.'],
   ['switcher', 'App Switcher', 'paw', 'Rest the pointer in a corner, or on the paw, and your open windows show up.'],
   ['pointer', 'Pointer & Paws', 'select', 'Animated pointers, and the paw prints where you click, right-click and scroll.'],
@@ -506,9 +509,9 @@ const SETTINGS_NAV = [
   ['about', 'About', 'info', 'Who makes Cat Key, support, and what’s coming.'],
 ];
 const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
-const PREFS = ['general', 'appearance', 'island', 'appdock', 'widgets', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
+const PREFS = ['general', 'appearance', 'island', 'appdock', 'widgets', 'wallpaper', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
 /** Things the cat does for you (in the sidebar above the settings). */
-const TOOLS = ['island', 'appdock', 'widgets', 'ambience', 'switcher'];
+const TOOLS = ['island', 'appdock', 'widgets', 'wallpaper', 'ambience', 'switcher'];
 // Old page names (links, saved views) still land somewhere sensible.
 const VIEW_ALIAS = { settings: 'general', styling: 'appearance', features: 'island', dock: 'island' };
 const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || (view === 'search' ? { id: 'search', pages: [['search']] } : SECTIONS[0]);
@@ -2394,13 +2397,14 @@ function renderSettings() {
     pointer: ['Pointer', 'Paws'],
     appdock: ['Cat Dock'],
     widgets: ['Widgets'],
+    wallpaper: ['Live wallpaper'],
     ambience: ['Ambience'],
     sounds: ['Sounds'],
     data: ['Your shortcuts', 'Your data and backups'],
     checkup: ['Checkup', 'Try a shortcut'],
   };
   const body = $('.drawer-body', d);
-  body.append(updatesBlock('h2'), ...lookSections(), pointerSection(), islandSection(), appDockSection(), widgetsSection(), ambienceSection());
+  body.append(updatesBlock('h2'), ...lookSections(), pointerSection(), islandSection(), appDockSection(), widgetsSection(), wallpaperSection(), ambienceSection());
   const pageOf = (title) => Object.keys(PAGES).find((k) => PAGES[k].includes(title));
   const q = FIND.trim().toLowerCase();
   // Each section in its page's order, so the pages read top to bottom the same way every time.
@@ -2532,6 +2536,60 @@ function widgetsSection() {
     settingRow('Colour', 'For the date and time, today on the calendar and the timer.',
       h('div', { class: 'acc-row', role: 'radiogroup', 'aria-label': 'Widget colour' }, ...COLORS.map(([v, c, t]) =>
         h('button', { class: 'acc-sw', type: 'button', role: 'radio', 'aria-checked': String(w.color === v), title: t, style: { '--c': c }, onclick: () => setWidgets({ color: v }) })))));
+}
+
+// ---- Live wallpaper (Windows)
+const WALL_SCENES = [
+  ['moonroof', 'Moon roof', 'Your cat on a rooftop under a big moon, the city glowing below.', 'linear-gradient(160deg,#0b1430,#1d2340 55%,#3a2a3a)'],
+  ['fireflies', 'Firefly glade', 'Your cat asleep on a mossy rock, fireflies drifting in the moonlight.', 'linear-gradient(160deg,#03100c,#0d2a22 55%,#2f4a2a)'],
+];
+const WALL = { files: null, busy: '' };
+const wallNow = () => ({ on: false, source: 'scene:moonroof', quality: 'auto', pauseCovered: true, rain: true, ...(S.config.settings.wallpaper || {}) });
+const setWall = (p) => commitSettings({ wallpaper: { ...wallNow(), ...p } });
+async function wallFiles(force) {
+  if (WALL.files && !force) return WALL.files;
+  WALL.files = (await invoke('wallpaper_files').catch(() => null)) || [];
+  if (S.view === 'wallpaper') renderSettings();
+  return WALL.files;
+}
+function wallpaperSection() {
+  const w = wallNow();
+  if (PLAT() === 'mac') return h('section', { style: { gap: '0' } }, h('h2', { text: 'Live wallpaper', style: { marginBottom: '4px' } }), h('p', { class: 'hint', text: 'Live wallpapers are for Windows for now.' }));
+  if (!WALL.files) wallFiles();
+  const seg = (label, cur, opts, fn) => h('div', { class: 'seg soft', role: 'group', 'aria-label': label },
+    ...opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(cur === v), text: l, onclick: () => fn(v) })));
+  const pick = (source) => setWall({ source, on: true });
+  const card = (src, title, sub, img) => h('button', { class: `wall-card${w.source === src ? ' on' : ''}`, type: 'button', onclick: () => pick(src) },
+    h('span', { class: 'wall-thumb' }, h('img', { src: img, alt: '' })), h('b', { text: title }), h('span', { class: 'hint', text: sub }));
+  const mine = (WALL.files || []).map((f) => h('div', { class: `wall-file${w.source === `file:${f.name}` ? ' on' : ''}` },
+    h('button', { class: 'wall-file-main', type: 'button', onclick: () => pick(`file:${f.name}`) }, h('span', { class: 'ic', html: icon(f.video ? 'video' : 'image') }), h('span', { class: 'nm', text: f.name }), h('span', { class: 'hint', text: `${(f.bytes / 1048576).toFixed(1)} MB` })),
+    h('button', { class: 'tbtn', type: 'button', title: 'Remove', 'aria-label': `Remove ${f.name}`, html: icon('trash'), onclick: async () => { await invoke('wallpaper_remove', { name: f.name }).catch((e) => toast(String(e), { kind: 'warn' })); if (w.source === `file:${f.name}`) setWall({ source: 'scene:moonroof' }); wallFiles(true); } })));
+  const link = h('input', { class: 'field', type: 'url', placeholder: 'https://… a link straight to an .mp4 or .webm', style: { width: '380px', maxWidth: '100%' } });
+  const add = async (fn, label) => {
+    WALL.busy = label; renderSettings();
+    try { const name = await fn(); if (name) { await setWall({ source: `file:${name}`, on: true }); toast(`${name} is your wallpaper now.`); } }
+    catch (e) { toast(String(e), { kind: 'warn', ms: 8000 }); }
+    WALL.busy = ''; wallFiles(true);
+  };
+  return h('section', { style: { gap: '0' } }, h('h2', { text: 'Live wallpaper', style: { marginBottom: '4px' } }),
+    settingRow('Live wallpaper', 'Plays behind your desktop icons, where the wallpaper is. Turned off, your own wallpaper comes straight back.',
+      switchEl(w.on, 'Live wallpaper', () => setWall({ on: !w.on }))),
+    h('div', { class: 'wall-grid' }, ...WALL_SCENES.map(([id, t, sub]) => card(`scene:${id}`, t, sub, `assets/wall/${id}.jpg`))),
+    h('div', { class: 'setting', style: { display: 'block' } },
+      h('div', { class: 't1', text: 'Your videos and pictures', style: { marginBottom: '4px' } }),
+      h('div', { class: 't2', text: 'Any MP4, WebM or MOV video (it loops, without sound) or a picture. Lively’s gallery has lovely 4K cat ones: download one, then add it here.' }),
+      h('div', { class: 'wall-files' }, ...mine),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '10px', flexWrap: 'wrap' } },
+        h('button', { class: 'btn small strong', type: 'button', disabled: !!WALL.busy, html: `${icon('plus')}<span>${WALL.busy === 'file' ? 'Adding…' : 'Add a file'}</span>`, onclick: () => add(() => invoke('wallpaper_pick'), 'file') }),
+        h('button', { class: 'btn small', type: 'button', html: `${icon('link')}<span>Lively’s gallery</span>`, onclick: () => invoke('open_link', { url: 'https://www.livelywallpaper.app/live-wallpapers/4/' }).catch(() => {}) }),
+        h('button', { class: 'btn small', type: 'button', html: `${icon('folder')}<span>Open the folder</span>`, onclick: () => invoke('wallpaper_open_folder').catch(() => {}) })),
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, link,
+        h('button', { class: 'btn small', type: 'button', disabled: !!WALL.busy, text: WALL.busy === 'link' ? 'Downloading…' : 'Download', onclick: () => link.value.trim() && add(() => invoke('wallpaper_download', { url: link.value.trim() }), 'link') }))),
+    settingRow('Sharpness', 'For Cat Key’s 3D scenes. Sharper looks finer and works the graphics card a little harder.',
+      seg('Sharpness', w.quality, [['high', 'Sharp'], ['auto', 'Balanced'], ['low', 'Light']], (v) => setWall({ quality: v }))),
+    settingRow('Rain', 'Rain falls in the scenes that have it (Moon roof).', switchEl(w.rain !== false, 'Rain', () => setWall({ rain: w.rain === false }))),
+    settingRow('Pause behind full windows', 'While a window is maximized or a game fills the screen, the wallpaper stops, so it never takes the graphics card from you.',
+      switchEl(w.pauseCovered !== false, 'Pause behind full windows', () => setWall({ pauseCovered: w.pauseCovered === false }))));
 }
 
 // ---- Ambience: the purr, rain, a storm, a fire, wind, waves and a summer night

@@ -151,6 +151,9 @@ pub struct Settings {
     /// timer and a to-do list (Windows).
     #[serde(default)]
     pub widgets: WidgetSettings,
+    /// A live wallpaper behind the desktop icons (Windows).
+    #[serde(default)]
+    pub wallpaper: WallpaperSettings,
     /// A little cat sound on every key, and soft sounds for copy, paste and friends.
     #[serde(default)]
     pub key_sounds: KeySounds,
@@ -257,6 +260,39 @@ fn default_pointer() -> u32 {
 impl Default for PawSettings {
     fn default() -> Self {
         Self { on: true, cursor: false, style: 9, colors: Vec::new() }
+    }
+}
+
+/// A live wallpaper: one of Cat Key's own scenes ("scene:<id>") or a video or picture of yours
+/// in the wallpapers folder ("file:<name>").
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct WallpaperSettings {
+    #[serde(default)]
+    pub on: bool,
+    #[serde(default = "wall_source")]
+    pub source: String,
+    /// "high", "auto" or "low": how sharp the 3D scenes are drawn.
+    #[serde(default = "wall_quality")]
+    pub quality: String,
+    /// Pause while a window is maximized or a game fills the screen.
+    #[serde(default = "yes")]
+    pub pause_covered: bool,
+    /// Rain over the 3D scenes that have it.
+    #[serde(default = "yes")]
+    pub rain: bool,
+}
+
+fn wall_source() -> String {
+    "scene:moonroof".into()
+}
+fn wall_quality() -> String {
+    "auto".into()
+}
+
+impl Default for WallpaperSettings {
+    fn default() -> Self {
+        Self { on: false, source: wall_source(), quality: wall_quality(), pause_covered: true, rain: true }
     }
 }
 
@@ -641,6 +677,7 @@ impl Default for Settings {
             ambience: AmbienceSettings::default(),
             app_dock: AppDockSettings::default(),
             widgets: WidgetSettings::default(),
+            wallpaper: WallpaperSettings::default(),
         }
     }
 }

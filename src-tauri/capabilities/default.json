@@ -17,7 +17,8 @@
     "glass-*",
     "island",
     "appdock",
-    "widgets"
+    "widgets",
+    "wallpaper"
   ],
   "permissions": [
     "core:default",
