@@ -3,7 +3,7 @@
 // Motion and sound each have a switch (Cat Dock → Focus). The window lets every click through.
 import { Mascot } from './mascot.js';
 import { applyVars } from './theme.js';
-import { sounds, setSoundsEnabled, setSoundParts } from './sound.js';
+import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
 const T = window.__TAURI__;
 const root = document.getElementById('walk');
 const PAW = '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="6.5" cy="10.5" r="2.2"/><circle cx="10" cy="7" r="2.2"/><circle cx="14" cy="7" r="2.2"/><circle cx="17.5" cy="10.5" r="2.2"/></svg>';
@@ -21,6 +21,7 @@ function dress(p) {
   clearTimeout(cleanup);
   setSoundsEnabled(u.sounds !== false && p.sound !== false);
   setSoundParts(u.soundParts || {});
+  setSoundVolume(u.soundVolume ?? 25);
   return u;
 }
 

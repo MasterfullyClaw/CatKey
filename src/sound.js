@@ -6,6 +6,13 @@
 let ctx = null;
 let out = null;
 let enabled = true;
+/** Settings → Sounds → Volume, 0–1. 0.5 is as loud as the sounds are made; 0.25 (the default) keeps them subtle. */
+let volume = 0.25;
+const outGain = () => 0.9 * Math.pow(volume * 2, 0.8);
+export function setSoundVolume(v) {
+  volume = Math.max(0, Math.min(100, Number.isFinite(+v) ? +v : 25)) / 100;
+  if (out) out.gain.value = outGain();
+}
 let noiseBuf = null;
 let purrBuf = null;
 let lastVoice = 0;
@@ -37,7 +44,7 @@ function audio() {
       comp.threshold.value = -18;
       comp.ratio.value = 4;
       out = ctx.createGain();
-      out.gain.value = 0.9;
+      out.gain.value = outGain();
       out.connect(comp).connect(ctx.destination);
       loadSamples();
     } catch {
@@ -284,6 +291,25 @@ export function clickSound() {
 }
 
 export const sounds = {
+  /** The Cat Island: opening (a soft tap, and now and then a tiny prr), a tab, a sound picked. */
+  islandOpen() {
+    if (soundOn('ui')) tap(0.03);
+    const now = performance.now();
+    if (soundOn('cat') && now - lastVoice > 4000 && Math.random() < 0.35) { lastVoice = now; VOICES.mrrp(0.28, 0.03); }
+  },
+  islandTab() {
+    if (soundOn('ui')) tap(0.025);
+  },
+  islandNote() {
+    if (soundOn('tools')) tap(0.03);
+  },
+  ambienceOn() {
+    if (soundOn('ui')) tap(0.03);
+    if (soundOn('cat')) VOICES.chirp(0.32, 0.02);
+  },
+  ambienceOff() {
+    if (soundOn('ui')) tap(0.025);
+  },
   on() {
     if (soundOn('ui')) tap(0.05);
     if (soundOn('cat')) VOICES.chirp(0.9, 0.03);

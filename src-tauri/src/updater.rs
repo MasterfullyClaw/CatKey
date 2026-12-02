@@ -16,6 +16,14 @@ use tauri::{AppHandle, Emitter, Manager};
 
 const REPO: &str = "MasterfullyClaw/CatKey";
 static BUSY: AtomicBool = AtomicBool::new(false);
+/// Set when Cat Key's window is opened again: look soon, if it's been a while.
+static NUDGE: AtomicBool = AtomicBool::new(false);
+
+/// Cat Key's window was opened again (from the tray, the Start menu or a second launch):
+/// the background loop looks for a new version if it hasn't in the last half hour.
+pub fn nudge() {
+    NUDGE.store(true, Ordering::SeqCst);
+}
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
@@ -271,8 +279,18 @@ pub fn start_background(app: AppHandle) {
                 Ok(_) => {}
                 Err(e) => crate::log(&format!("update check: {e}")),
             }
-            // Look again in three hours, so a new version arrives the same day.
-            std::thread::sleep(Duration::from_secs(3 * 60 * 60));
+            // Look again in three hours, so a new version arrives the same day. The clock on
+            // the wall decides (not the time this thread slept), so a computer that wakes up
+            // from sleep looks right away, and so does opening Cat Key's window again.
+            let last = std::time::SystemTime::now();
+            NUDGE.store(false, Ordering::SeqCst);
+            loop {
+                std::thread::sleep(Duration::from_secs(60));
+                let since = last.elapsed().unwrap_or_default();
+                if since >= Duration::from_secs(3 * 60 * 60) || (NUDGE.swap(false, Ordering::SeqCst) && since >= Duration::from_secs(30 * 60)) {
+                    break;
+                }
+            }
         }
     });
 }

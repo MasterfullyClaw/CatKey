@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 /// 2 = 1.0.2: Alt+T (new tab) joined the starter set; user templates.
 /// 3 = 1.2.0: cat sounds are on by default.
-pub const CONFIG_VERSION: u32 = 7;
+pub const CONFIG_VERSION: u32 = 8;
 
 fn yes() -> bool {
     true
@@ -24,6 +24,10 @@ fn default_skin() -> String {
 fn default_cat_name() -> String {
     "Mochi".into()
 }
+fn default_sound_volume() -> u32 {
+    25
+}
+
 fn default_purr_volume() -> u32 {
     45
 }
@@ -84,6 +88,10 @@ pub struct Settings {
     pub cat_name: String,
     #[serde(default = "yes")]
     pub sounds: bool,
+    /// How loud every Cat Key sound is, 0–100 (clicks, the cat, tips, the island and the
+    /// keyboard; ambience has its own). 25 keeps them subtle; 50 is as loud as they're made.
+    #[serde(default = "default_sound_volume")]
+    pub sound_volume: u32,
     /// Optional global shortcut that pauses/resumes every remap.
     #[serde(default)]
     pub pause_hotkey: Option<Shortcut>,
@@ -133,6 +141,9 @@ pub struct Settings {
     /// The Cat Island at the top of the screen.
     #[serde(default)]
     pub island: IslandSettings,
+    /// Rain, a storm, a fire, wind, waves and a summer night, mixed with the purr.
+    #[serde(default)]
+    pub ambience: AmbienceSettings,
     /// A little cat sound on every key, and soft sounds for copy, paste and friends.
     #[serde(default)]
     pub key_sounds: KeySounds,
@@ -188,9 +199,16 @@ pub struct SwitcherSettings {
     /// How long it rests there first, in milliseconds.
     #[serde(default = "default_switch_delay")]
     pub delay_ms: u32,
-    /// A little cat bow peeks out at the spot, so you can see where it is: hover it to open.
+    /// A bit of cat peeks in at the spot, so you can see where it is: hover it to open.
     #[serde(default = "yes")]
     pub bow: bool,
+    /// Which bit: "paw" (the palm and its toe beans) or "tail" (the cat's back and tail).
+    #[serde(default = "default_peek")]
+    pub peek: String,
+}
+
+fn default_peek() -> String {
+    "paw".into()
 }
 
 fn default_spot() -> String {
@@ -202,7 +220,7 @@ fn default_switch_delay() -> u32 {
 
 impl Default for SwitcherSettings {
     fn default() -> Self {
-        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay(), bow: true }
+        SwitcherSettings { on: false, spot: default_spot(), delay_ms: default_switch_delay(), bow: true, peek: default_peek() }
     }
 }
 
@@ -232,6 +250,38 @@ fn default_pointer() -> u32 {
 impl Default for PawSettings {
     fn default() -> Self {
         Self { on: true, cursor: false, style: 9, colors: Vec::new() }
+    }
+}
+
+/// Ambience: how loud each sound is in your mix (0–100), and the mix as a whole. The
+/// purr's own level is `purr_volume`. What's playing isn't saved: nothing starts by itself.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AmbienceSettings {
+    #[serde(default = "ambience_volume")]
+    pub volume: u32,
+    #[serde(default = "ambience_levels")]
+    pub levels: std::collections::BTreeMap<String, u32>,
+}
+
+fn ambience_volume() -> u32 {
+    80
+}
+
+fn ambience_levels() -> std::collections::BTreeMap<String, u32> {
+    [("rain", 55), ("storm", 50), ("fire", 55), ("wind", 40), ("waves", 50), ("night", 50)].into_iter().map(|(k, v)| (k.to_string(), v)).collect()
+}
+
+impl Default for AmbienceSettings {
+    fn default() -> Self {
+        Self { volume: ambience_volume(), levels: ambience_levels() }
+    }
+}
+
+impl AmbienceSettings {
+    /// The level of one sound, with the default for any that's missing.
+    pub fn level(&self, id: &str) -> u32 {
+        self.levels.get(id).copied().or_else(|| ambience_levels().get(id).copied()).unwrap_or(50).min(100)
     }
 }
 
@@ -310,8 +360,8 @@ impl Default for LookSettings {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct DockSettings {
-    /// Show the cat ball on the screen edge. On from the start: it's the cat's home.
-    #[serde(default = "yes")]
+    /// Show the old cat ball on the screen edge. Off: the Cat Island does all it did.
+    #[serde(default)]
     pub on: bool,
     /// "right" or "left".
     #[serde(default = "right_edge")]
@@ -391,7 +441,7 @@ fn dock_y() -> f64 {
 
 impl Default for DockSettings {
     fn default() -> Self {
-        DockSettings { on: true, edge: right_edge(), y: dock_y(), clipboard: true, keep_clips: false, vitals: true, end: TimerEnd::default() }
+        DockSettings { on: false, edge: right_edge(), y: dock_y(), clipboard: true, keep_clips: false, vitals: true, end: TimerEnd::default() }
     }
 }
 
@@ -463,6 +513,7 @@ impl Default for Settings {
             skin: default_skin(),
             cat_name: default_cat_name(),
             sounds: true,
+            sound_volume: default_sound_volume(),
             pause_hotkey: None,
             excluded_apps: Vec::new(),
             hide_powertoys_tip: false,
@@ -481,6 +532,7 @@ impl Default for Settings {
             switcher: SwitcherSettings::default(),
             look: LookSettings::default(),
             island: IslandSettings::default(),
+            ambience: AmbienceSettings::default(),
         }
     }
 }
@@ -817,7 +869,11 @@ impl Config {
                 self.settings.paws.style = 9;
             }
             self.settings.paws.on = true;
-            self.settings.dock.on = true;
+            changed = true;
+        }
+        if self.version < 8 {
+            // 2.3: the Cat Island does everything the ball did, so the ball retires.
+            self.settings.dock.on = false;
             changed = true;
         }
         changed
@@ -1146,7 +1202,7 @@ mod tests {
         assert_eq!(cfg.settings.look.accent, "cat");
         assert!(cfg.settings.paws.on);
         // Turned off after that, they stay off.
-        let mut cfg: Config = serde_json::from_str(r#"{"version":7,"settings":{"paws":{"on":false},"look":{"surface":"light"}}}"#).unwrap();
+        let mut cfg: Config = serde_json::from_str(r#"{"version":8,"settings":{"paws":{"on":false},"look":{"surface":"light"}}}"#).unwrap();
         assert!(!cfg.migrate());
         assert!(!cfg.settings.paws.on);
         assert_eq!(cfg.settings.look.surface, "light");
@@ -1162,7 +1218,7 @@ mod tests {
         assert_eq!(cfg.settings.island.style, "notch");
         assert!(cfg.settings.island.slim);
         assert_eq!(cfg.settings.paws.style, 9);
-        assert!(cfg.settings.paws.on && cfg.settings.dock.on);
+        assert!(cfg.settings.paws.on);
         // A pointer picked before stays.
         let mut cfg: Config = serde_json::from_str(r#"{"version":6,"settings":{"paws":{"style":5}}}"#).unwrap();
         cfg.migrate();
@@ -1171,18 +1227,21 @@ mod tests {
     }
 
     #[test]
-    fn dock_comes_on_once() {
-        // A setup from before 1.10.1 that never switched the Dock on gets it.
-        let mut cfg: Config = serde_json::from_str(r#"{"version":3,"settings":{"dock":{"on":false}}}"#).unwrap();
-        assert!(cfg.migrate());
-        cfg.normalize();
-        assert!(cfg.settings.dock.on);
-        // Switched off after that, it stays off.
-        let mut cfg: Config = serde_json::from_str(r#"{"version":7,"settings":{"dock":{"on":false}}}"#).unwrap();
+    fn the_ball_retires_in_two_point_three() {
+        // Whatever it was before, the old Dock ball is off after 2.3: the Cat Island does it all.
+        for v in [3, 6, 7] {
+            let mut cfg: Config = serde_json::from_str(&format!(r#"{{"version":{v},"settings":{{"dock":{{"on":true,"clipboard":true}}}}}}"#)).unwrap();
+            assert!(cfg.migrate());
+            cfg.normalize();
+            assert!(!cfg.settings.dock.on, "from version {v}");
+            assert!(cfg.settings.dock.clipboard, "the copies stay kept");
+        }
+        // Turned back on after that, it stays on.
+        let mut cfg: Config = serde_json::from_str(r#"{"version":8,"settings":{"dock":{"on":true}}}"#).unwrap();
         assert!(!cfg.migrate());
-        assert!(!cfg.settings.dock.on);
-        // A brand-new setup has it on.
-        assert!(Config::default().settings.dock.on);
+        assert!(cfg.settings.dock.on);
+        assert!(!Config::default().settings.dock.on);
+        assert_eq!(Config::default().settings.sound_volume, 25);
     }
 
     #[test]

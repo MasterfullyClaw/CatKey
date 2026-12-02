@@ -2,7 +2,7 @@
 // on one picks it (a little ring fills first), a click picks it at once, Esc closes.
 import { Mascot } from './mascot.js';
 import { applyVars } from './theme.js';
-import { sounds, setSoundsEnabled, setSoundParts } from './sound.js';
+import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
 
 const T = window.__TAURI__;
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : (window.__mock ? window.__mock(cmd, args) : Promise.resolve(null)));
@@ -32,6 +32,7 @@ function dress() {
   cat.setLook(u.look || { skin: 'mochi', gear: [] });
   setSoundsEnabled(u.sounds !== false);
   setSoundParts(u.soundParts || {});
+  setSoundVolume(u.soundVolume ?? 25);
 }
 window.addEventListener('storage', (e) => { if (e.key === 'catkey.ui.now') dress(); });
 

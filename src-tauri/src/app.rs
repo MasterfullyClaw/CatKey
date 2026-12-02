@@ -168,13 +168,8 @@ pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
     crate::switcher::set_settings(&awake.switcher);
     // The island isn't a keyboard thing: it stays while the cat naps (music, the shelf).
     crate::island::set_settings(&cfg.settings.island);
-    crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds);
-    if old.settings.purr_volume != cfg.settings.purr_volume {
-        crate::purr::set_volume_only(cfg.settings.purr_volume);
-        if crate::purr::is_on() {
-            crate::purr::set(true, None);
-        }
-    }
+    crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds, cfg.settings.sound_volume);
+    crate::ambience::configure(&cfg.settings.ambience, cfg.settings.purr_volume);
     if old.settings.launch_at_startup != cfg.settings.launch_at_startup
         || old.settings.admin_mode != cfg.settings.admin_mode
     {
@@ -256,6 +251,7 @@ pub fn startup_status(settings: &Settings) -> &'static str {
 static CREATING: AtomicBool = AtomicBool::new(false);
 
 pub fn show_main(app: &AppHandle) {
+    crate::updater::nudge();
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -318,6 +314,8 @@ fn cat_tool(app: &AppHandle, tool: &str) {
     match tool.trim().trim_end_matches('/').to_lowercase().as_str() {
         "switch" | "switcher" => crate::switcher::from_shortcut(),
         "catgpt" => crate::catgpt::from_shortcut(""),
+        "island" => crate::island::open_from_shortcut(""),
+        t if t.starts_with("island/") => crate::island::open_from_shortcut(&t[7..]),
         t if t.starts_with("catgpt/") => crate::catgpt::from_shortcut(&t[7..]),
         "window" | "open" | "" => show_main(app),
         other => crate::log(&format!("no Cat Key tool called {other}")),
@@ -427,8 +425,8 @@ pub fn run(args: Vec<String>) {
         coach_settings.paws.on = false;
         coach_settings.switcher.on = false;
     }
-    crate::purr::set_volume_only(cfg.settings.purr_volume);
-    crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds);
+    crate::ambience::configure(&cfg.settings.ambience, cfg.settings.purr_volume);
+    crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds, cfg.settings.sound_volume);
     let state = AppState {
         stats: Mutex::new(load_stats(&dir)),
         dir,
@@ -520,6 +518,13 @@ pub fn run(args: Vec<String>) {
             crate::dock::dock_info,
             crate::island::island_info,
             crate::island::island_slim,
+            crate::island::island_vitals,
+            crate::island::island_catgpt,
+            crate::island::island_open_catgpt,
+            crate::ambience::ambience_state,
+            crate::ambience::ambience_set,
+            crate::ambience::ambience_volume,
+            crate::ambience::ambience_stop,
             crate::island::island_open_settings,
             crate::media::media_now,
             crate::media::media_do,
@@ -602,6 +607,7 @@ pub fn run(args: Vec<String>) {
             crate::dock::start(&handle, handle.state::<AppState>().dir.clone(), &dock_settings);
             crate::paws::start(&handle, &coach_settings.paws);
             crate::switcher::start(&handle, &coach_settings.switcher);
+            crate::ambience::start(&handle);
             crate::island::start(&handle, &settings.island);
             if !cfg!(debug_assertions) {
                 crate::updater::start_background(handle.clone());
@@ -703,7 +709,7 @@ pub fn run(args: Vec<String>) {
             hook::send(hook::Cmd::Quit);
             save_stats(app);
             crate::coach::flush(true);
-            crate::purr::set(false, None);
+            crate::ambience::stop_all();
             std::thread::sleep(Duration::from_millis(60));
         }
         // Mac: clicking Cat Key in the Dock brings the window back.

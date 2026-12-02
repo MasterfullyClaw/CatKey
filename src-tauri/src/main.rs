@@ -10,6 +10,8 @@ mod catgpt;
 mod commands;
 mod dock;
 mod keysound;
+mod purr;
+mod ambience;
 mod updater;
 #[cfg(windows)]
 mod dock_drop;
@@ -35,8 +37,6 @@ mod coach;
 #[cfg(windows)]
 mod hook;
 #[cfg(windows)]
-mod purr;
-#[cfg(windows)]
 mod win;
 #[cfg(windows)]
 #[path = "cg_win.rs"]
@@ -48,9 +48,6 @@ mod coach;
 #[cfg(target_os = "macos")]
 #[path = "mac_hook.rs"]
 mod hook;
-#[cfg(target_os = "macos")]
-#[path = "mac_purr.rs"]
-mod purr;
 #[cfg(target_os = "macos")]
 #[path = "macos.rs"]
 mod win;

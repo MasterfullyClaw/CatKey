@@ -1344,7 +1344,7 @@ body, .ck { font-family: var(--sans); }
 .ck:not(.surf-light) .btn.primary { background: var(--ac); color: var(--aci); border-color: transparent; box-shadow: 0 8px 28px -12px var(--glow); }
 .ck:not(.surf-light) .titlebar { background: var(--bg); }
 .titlebar .brand { font-family: var(--sans); font-weight: 650; letter-spacing: -.01em; }
-.titlebar .brand::after { content: '2.0'; font: 500 11px var(--mono); color: var(--mu); margin-left: 2px; letter-spacing: .02em; }
+.titlebar .brand::after { content: attr(data-ver); font: 500 11px var(--mono); color: var(--mu); margin-left: 2px; letter-spacing: .02em; }
 
 /* the sidebar */
 .side { width: 236px; gap: 1px; padding: 14px 10px 12px; background: var(--bg); }
@@ -1439,3 +1439,12 @@ body, .ck { font-family: var(--sans); }
 /* calm motion: everything fades instead of bouncing */
 .ck.calm *, .ck.calm *::before, .ck.calm *::after { transition-timing-function: ease !important; }
 .ck.calm .btn:active { transform: none; }
+
+/* ambience: one row per sound, with its icon lighting up while it plays */
+.amb-row .amb-ic { flex: none; width: 38px; height: 38px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--s2); color: var(--mu); transition: background .2s, color .2s, box-shadow .2s; }
+.amb-row .amb-ic svg { width: 20px; height: 20px; }
+.amb-row.on .amb-ic { background: var(--acs); color: var(--ac); box-shadow: 0 0 18px -6px var(--glow); }
+.amb-ctl { display: flex; align-items: center; gap: 14px; flex: none; }
+.amb-ctl .range { width: 130px; }
+/* sidebar labels stay on one line */
+.side-item .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

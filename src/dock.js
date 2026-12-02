@@ -4,7 +4,7 @@
 
 import { Mascot } from './mascot.js';
 import { applyVars } from './theme.js';
-import { sounds, setSoundsEnabled, setSoundParts } from './sound.js';
+import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
 const T = window.__TAURI__;
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : (window.__dockMock?.(cmd, args) ?? Promise.resolve(null)));
 const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : window.__dockListen?.(ev, fn));
@@ -67,6 +67,7 @@ function applyUi() {
   $('#dock-name').textContent = D.name;
   setSoundsEnabled(u.sounds !== false);
   setSoundParts(u.soundParts || {});
+  setSoundVolume(u.soundVolume ?? 25);
   // the paws that reach out to catch things wear the cat's colours
   const css = getComputedStyle(ballCat.svg);
   for (const v of ['--mk-fur', '--mk-line']) $('#ball').style.setProperty(v, css.getPropertyValue(v));

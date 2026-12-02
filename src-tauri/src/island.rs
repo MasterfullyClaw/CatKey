@@ -22,6 +22,20 @@ static HIDDEN: AtomicBool = AtomicBool::new(false);
 static WATCHING: AtomicBool = AtomicBool::new(false);
 /// A maximized window is in front on the main screen: the island slims to a strip.
 static SLIM: AtomicBool = AtomicBool::new(false);
+/// The island's computer card is open: read the graphics too (a little more work).
+static VITALS: AtomicBool = AtomicBool::new(false);
+/// A capture from the island's CatGPT card is under way: the watch leaves the window alone.
+static CAPTURE: AtomicBool = AtomicBool::new(false);
+
+pub fn vitals_wanted() -> bool {
+    VITALS.load(Ordering::Relaxed)
+}
+
+/// The island's computer card opened or closed.
+#[tauri::command]
+pub fn island_vitals(open: bool) {
+    VITALS.store(open, Ordering::Relaxed);
+}
 
 pub fn start(app: &AppHandle, s: &IslandSettings) {
     *APP.lock().unwrap() = Some(app.clone());
@@ -148,13 +162,16 @@ fn watch() {
         std::thread::sleep(Duration::from_millis(900));
         let Some(app) = app_handle() else { continue };
         let s = settings();
-        if !s.on {
+        if !s.on || CAPTURE.load(Ordering::SeqCst) {
             continue;
         }
         #[cfg(windows)]
         let full = s.hide_fullscreen && unsafe { crate::coach::full_screen_app() };
         #[cfg(not(windows))]
         let full = false;
+        // CatGPT's canvas covers the screen: the island waits behind it.
+        let canvas = app.get_webview_window("canvas").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
+        let full = full || canvas;
         #[cfg(windows)]
         let slim = s.slim && !full && unsafe { maximized_in_front() };
         #[cfg(not(windows))]
@@ -200,6 +217,54 @@ unsafe fn maximized_in_front() -> bool {
 #[tauri::command]
 pub fn island_slim() -> bool {
     SLIM.load(Ordering::SeqCst)
+}
+
+/// The island's CatGPT card: a screenshot or the canvas with the island out of the picture,
+/// or a recording started or stopped.
+#[tauri::command]
+pub async fn island_catgpt(app: AppHandle, what: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let w = app.get_webview_window("island");
+        let step_aside = what == "shot" || what == "draw";
+        CAPTURE.store(true, Ordering::SeqCst);
+        if step_aside {
+            if let Some(w) = &w {
+                HIDDEN.store(true, Ordering::SeqCst);
+                crate::shape::hide(w);
+            }
+            std::thread::sleep(Duration::from_millis(220));
+        }
+        let r = crate::catgpt::from_island(&what);
+        CAPTURE.store(false, Ordering::SeqCst);
+        // The canvas brings the island back when it closes (the watch above); a screenshot now.
+        if step_aside && (what == "shot" || r.is_err()) {
+            HIDDEN.store(false, Ordering::SeqCst);
+            if let Some(w) = &w {
+                place(w);
+                reveal(w);
+            }
+        }
+        r
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The island's CatGPT card: "Open the basket" shows CatGPT in Cat Key's window.
+#[tauri::command]
+pub fn island_open_catgpt(app: AppHandle) {
+    crate::app::show_main(&app);
+    let _ = app.emit_to("main", "ck://catgpt-open", ());
+}
+
+/// A shortcut opened the island (on a card, if one is named: "music", "amb", "shelf",
+/// "clips", "timer", "ai"). Pressed again, it closes.
+pub fn open_from_shortcut(tab: &str) {
+    let Some(app) = app_handle() else { return };
+    if !settings().on || HIDDEN.load(Ordering::SeqCst) {
+        return;
+    }
+    let _ = app.emit_to("island", "ck://island-open", tab.to_string());
 }
 
 /// The island's page asks for its settings when it loads.

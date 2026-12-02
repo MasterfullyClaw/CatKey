@@ -672,7 +672,8 @@ pub fn clip_pause(paused: bool) {
     emit("ck://dock-clips-paused", paused);
 }
 
-/// Watches the clipboard (only while the Dock keeps a history), full-screen apps and the vitals.
+/// Watches the clipboard (while the Cat Island or the old Dock ball keeps a history), full-screen
+/// apps and how hard the computer works.
 fn watch() {
     let mut tick: u64 = 0;
     let mut vitals = crate::vitals::Sampler::new();
@@ -684,7 +685,10 @@ fn watch() {
         else {
             continue;
         };
-        if !on {
+        // The island shows the shelf, the copies and the computer's vitals now; the ball is
+        // only there for anyone who turns it back on.
+        let island = crate::island::settings().on;
+        if !on && !island {
             continue;
         }
         if history && !paused {
@@ -718,7 +722,7 @@ fn watch() {
         #[cfg(windows)]
         if tick % 2 == 0 {
             let full = unsafe { crate::coach::full_screen_app() };
-            if full != hidden && !open {
+            if on && full != hidden && !open {
                 with(|d| d.hidden = full);
                 if let Some(w) = app_handle().and_then(|a| a.get_webview_window("dock")) {
                     let _ = if full { w.hide() } else { w.show() };
@@ -729,7 +733,7 @@ fn watch() {
         let _ = hidden;
         // How hard the computer works: every 2 s, light enough to never show up in it.
         if show_vitals && tick % 4 == 0 {
-            let v = vitals.sample(open);
+            let v = vitals.sample(open || crate::island::vitals_wanted());
             if tick == 8 {
                 crate::log(&format!("dock: vitals {v:?}"));
             }

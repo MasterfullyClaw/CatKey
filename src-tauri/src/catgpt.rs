@@ -657,6 +657,27 @@ pub fn from_shortcut(what: &str) {
     }
 }
 
+/// From the Cat Island's CatGPT card (the island has already stepped out of the picture):
+/// "shot" takes a screenshot, "draw" opens the canvas, "record" starts or stops a recording.
+pub fn from_island(what: &str) -> Result<(), String> {
+    match what {
+        "shot" => shot_blocking().map(|_| notify("Screenshot in the basket.")),
+        "draw" => {
+            remember_front();
+            canvas_open(false)
+        }
+        "record" => {
+            let on = RECORDING.lock().map(|r| r.is_some()).unwrap_or(false);
+            if on {
+                record_stop().map(|_| ())
+            } else {
+                record_start()
+            }
+        }
+        other => Err(format!("CatGPT can't do “{other}” from the island.")),
+    }
+}
+
 /// A short message from CatGPT (shown by the main window or the wheel).
 fn notify(text: &str) {
     if let Some(a) = app() {
@@ -1164,7 +1185,7 @@ pub fn ci_test() {
     // 2.1: the Cat Island sits at the top centre, clipped to itself; the music card reads Windows' media list.
     crate::log(&format!("catgpt: island shown {} music {}", vis("island"), crate::media::media_now().map(|m| m.title).unwrap_or_else(|| "none".into())));
     ci_picture("island");
-    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true });
+    crate::switcher::set_settings(&catkey_core::config::SwitcherSettings { on: true, spot: "top-left".into(), delay_ms: 150, bow: true, peek: "paw".into() });
     std::thread::sleep(Duration::from_secs(3));
     crate::log(&format!("catgpt: bow shown {}", vis("bow")));
     ci_picture("bow");

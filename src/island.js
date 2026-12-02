@@ -5,6 +5,8 @@
 // the music and runs the shelf; this page draws it all in the app's accent colour.
 
 import { autoShape } from './shape.js';
+import { furOf, lum } from './fur.js';
+import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
 
 const T = window.__TAURI__;
 const MOCK = !T;
@@ -30,6 +32,21 @@ const I = {
   pin: '<path d="M9 4h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 15v6"/>',
   paw: '<ellipse cx="12" cy="16" rx="4.6" ry="3.8"/><circle cx="6.6" cy="10.6" r="2.1"/><circle cx="10" cy="7.2" r="2.1"/><circle cx="14" cy="7.2" r="2.1"/><circle cx="17.4" cy="10.6" r="2.1"/>',
   down: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+  rain: '<path d="M7 14.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 7.1a3.7 3.7 0 0 1 .3 7.4z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/>',
+  storm: '<path d="M7 14.5a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 7.1a3.7 3.7 0 0 1 .3 7.4"/><path d="M12.5 12.5 10 17h3.5L11 21.5"/>',
+  fire: '<path d="M12 3c.6 3 4.5 5 4.5 9.5a4.5 4.5 0 0 1-9 0c0-2.2 1.1-3.6 2.2-4.6.1 1.8.9 3 2 3.1-.4-3.2-.6-5.6.3-8z"/>',
+  wind: '<path d="M3 8.5h10.5a2.75 2.75 0 1 0-2.6-3.6M3 12.5h15a3 3 0 1 1-2.8 4M3 16.5h7"/>',
+  waves: '<path d="M2.5 10c1.6-1.8 3.2-1.8 4.75 0s3.15 1.8 4.75 0 3.2-1.8 4.75 0 3.15 1.8 4.75 0M2.5 15.5c1.6-1.8 3.2-1.8 4.75 0s3.15 1.8 4.75 0 3.2-1.8 4.75 0 3.15 1.8 4.75 0"/>',
+  night: '<path d="M19.5 14.6A7.6 7.6 0 1 1 9.4 4.5a6.1 6.1 0 0 0 10.1 10.1z"/><path d="M17 3.5v3M15.5 5h3"/>',
+  vol: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  sparkle: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  camera: '<path d="M4 8.5A2 2 0 0 1 6 6.5h2l1.5-2h5L16 6.5h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/>',
+  pen: '<path d="M4 20l4.2-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.2 16 4 20z"/><path d="M13.8 7.4l2.8 2.8"/>',
+  rec: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/>',
+  stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/>',
+  files: '<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M12 11.5v6M9 14.5h6"/>',
+  send: '<path d="M4.5 12 20 4.5 15.5 20l-3.2-6.3z"/><path d="M12.3 13.7 20 4.5"/>',
+  chip: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/><path d="M9.5 3.5v3M14.5 3.5v3M9.5 17.5v3M14.5 17.5v3M3.5 9.5h3M3.5 14.5h3M17.5 9.5h3M17.5 14.5h3"/><rect x="10" y="10" width="4" height="4" rx=".8"/>',
 };
 const FILLED = new Set(['play', 'pause', 'next', 'prev', 'paw']);
 const icon = (n) => `<svg class="i${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -51,7 +68,7 @@ function h(tag, props, ...kids) {
 
 const S = {
   settings: { on: true, style: 'notch', music: true, ears: true, opensOn: 'last', slim: true },
-  open: false, tab: 'music', media: null, items: [], clips: [], timer: null,
+  open: false, tab: 'music', media: null, items: [], clips: [], timer: null, amb: null, ai: null, vitals: null, hover: false,
   note: null, noteUntil: 0, drag: false, calm: false,
 };
 try { S.tab = localStorage.getItem('catkey.island.tab') || 'music'; } catch { /* first time */ }
@@ -65,6 +82,16 @@ function dress() {
   for (const k of ['--ac', '--act', '--acs', '--glow']) if (v[k]) document.documentElement.style.setProperty(k, v[k]);
   S.calm = !!u.calm;
   document.documentElement.classList.toggle('calm', S.calm);
+  // The paws over the island's edge wear the cat's fur and toe beans.
+  const f = furOf(u);
+  const root = document.documentElement.style;
+  root.setProperty('--fur', f.fur);
+  root.setProperty('--furline', lum(f.fur) < 0.05 ? 'rgba(255,255,255,.3)' : f.line);
+  root.setProperty('--bean', f.bean);
+  root.setProperty('--stripes', f.stripes ? '.5' : '0');
+  setSoundsEnabled(u.sounds !== false);
+  setSoundParts(u.soundParts || {});
+  setSoundVolume(u.soundVolume ?? 25);
 }
 dress();
 window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.now') dress(); });
@@ -73,29 +100,57 @@ window.addEventListener('storage', (e) => { if (!e.key || e.key === 'catkey.ui.n
 
 let openTimer = 0;
 let closeTimer = 0;
-function setOpen(open) {
+function setOpen(open, keepTab = false) {
   clearTimeout(openTimer);
   clearTimeout(closeTimer);
   if (S.open === open) return;
   S.open = open;
-  if (open && S.settings.opensOn === 'music' && S.settings.music) S.tab = 'music';
+  if (open && !keepTab && S.settings.opensOn === 'music' && S.settings.music) S.tab = 'music';
   if (open && S.tab === 'music' && !S.settings.music) S.tab = 'shelf';
   isl.classList.toggle('open', open);
-  if (open) { renderCard(); waveLoop(); }
+  if (open) { renderCard(); waveLoop(); flick('both'); sounds.islandOpen(); }
+  invoke('island_vitals', { open: open && S.tab === 'pc' }).catch(() => {});
   shape.now(1100);
 }
+
+// A shortcut opened the island (on a card, if it named one). Pressed again, it closes. Opened
+// that way, it closes by itself after a while unless the pointer comes to it.
+const TAB_IDS = { music: 'music', amb: 'amb', ambience: 'amb', shelf: 'shelf', clips: 'clips', copies: 'clips', timer: 'timer', ai: 'ai', catgpt: 'ai', pc: 'pc', computer: 'pc' };
+function openFromKeys(which) {
+  const tab = TAB_IDS[String(which || '').toLowerCase()] || '';
+  if (S.open && (!tab || S.tab === tab)) { setOpen(false); return; }
+  if (tab) { S.tab = tab; try { localStorage.setItem('catkey.island.tab', tab); } catch { /* fine */ } }
+  if (S.open) renderCard(); else setOpen(true, !!tab);
+  clearTimeout(closeTimer);
+  closeTimer = setTimeout(() => { if (!S.hover && !S.holding) setOpen(false); }, 7000);
+}
+
+// The ears flick now and then, one at a time, like a cat listening.
+function flick(which) {
+  const ears = which === 'both' ? ['.ear.l', '.ear.r'] : [which];
+  for (const sel of ears) {
+    const e = $(sel);
+    if (!e || S.calm) continue;
+    e.classList.remove('flick'); void e.offsetWidth; e.classList.add('flick');
+  }
+}
+(function idleFlicks() {
+  setTimeout(() => { if (!document.hidden) flick(Math.random() < 0.5 ? '.ear.l' : '.ear.r'); idleFlicks(); }, 3500 + Math.random() * 6500);
+})();
 isl.addEventListener('pointerenter', () => {
+  S.hover = true;
   clearTimeout(closeTimer);
   if (!S.open) openTimer = setTimeout(() => setOpen(true), 130);
 });
 isl.addEventListener('pointerleave', () => {
+  S.hover = false;
   clearTimeout(openTimer);
   if (S.open && !S.drag && !S.holding) closeTimer = setTimeout(() => setOpen(false), 420);
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
 
 // The window is clipped to the island (and its ears): clicks anywhere else go through.
-const shape = autoShape([['#isl .body', 0], ['#isl .ear', 0], ['#isl .sh', 0], ['#isl .tail', 0]]);
+const shape = autoShape([['#isl .body', 0], ['#isl .ear', 0], ['#isl .sh', 0], ['#isl .tail', 0], ['#isl .paw', 0]]);
 
 // ------------------------------------------------------------------ resting
 
@@ -105,7 +160,7 @@ function timerLeft(t = S.timer) {
   if (!t || t.state === 'idle') return 0;
   return t.state === 'running' ? Math.max(0, (t.endsAt - Date.now()) / 1000) : (t.leftMs || 0) / 1000;
 }
-const eyes = (happy = false) => h('span', { class: `eyes${happy ? ' happy' : ''}` }, h('i'), h('i'));
+const eyes = (happy = false) => h('span', { class: `eyes${happy ? ' happy' : (S.vitals?.cpu ?? 0) >= 85 ? ' serious' : ''}` }, h('i'), h('i'));
 const eq = (on) => h('span', { class: `eq${on ? '' : ' paused'}` }, h('i', { style: { height: '6px' } }), h('i', { style: { height: '12px' } }), h('i', { style: { height: '9px' } }), h('i', { style: { height: '4px' } }));
 function ring(frac) {
   const c = 2 * Math.PI * 6;
@@ -119,8 +174,11 @@ function renderRest() {
   if (S.note && Date.now() < S.noteUntil) mode = 'note';
   else if (S.timer && S.timer.state !== 'idle') mode = 'timer';
   else if (S.settings.music && S.media?.playing) mode = 'music';
+  else if (ambOn().length) mode = 'amb';
+  const purring = ambOn().includes('purr');
+  isl.classList.toggle('purring', purring);
   isl.classList.toggle('note', mode === 'note');
-  isl.classList.toggle('wide', mode === 'music' || mode === 'timer');
+  isl.classList.toggle('wide', mode === 'music' || mode === 'timer' || mode === 'amb');
   if (mode === 'note') {
     L.append(h('span', { class: 'note-ic', html: icon(S.note.kind === 'drop' ? 'down' : S.note.kind === 'copy' ? 'clip' : 'paw') }));
     M.textContent = S.note.text;
@@ -134,6 +192,12 @@ function renderRest() {
     L.append(h('span', { class: 'art-s', style: S.media.art ? { backgroundImage: `url("${S.media.art}")` } : {} }));
     M.textContent = S.media.title;
     R.append(eq(true));
+  } else if (mode === 'amb') {
+    const on = ambOn();
+    L.append(eyes(purring));
+    M.textContent = on.map((id) => (id === 'purr' ? 'Purring' : AMB_NAMES[id])).join(' · ');
+    const lead = on.find((id) => id !== 'purr') || 'paw';
+    R.append(h('span', { class: 'amb-now', html: icon(lead === 'paw' ? 'paw' : AMB_ICON[lead]) }));
   } else {
     L.append(eyes());
     R.textContent = clock();
@@ -147,28 +211,185 @@ function note(kind, text, ms = 2600) {
   S.note = { kind, text };
   S.noteUntil = Date.now() + ms;
   isl.classList.remove('twitch'); void isl.offsetWidth; isl.classList.add('twitch');
+  sounds.islandNote();
   renderRest();
   setTimeout(renderRest, ms + 30);
 }
 
 // ------------------------------------------------------------------ open: the cards
 
-const TABS = [['music', 'Music', 'music'], ['shelf', 'Shelf', 'shelf'], ['clips', 'What you copied', 'clip'], ['timer', 'Focus timer', 'timer']];
+const TABS = [['ai', 'CatGPT', 'sparkle'], ['music', 'Music', 'music'], ['amb', 'Ambience', 'rain'], ['shelf', 'Shelf', 'shelf'], ['clips', 'What you copied', 'clip'], ['timer', 'Focus timer', 'timer'], ['pc', 'How hard your computer works', 'chip']];
 function renderCard() {
   const tabs = $('#tabs');
   tabs.textContent = '';
   for (const [id, label, ic] of TABS) {
     if (id === 'music' && !S.settings.music) continue;
     const n = id === 'shelf' ? S.items.length : 0;
-    tabs.append(h('button', { class: 'tab', type: 'button', role: 'tab', 'aria-selected': String(S.tab === id), title: label, 'aria-label': label, html: icon(ic),
-      onclick: () => { S.tab = id; try { localStorage.setItem('catkey.island.tab', id); } catch { /* fine */ } renderCard(); } },
+    if (id === 'pc' && S.settings.vitals === false) continue;
+    const ai = id === 'ai';
+    tabs.append(h('button', { class: `tab${ai ? ' ai' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(S.tab === id), title: label, 'aria-label': label, html: icon(ic) + (ai ? '<span class="ai-name">CatGPT</span>' : ''),
+      onclick: () => { S.tab = id; try { localStorage.setItem('catkey.island.tab', id); } catch { /* fine */ } sounds.islandTab(); invoke('island_vitals', { open: id === 'pc' }).catch(() => {}); renderCard(); } },
       n ? h('span', { class: 'badge', text: n > 9 ? '9+' : String(n) }) : null));
   }
   tabs.append(h('span', { class: 'sp' }), h('button', { class: 'tab', type: 'button', title: 'Island settings in Cat Key', 'aria-label': 'Island settings', html: icon('gear'), onclick: () => invoke('island_open_settings') }));
   const pane = $('#pane');
   pane.textContent = '';
   isl.classList.toggle('tall', false);
-  pane.append(S.tab === 'shelf' ? shelfPane() : S.tab === 'clips' ? clipsPane() : S.tab === 'timer' ? timerPane() : musicPane());
+  isl.classList.toggle('ai-on', S.tab === 'ai');
+  pane.append(S.tab === 'shelf' ? shelfPane() : S.tab === 'clips' ? clipsPane() : S.tab === 'timer' ? timerPane() : S.tab === 'amb' ? ambPane()
+    : S.tab === 'ai' ? aiPane() : S.tab === 'pc' ? pcPane() : musicPane());
+}
+
+// ---- CatGPT: show Claude or ChatGPT what's on your screen, from the island
+const AI_NAMES = { claude: 'Claude', chatgpt: 'ChatGPT' };
+async function aiLoad() {
+  const info = await invoke('catgpt_info').catch(() => null);
+  if (info) { S.ai = info; if (S.open && S.tab === 'ai') renderCard(); }
+}
+async function aiDo(what) {
+  if (what === 'files') {
+    const got = await invoke('catgpt_pick_files').catch((e) => { note('paw', String(e)); return null; });
+    if (got?.length) note('paw', `${got.length} file${got.length === 1 ? '' : 's'} in the basket`);
+    return aiLoad();
+  }
+  if (what === 'shot' || what === 'draw') setOpen(false);
+  await new Promise((r) => setTimeout(r, what === 'record' ? 0 : 260));
+  try {
+    await invoke('island_catgpt', { what });
+    if (what === 'record') { S.ai = { ...(S.ai || {}), recording: !S.ai?.recording }; renderCard(); }
+  } catch (e) { note('paw', String(e).slice(0, 60)); }
+  aiLoad();
+}
+async function aiSend(app, text) {
+  try {
+    await invoke('catgpt_send', { req: { app, dest: 'new', ids: [], text, now: false, video: false } });
+    note('paw', `Sent to ${AI_NAMES[app] || app}: a new chat, waiting for you`);
+    setOpen(false);
+  } catch (e) { note('paw', String(e).slice(0, 60)); }
+}
+function aiPane() {
+  if (!S.ai) aiLoad();
+  const info = S.ai || { apps: [], items: [], recording: false };
+  const fresh = (info.items || []).length;
+  const act = (what, label, ic, sub) => h('button', { class: `ai-act${what === 'record' && info.recording ? ' live' : ''}`, type: 'button', onclick: () => aiDo(what) },
+    h('span', { class: 'ai-ic', html: icon(ic) }), h('b', { text: label }), h('span', { text: sub }));
+  const ask = h('input', { class: 'ai-ask', type: 'text', placeholder: fresh ? 'Ask about it (or leave it blank)' : 'Ask about your screen…', spellcheck: 'false',
+    onkeydown: (e) => { if (e.key === 'Enter') aiSend(apps[0]?.id || 'claude', ask.value.trim()); e.stopPropagation(); } });
+  const apps = (info.apps || []).filter((a) => a.installed);
+  const list = apps.length ? apps : [{ id: 'claude', name: 'Claude' }, { id: 'chatgpt', name: 'ChatGPT' }];
+  return h('div', { class: 'aip' },
+    h('div', { class: 'ai-acts' },
+      act('shot', 'Screenshot', 'camera', 'Whole screen'),
+      act('draw', 'Draw', 'pen', 'On screen'),
+      act('record', info.recording ? 'Stop' : 'Record', info.recording ? 'stop' : 'rec', info.recording ? 'The recording' : 'Light video'),
+      act('files', 'Files', 'files', 'Add some')),
+    h('div', { class: 'ai-row' }, ask, ...list.map((a) => h('button', { class: 'ai-send', type: 'button', title: `Open a new ${a.name} chat with it, as a draft`, html: `${icon('send')}<span>${AI_NAMES[a.id] || a.name}</span>`, onclick: () => aiSend(a.id, ask.value.trim()) }))),
+    h('div', { class: 'ai-foot' }, h('span', { text: fresh ? `${fresh} in the basket` : 'The basket is empty: a screenshot is taken when you send.' }),
+      h('button', { class: 'ai-link', type: 'button', text: 'Open the basket', onclick: () => invoke('island_open_catgpt').catch(() => {}) })));
+}
+
+// ---- how hard the computer works (the same counters the system uses, every 2 s)
+function pcPane() {
+  const row = (k, label) => h('div', { class: 'pc-row', 'data-k': k }, h('span', { class: 'pc-l', text: label }), h('span', { class: 'pc-bar' }, h('i')), h('span', { class: 'pc-v', text: '…' }));
+  const el = h('div', { class: 'pcp' }, h('div', { class: 'pc-mood' }, h('span', { class: 'pc-eyes' }), h('b')),
+    row('cpu', 'Processor'), row('mem', 'Memory'), row('gpu', 'Graphics'), h('div', { class: 'pc-heat' }));
+  requestAnimationFrame(paintPc);
+  return el;
+}
+/** Bring the computer card up to date in place (it changes every 2 seconds). */
+function paintPc() {
+  const p = $('.pcp');
+  if (!p) return;
+  const v = S.vitals || {};
+  for (const r of p.querySelectorAll('.pc-row')) {
+    const val = v[r.dataset.k];
+    const i = r.querySelector('i');
+    i.style.width = `${Math.round(val ?? 0)}%`;
+    i.classList.toggle('hot', (val ?? 0) >= 85);
+    r.classList.toggle('na', val == null);
+    r.querySelector('.pc-v').textContent = val == null ? (S.vitals ? (r.dataset.k === 'gpu' ? 'not reported' : '…') : '…') : `${Math.round(val)}%`;
+  }
+  const busy = Math.max(v.cpu ?? 0, v.gpu ?? 0);
+  p.querySelector('.pc-mood b').textContent = !S.vitals ? 'Reading the counters…' : busy >= 85 ? 'Working hard. The cat is concentrating.' : busy >= 50 ? 'Busy, but comfortable.' : 'Relaxed. Nothing much going on.';
+  const e = p.querySelector('.pc-eyes'); e.textContent = ''; e.append(eyes());
+  const heat = v.heat == null ? '' : ['Cool', 'Warm', 'Hot', 'Very hot'][v.heat] || '';
+  p.querySelector('.pc-heat').textContent = heat ? `Heat: ${heat}` : '';
+}
+
+// ---- ambience: the purr, rain, a storm, a fire, wind, waves and a summer night
+const AMB = [['purr', 'Purr', 'paw'], ['rain', 'Rain', 'rain'], ['storm', 'Storm', 'storm'], ['fire', 'Fire', 'fire'], ['wind', 'Wind', 'wind'], ['waves', 'Waves', 'waves'], ['night', 'Night', 'night']];
+const AMB_NAMES = Object.fromEntries(AMB.map(([id, l]) => [id, l]));
+const AMB_ICON = Object.fromEntries(AMB.map(([id, , ic]) => [id, ic]));
+const ambOn = () => (S.amb?.layers || []).filter((l) => l.on).map((l) => l.id);
+const ambLayer = (id) => (S.amb?.layers || []).find((l) => l.id === id) || { id, on: false, level: 50 };
+function ambTake(st) {
+  if (st && Array.isArray(st.layers)) S.amb = st;
+  paintAmb();
+  renderRest();
+}
+function ambLocal(id, patch) {
+  const layers = AMB.map(([k]) => ({ ...ambLayer(k), ...(k === id ? patch : {}) }));
+  S.amb = { volume: 80, ...(S.amb || {}), layers };
+}
+function ambSet(id, on) {
+  if (on) sounds.ambienceOn(); else sounds.ambienceOff();
+  ambLocal(id, { on });
+  ambTake(null);
+  invoke('ambience_set', { id, on }).then(ambTake).catch(() => {});
+}
+let ambSave = 0;
+function ambLevel(id, level) {
+  level = Math.max(0, Math.min(100, Math.round(level / 5) * 5));
+  ambLocal(id, { level });
+  paintAmb();
+  invoke('ambience_set', { id, level }).catch(() => {});
+  clearTimeout(ambSave);
+  ambSave = setTimeout(() => invoke('ambience_set', { id, level, save: true }).catch(() => {}), 700);
+}
+const DIAL = 2 * Math.PI * 21;
+function ambPane() {
+  const tiles = AMB.map(([id, label, ic]) => {
+    const tile = h('button', { class: 'amb', type: 'button', 'data-id': id, 'aria-label': label,
+      onclick: () => ambSet(id, !ambLayer(id).on) },
+      h('span', { class: 'amb-dial', html: `<svg viewBox="0 0 48 48"><circle class="tr" cx="24" cy="24" r="21"/><circle class="lv" cx="24" cy="24" r="21" stroke-dasharray="${DIAL.toFixed(1)}"/></svg>${icon(ic)}` }),
+      h('span', { class: 'amb-l', text: label }));
+    // A mouse wheel moves one step a notch; a trackpad's many small nudges add up first.
+    let acc = 0;
+    tile.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const d = e.deltaMode ? e.deltaY * 40 : e.deltaY;
+      if (Math.abs(d) >= 50) acc = d; else acc += d;
+      if (Math.abs(acc) < 40) return;
+      ambLevel(id, ambLayer(id).level + (acc < 0 ? 5 : -5));
+      acc = 0;
+    }, { passive: false });
+    return tile;
+  });
+  const vol = h('input', { type: 'range', min: '0', max: '100', step: '5', class: 'amb-vol', 'aria-label': 'Mix volume',
+    oninput: (e) => { S.amb = { ...(S.amb || {}), volume: Number(e.target.value) }; invoke('ambience_volume', { volume: Number(e.target.value) }).catch(() => {}); },
+    onchange: (e) => invoke('ambience_volume', { volume: Number(e.target.value), save: true }).catch(() => {}) });
+  const el = h('div', { class: 'ambp' }, h('div', { class: 'amb-grid' }, ...tiles),
+    h('div', { class: 'amb-foot' }, h('span', { class: 'amb-hint' }), h('span', { class: 'amb-mix', html: icon('vol') }), vol,
+      h('button', { class: 'amb-stop', type: 'button', text: 'Stop', onclick: () => { ambTake({ volume: S.amb?.volume ?? 80, layers: AMB.map(([k]) => ({ ...ambLayer(k), on: false })) }); invoke('ambience_stop').then(ambTake).catch(() => {}); } })));
+  requestAnimationFrame(paintAmb);
+  return el;
+}
+/** Bring the open ambience card up to date without rebuilding it. */
+function paintAmb() {
+  const p = $('.ambp');
+  if (!p) return;
+  for (const t of p.querySelectorAll('.amb')) {
+    const l = ambLayer(t.dataset.id);
+    t.classList.toggle('on', !!l.on);
+    t.setAttribute('aria-pressed', String(!!l.on));
+    t.title = `${AMB_NAMES[t.dataset.id]}: ${l.on ? 'on' : 'off'}, volume ${l.level}. Scroll to change it.`;
+    t.querySelector('.lv').setAttribute('stroke-dashoffset', (DIAL * (1 - l.level / 100)).toFixed(1));
+  }
+  const any = ambOn().length > 0;
+  p.querySelector('.amb-hint').textContent = any ? 'Scroll on a sound to change its volume.' : 'Mix a sound or two. They keep playing when the island closes.';
+  p.querySelector('.amb-stop').disabled = !any;
+  const v = p.querySelector('.amb-vol');
+  if (document.activeElement !== v) v.value = String(S.amb?.volume ?? 80);
 }
 
 // ---- music
@@ -363,6 +584,7 @@ async function boot() {
   applySettings(await invoke('island_info').catch(() => null));
   if (!MOCK) isl.classList.toggle('slim', S.settings.slim !== false && !!(await invoke('island_slim').catch(() => false)));
   S.media = await invoke('media_now').catch(() => null);
+  S.amb = await invoke('ambience_state').catch(() => null);
   const dock = await invoke('dock_info').catch(() => null);
   if (dock) { S.items = dock.items || []; S.clips = dock.clips || []; S.timer = dock.timer || null; }
   renderRest();
@@ -380,6 +602,15 @@ async function boot() {
   listen('ck://dock-drag', (e) => dragPhase(e.payload));
   listen('ck://island-slim', (e) => { isl.classList.toggle('slim', S.settings.slim !== false && !!e.payload); shape.now(900); });
   listen('ck://island-note', (e) => note(e.payload?.kind || 'paw', e.payload?.text || ''));
+  listen('ck://ambience', (e) => ambTake(e.payload));
+  listen('ck://island-open', (e) => openFromKeys(e.payload));
+  listen('ck://catgpt', (e) => { if (S.ai) { S.ai = { ...S.ai, items: e.payload || [] }; if (S.open && S.tab === 'ai') renderCard(); } });
+  listen('ck://vitals', (e) => {
+    const was = (S.vitals?.cpu ?? 0) >= 85;
+    S.vitals = e.payload || null;
+    if (S.open && S.tab === 'pc') paintPc();
+    if (was !== ((S.vitals?.cpu ?? 0) >= 85) && !S.open) renderRest();
+  });
 }
 boot();
 

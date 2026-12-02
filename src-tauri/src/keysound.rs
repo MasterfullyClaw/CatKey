@@ -79,10 +79,14 @@ struct State {
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 /// Off while the cat sleeps or every sound is switched off.
 static AWAKE: AtomicBool = AtomicBool::new(true);
+/// Settings → Sounds → Volume (0–100) for every Cat Key sound.
+static MASTER: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(25);
 static TX: OnceLock<Mutex<Sender<Note>>> = OnceLock::new();
 
-/// Apply the settings. `awake` = Cat Key isn't asleep and sounds are on.
-pub fn configure(k: &KeySounds, awake: bool) {
+/// Apply the settings. `awake` = Cat Key isn't asleep and sounds are on; `master` = the
+/// overall sound volume (0–100).
+pub fn configure(k: &KeySounds, awake: bool, master: u32) {
+    MASTER.store(master.min(100), Ordering::SeqCst);
     let per_key = k.per_key.iter().filter_map(|(code, v)| Some((code.parse::<u8>().ok()?, (*v).min(100)))).collect();
     if let Ok(mut g) = STATE.lock() {
         *g = Some(State { keys_on: k.on, volume: k.volume.min(100), per_key, sys_on: k.system, sys_volume: k.system_volume.min(100) });
@@ -93,7 +97,9 @@ pub fn configure(k: &KeySounds, awake: bool) {
 /// Felt loudness: 50 (medium) is a pleasant level, 100 is loud.
 fn gain(volume: u32) -> f32 {
     let v = volume.min(100) as f32 / 100.0;
-    v * v * 1.6
+    // The overall volume: 50 is as loud as the sounds are made, 25 (the default) is subtle.
+    let m = (MASTER.load(Ordering::Relaxed) as f32 / 50.0).powf(0.8);
+    v * v * 1.6 * m
 }
 
 /// The pitch a key always mews at, from its code: neighbours sound different.
