@@ -43,6 +43,10 @@ mod tray;
 mod vitals;
 #[cfg(target_os = "macos")]
 mod mac_switch;
+#[cfg(target_os = "macos")]
+mod mac_win;
+#[cfg(target_os = "macos")]
+mod mac_meta;
 
 #[cfg(windows)]
 mod coach;

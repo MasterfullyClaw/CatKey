@@ -86,7 +86,9 @@ fn show(app: &AppHandle) {
 fn reveal(w: &WebviewWindow) {
     #[cfg(windows)]
     crate::coach::show_quietly(w);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    crate::mac_win::show_quietly(w);
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = w.show();
 }
 
@@ -104,6 +106,9 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
         .visible(false);
     #[cfg(windows)]
     let b = b.disable_drag_drop_handler();
+    // A click on the island works straight away, even while you're in another app.
+    #[cfg(target_os = "macos")]
+    let b = b.accept_first_mouse(true);
     let w = b.build().map_err(|e| crate::log(&format!("island window: {e}"))).ok()?;
     #[cfg(windows)]
     {
@@ -120,8 +125,13 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
         }
         crate::dock_drop::attach(&w);
     }
+    // Over the menu bar (in your notch), on every Space and over full-screen apps.
     #[cfg(target_os = "macos")]
-    let _ = w.set_visible_on_all_workspaces(true);
+    {
+        crate::mac_win::set_layer(&w, crate::mac_win::level::OVER_MENU_BAR, crate::mac_win::behavior::EVERYWHERE);
+        // Clicks go through until the pointer is over what it draws (see shape.rs).
+        let _ = w.set_ignore_cursor_events(true);
+    }
     #[cfg(not(windows))]
     w.on_window_event(|e| {
         if let tauri::WindowEvent::DragDrop(ev) = e {
@@ -141,8 +151,24 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
     Some(w)
 }
 
-/// Top centre of the main screen (the island hangs at its very top).
+/// Top centre of the main screen (the island hangs at its very top). On a Mac, right in
+/// the notch: centred on it, at the very top, over the menu bar.
 pub fn place(w: &WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    {
+        let Some(n) = crate::mac_win::notch() else { return };
+        *NOTCH.lock().unwrap() = Some(n);
+        let x = (n.x + n.w / 2.0 - W / 2.0).round();
+        crate::mac_win::set_frame(w, x, 0.0, W, H);
+        let _ = w.emit_to("island", "ck://island-notch", n);
+        let w2 = w.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(250));
+            crate::shape::moved(&w2);
+        });
+        return;
+    }
+    #[allow(unreachable_code)]
     let Some(m) = w.primary_monitor().ok().flatten().or_else(|| w.current_monitor().ok().flatten()) else { return };
     let k = m.scale_factor();
     let (mx, my) = (m.position().x as f64, m.position().y as f64);
@@ -164,6 +190,20 @@ fn watch() {
         let s = settings();
         if !s.on || CAPTURE.load(Ordering::SeqCst) {
             continue;
+        }
+        // A new screen arrangement or resolution moves the notch: follow it.
+        #[cfg(target_os = "macos")]
+        {
+            static TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            if TICK.fetch_add(1, Ordering::Relaxed) % 5 == 4 && !HIDDEN.load(Ordering::SeqCst) {
+                let now = crate::mac_win::notch();
+                if now.is_some() && now != *NOTCH.lock().unwrap() {
+                    if let Some(w) = app.get_webview_window("island") {
+                        crate::log("island: the screen changed; back into the notch");
+                        place(&w);
+                    }
+                }
+            }
         }
         #[cfg(windows)]
         let full = s.hide_fullscreen && unsafe { crate::coach::full_screen_app() };
@@ -277,6 +317,21 @@ pub fn open_from_shortcut(tab: &str) {
 #[tauri::command]
 pub fn island_info() -> IslandSettings {
     settings()
+}
+
+/// The notch the island sits in (Mac): where, how wide and how tall. None on Windows.
+#[cfg(target_os = "macos")]
+static NOTCH: Mutex<Option<crate::mac_win::Notch>> = Mutex::new(None);
+
+#[tauri::command]
+pub fn island_notch() -> Option<serde_json::Value> {
+    #[cfg(target_os = "macos")]
+    {
+        let n = (*NOTCH.lock().unwrap()).or_else(crate::mac_win::notch)?;
+        serde_json::to_value(n).ok()
+    }
+    #[cfg(not(target_os = "macos"))]
+    None
 }
 
 /// How wide the island is drawn right now (CSS pixels): the recording's controls sit beside it.

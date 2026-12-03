@@ -9,7 +9,13 @@
 //! One see-through window along the edge, clipped to the bar itself, so clicks anywhere
 //! else reach the apps underneath. It never takes the keyboard, it stays out of Alt+Tab,
 //! and it tucks itself away while a window is maximized or a game fills the screen (point
-//! at the edge and it comes back). Windows only: a Mac has its own Dock.
+//! at the edge and it comes back).
+//!
+//! On a Mac it's the Cat Dock: Apple's Dock hides itself while it's on (its own setting,
+//! put back when the Cat Dock goes or Cat Key quits), Apple's Dock's apps come along the first
+//! time, and the cat's nose opens Cat Start, a cat's folder opens Finder and the litter box
+//! is the Bin. A Mac keeps no room for anyone's bar, so it slides away whenever the app you're
+//! in has a window over it, and comes back when you point at the bottom of the screen.
 
 use crate::shape::SeeThrough;
 use catkey_core::config::{AppDockSettings, DockPin};
@@ -69,13 +75,38 @@ pub fn settings() -> AppDockSettings {
 
 pub fn start(app: &AppHandle, s: &AppDockSettings) {
     *APP.lock().unwrap() = Some(app.clone());
+    #[cfg(target_os = "macos")]
+    quit_on_term(app);
     set_settings(s);
+}
+
+/// A Mac: asked to stop from outside (`kill`, an installer), Cat Key still quits properly,
+/// so Apple's Dock comes back as it was.
+#[cfg(target_os = "macos")]
+fn quit_on_term(app: &AppHandle) {
+    static TERM: AtomicBool = AtomicBool::new(false);
+    extern "C" fn on_term(_: libc::c_int) {
+        TERM.store(true, Ordering::SeqCst);
+    }
+    unsafe {
+        libc::signal(libc::SIGTERM, on_term as extern "C" fn(libc::c_int) as libc::sighandler_t);
+    }
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(200));
+        if TERM.load(Ordering::SeqCst) {
+            crate::log("asked to stop: quitting properly");
+            stop();
+            app.exit(0);
+            break;
+        }
+    });
 }
 
 pub fn set_settings(s: &AppDockSettings) {
     let before = NOW.lock().unwrap().replace(s.clone());
     let Some(app) = app_handle() else { return };
-    if !cfg!(windows) {
+    if !cfg!(any(windows, target_os = "macos")) {
         return;
     }
     let _ = app.emit_to("appdock", "ck://appdock-settings", s);
@@ -151,7 +182,16 @@ pub fn stop() {
 fn reveal(w: &WebviewWindow) {
     #[cfg(windows)]
     crate::coach::show_quietly(w);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        crate::mac_win::show_quietly(w);
+        let w2 = w.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(250));
+            crate::shape::moved(&w2);
+        });
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = w.show();
 }
 
@@ -169,7 +209,32 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
         .visible(false);
     #[cfg(windows)]
     let b = b.disable_drag_drop_handler();
+    // A click on the dock works straight away, even while you're in another app.
+    #[cfg(target_os = "macos")]
+    let b = b.accept_first_mouse(true);
     let w = b.build().map_err(|e| crate::log(&format!("cat dock window: {e}"))).ok()?;
+    // At the Dock's own height, on every Space and over full-screen apps (tucked away there).
+    // Files dragged over it: the page shows where they'd go (an app to open them with, or the
+    // litter box, which is the Bin), and says so when they're dropped.
+    #[cfg(target_os = "macos")]
+    {
+        crate::mac_win::set_layer(&w, crate::mac_win::level::DOCK, crate::mac_win::behavior::EVERYWHERE);
+        // Clicks go through until the pointer is over the bar (see shape.rs).
+        let _ = w.set_ignore_cursor_events(true);
+        let w2 = w.clone();
+        w.on_window_event(move |e| {
+            if let tauri::WindowEvent::DragDrop(ev) = e {
+                let k = w2.scale_factor().unwrap_or(1.0);
+                let at = |p: &tauri::PhysicalPosition<f64>| [p.x / k, p.y / k];
+                let msg = match ev {
+                    tauri::DragDropEvent::Enter { position, .. } | tauri::DragDropEvent::Over { position } => serde_json::json!({ "phase": "over", "at": at(position) }),
+                    tauri::DragDropEvent::Drop { paths, position } => serde_json::json!({ "phase": "drop", "at": at(position), "paths": paths.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>() }),
+                    _ => serde_json::json!({ "phase": "leave" }),
+                };
+                let _ = w2.emit_to("appdock", "ck://appdock-drag", msg);
+            }
+        });
+    }
     #[cfg(windows)]
     {
         crate::dock_drop::tool_window(&w);
@@ -191,7 +256,7 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
 fn work_area(w: &WebviewWindow) -> Option<(f64, f64, f64, f64, f64)> {
     let m = w.primary_monitor().ok().flatten().or_else(|| w.current_monitor().ok().flatten())?;
     let k = m.scale_factor();
-    #[cfg_attr(not(windows), allow(unused_mut))]
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_mut))]
     let (mut x, mut y, mut ww, mut hh) = (m.position().x as f64, m.position().y as f64, m.size().width as f64, m.size().height as f64);
     #[cfg(windows)]
     unsafe {
@@ -206,6 +271,14 @@ fn work_area(w: &WebviewWindow) -> Option<(f64, f64, f64, f64, f64)> {
             y = r.top as f64;
             ww = (r.right - r.left) as f64;
             hh = (r.bottom - r.top) as f64;
+        }
+    }
+    // A Mac: over the whole screen while Apple's Dock hides (the menu bar is never in the way
+    // at the bottom), or just above Apple's Dock while it stays.
+    #[cfg(target_os = "macos")]
+    if !settings().replace {
+        if let Some((vx, vy, vw, vh)) = crate::mac_win::visible_area() {
+            (x, y, ww, hh) = (vx * k, vy * k, vw * k, vh * k);
         }
     }
     Some((x, y, ww, hh, k))
@@ -236,11 +309,16 @@ pub fn place(w: &WebviewWindow) {
         _ => (x, y + hh - r, x + ww, y + hh),
     };
     crate::systray::set_rect(l.round() as i32, t.round() as i32, rr.round() as i32, b.round() as i32);
+    #[cfg(target_os = "macos")]
+    crate::shape::moved(w);
 }
 
 /// The dock's apps: pinned first (in your order), then the other open ones (oldest first, so
 /// they don't jump around).
+#[cfg_attr(target_os = "macos", allow(unreachable_code, unused_variables))]
 fn apps(s: &AppDockSettings) -> Vec<DockApp> {
+    #[cfg(target_os = "macos")]
+    return mac_apps(s);
     #[cfg(windows)]
     let wins = crate::win::switch_windows();
     #[cfg(not(windows))]
@@ -275,6 +353,32 @@ fn apps(s: &AppDockSettings) -> Vec<DockApp> {
         }
     }
     // Switch order is newest first; the dock keeps open apps in a steady order by name.
+    opened.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out.extend(opened);
+    out
+}
+
+/// A Mac: one icon per app (its windows are one app's), the app you're in lit up. An open
+/// app's only "window" is its process id. Pinned first, in your order, then the other open ones.
+#[cfg(target_os = "macos")]
+fn mac_apps(s: &AppDockSettings) -> Vec<DockApp> {
+    let front = crate::mac_switch::front_pid();
+    let mut out: Vec<DockApp> = s
+        .pinned
+        .iter()
+        .map(|p| DockApp { key: p.path.to_lowercase(), name: p.name.clone(), path: p.path.clone(), pinned: true, windows: Vec::new(), front: false })
+        .collect();
+    let mut opened: Vec<DockApp> = Vec::new();
+    for a in crate::mac_switch::running() {
+        let key = if a.path.is_empty() { a.name.clone() } else { a.path.to_lowercase() };
+        let is_front = Some(a.pid) == front;
+        if let Some(d) = out.iter_mut().find(|d| d.key == key) {
+            d.windows.push(a.pid.to_string());
+            d.front |= is_front;
+        } else if s.running {
+            opened.push(DockApp { key, name: a.name, path: a.path, pinned: false, windows: vec![a.pid.to_string()], front: is_front });
+        }
+    }
     opened.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     out.extend(opened);
     out
@@ -321,11 +425,11 @@ pub fn with_pins(mut items: Vec<crate::switcher::SwitchItem>) -> Vec<crate::swit
 
 /// Open a pinned app (a program, a shortcut or a Store app).
 pub fn open_pinned(path: &str) -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         crate::win::launch(path, "")
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = path;
         Err("Windows only.".into())
@@ -364,12 +468,40 @@ fn should_tuck(s: &AppDockSettings) -> bool {
             _ => crate::island::maximized_in_front() || crate::coach::full_screen_app(),
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        // A Mac keeps no room for the bar: it slides away when the app you're in has a window
+        // over it (or fills the screen), and comes back when you point at the edge.
+        let mode = if s.autohide { "always" } else { s.hide.as_str() };
+        match mode {
+            "never" => false,
+            "always" => true,
+            _ => {
+                let tucked = LAST.lock().ok().and_then(|l| l.as_ref().map(|x| x.1)).unwrap_or(false);
+                let mut spot = BAR_SPOT.lock().unwrap_or_else(|e| e.into_inner());
+                if !tucked {
+                    if let Some(b) = crate::shape::solid_box("appdock").filter(|b| b.2 > 60.0 && b.3 > 30.0) {
+                        *spot = Some(b);
+                    }
+                }
+                match *spot {
+                    Some((x, y, w, h)) => crate::mac_switch::front_covers(x, y, w, h),
+                    None => crate::mac_switch::front_fills_screen(),
+                }
+            }
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = s;
         false
     }
 }
+
+/// Where the bar was last seen while it showed (points): what a window has to cover for it
+/// to tuck away (Mac).
+#[cfg(target_os = "macos")]
+static BAR_SPOT: Mutex<Option<(f64, f64, f64, f64)>> = Mutex::new(None);
 
 /// Tell the page what's on the dock, if it changed (or `force`).
 fn push(force: bool) {
@@ -402,6 +534,8 @@ fn watch() {
                 if !settings().on {
                     continue;
                 }
+                #[cfg(target_os = "macos")]
+                crate::mac_switch::note_front();
                 crate::taskbar::tick();
                 if crate::systray::take_dirty() {
                     if let Some(app) = app_handle() {
@@ -445,7 +579,12 @@ pub async fn appdock_icon(path: String, window: Option<String>) -> Option<String
                 window.and_then(|w| crate::win::window_icon(&w))
             }
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        {
+            let _ = window;
+            crate::win::icon_data_url_sized(&path, 144.0)
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
         {
             let _ = (path, window);
             None::<String>
@@ -509,7 +648,27 @@ fn click_key(key: &str) -> Result<String, String> {
             crate::win::switch_to(&a.windows[0], false);
             Ok("front".into())
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        {
+            let Some(pid) = a.windows.first().and_then(|p| p.parse::<i32>().ok()) else {
+                if a.path.is_empty() {
+                    return Err("Can't open that one from here.".into());
+                }
+                crate::win::launch(&a.path, "")?;
+                return Ok("opened".into());
+            };
+            if a.front {
+                // The app you're in: clicked again, it hides (like ⌘H); click once more for it back.
+                crate::mac_switch::hide_app(pid);
+                return Ok("min".into());
+            }
+            // No window on screen (all minimised, or none open): ask it the way the Dock does,
+            // which brings a window back or opens a new one.
+            let reopen = crate::mac_switch::windows_on_screen(pid).is_empty();
+            crate::win::switch_to(&pid.to_string(), reopen);
+            Ok("front".into())
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
         {
             let _ = a;
             Err("The Cat Dock is for Windows.".into())
@@ -532,7 +691,23 @@ pub fn appdock_new(path: String) -> Result<(), String> {
     {
         crate::win::launch(&path, "")
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        // A Mac app opens its new windows itself: bring it forward and ask with ⌘N.
+        let open = crate::mac_switch::running().into_iter().find(|a| a.path.eq_ignore_ascii_case(&path));
+        match open {
+            Some(a) => {
+                crate::win::switch_to(&a.pid.to_string(), false);
+                std::thread::spawn(|| {
+                    std::thread::sleep(Duration::from_millis(350));
+                    crate::cg::press(&["cmd"], "n");
+                });
+                Ok(())
+            }
+            None => crate::win::launch(&path, ""),
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = path;
         Err("The Cat Dock is for Windows.".into())
@@ -544,11 +719,12 @@ pub fn appdock_new(path: String) -> Result<(), String> {
 pub fn appdock_close(key: String) {
     let s = settings();
     if let Some(a) = apps(&s).into_iter().find(|a| a.key == key) {
-        #[cfg(windows)]
+        // A Mac: the app quits (it can still ask to save first).
+        #[cfg(any(windows, target_os = "macos"))]
         for w in &a.windows {
             crate::win::switch_close(w);
         }
-        #[cfg(not(windows))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         let _ = a;
     }
 }
@@ -620,7 +796,32 @@ pub fn appdock_system(what: String) -> Result<(), String> {
         }
         Ok(())
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        match what.as_str() {
+            "desktop" => {
+                std::thread::spawn(crate::mac_switch::show_desktop);
+                Ok(())
+            }
+            "taskmgr" => crate::win::launch("/System/Applications/Utilities/Activity Monitor.app", ""),
+            "settings" => crate::win::launch("/System/Applications/System Settings.app", ""),
+            "finder" => crate::win::launch("/System/Library/CoreServices/Finder.app", ""),
+            "trash" => {
+                let home = std::env::var("HOME").unwrap_or_default();
+                crate::win::open_path(&format!("{home}/.Trash"))
+            }
+            "downloads" => {
+                let home = std::env::var("HOME").unwrap_or_default();
+                crate::win::open_path(&format!("{home}/Downloads"))
+            }
+            "quick" => {
+                crate::island::open_from_shortcut("ctl");
+                Ok(())
+            }
+            _ => Err("That's for Windows.".into()),
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = what;
         Err("That's for Windows.".into())
@@ -677,6 +878,42 @@ pub fn appdock_tray_click(key: String, what: String) -> Result<(), String> {
     crate::systray::click(&key, &what)
 }
 
+/// Files dropped on the litter box: into the Bin (Mac). Returns how many went.
+#[tauri::command]
+pub async fn appdock_trash(paths: Vec<String>) -> Result<usize, String> {
+    #[cfg(target_os = "macos")]
+    {
+        tauri::async_runtime::spawn_blocking(move || crate::win::to_bin(&paths)).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = paths;
+        Err("That's for a Mac.".into())
+    }
+}
+
+/// Files dropped on an app on the dock: open them with it.
+#[tauri::command]
+pub fn appdock_open_with(app: String, files: Vec<String>) -> Result<(), String> {
+    if files.is_empty() {
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        crate::win::open_with(&app, &files)
+    }
+    #[cfg(windows)]
+    {
+        let args = files.iter().map(|f| format!("\"{f}\"")).collect::<Vec<_>>().join(" ");
+        crate::win::launch(&app, &args)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = app;
+        Err("Not here.".into())
+    }
+}
+
 /// The Cat Finder button.
 #[tauri::command]
 pub fn appdock_finder(app: AppHandle) {
@@ -719,7 +956,37 @@ pub fn appdock_menu(open: bool) {
             }
         });
     }
-    #[cfg(not(windows))]
+    // A Mac: a click anywhere but the dock (or its menu), or another app coming forward,
+    // closes it.
+    #[cfg(target_os = "macos")]
+    if open && !was {
+        std::thread::spawn(|| {
+            let front0 = crate::win::front_app().map(|(_, p)| p);
+            let mut was_down = crate::win::mouse_down();
+            let t0 = std::time::Instant::now();
+            while MENU_OPEN.load(Ordering::SeqCst) && t0.elapsed().as_secs() < 600 {
+                std::thread::sleep(Duration::from_millis(50));
+                let down = crate::win::mouse_down();
+                let front = crate::win::front_app().map(|(_, p)| p);
+                let own = Some(std::process::id() as i32);
+                let mut away = front != front0 && front != own;
+                if down && !was_down {
+                    if let (Some((px, py)), Some((x, y, w, h))) = (crate::mac_switch::pointer(), crate::shape::solid_box("appdock")) {
+                        away |= !(px >= x && px <= x + w && py >= y && py <= y + h);
+                    }
+                }
+                was_down = down;
+                if away {
+                    MENU_OPEN.store(false, Ordering::SeqCst);
+                    if let Some(app) = app_handle() {
+                        let _ = app.emit_to("appdock", "ck://appdock-away", ());
+                    }
+                    break;
+                }
+            }
+        });
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = was;
 }
 
@@ -809,7 +1076,18 @@ fn fix_update_pins(app: &AppHandle) {
 fn bring_windows_pins(app: &AppHandle) {
     #[cfg(windows)]
     let pins = windows_taskbar_pins();
-    #[cfg(not(windows))]
+    // A Mac: the apps kept in Apple's Dock (Finder first, as there).
+    #[cfg(target_os = "macos")]
+    let pins: Vec<DockPin> = {
+        let mut v = vec![DockPin { path: "/System/Library/CoreServices/Finder.app".into(), name: "Finder".into() }];
+        for (name, path) in crate::mac_win::apple_dock_apps() {
+            if std::path::Path::new(&path).exists() && !v.iter().any(|p| p.path.eq_ignore_ascii_case(&path)) {
+                v.push(DockPin { path, name });
+            }
+        }
+        v
+    };
+    #[cfg(not(any(windows, target_os = "macos")))]
     let pins: Vec<DockPin> = Vec::new();
     let state = app.state::<crate::app::AppState>();
     let mut cfg = state.config.lock().unwrap().clone();
@@ -822,7 +1100,7 @@ fn bring_windows_pins(app: &AppHandle) {
             merged.push(p.clone());
         }
     }
-    crate::log(&format!("cat taskbar: brought over {} apps pinned to the Windows taskbar ({})", pins.len(), pins.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")));
+    crate::log(&format!("cat taskbar: brought over {} apps pinned to the {} ({})", pins.len(), if cfg!(target_os = "macos") { "Dock" } else { "Windows taskbar" }, pins.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ")));
     cfg.settings.app_dock.pinned = merged;
     cfg.settings.app_dock.windows_pins = true;
     if let Ok(cfg) = crate::app::apply_config(app, cfg) {
@@ -846,7 +1124,18 @@ pub fn starter_pins() -> Vec<DockPin> {
         }
         out
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let mut out = vec![DockPin { path: "/System/Library/CoreServices/Finder.app".into(), name: "Finder".into() }];
+        for (path, name) in [("/Applications/Safari.app", "Safari"), ("/Applications/Google Chrome.app", "Google Chrome"), ("/Applications/Arc.app", "Arc")] {
+            if std::path::Path::new(path).exists() {
+                out.push(DockPin { path: path.into(), name: name.into() });
+                break;
+            }
+        }
+        out
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Vec::new()
     }

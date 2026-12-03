@@ -141,7 +141,7 @@ pub fn file_description(path: &str) -> Option<String> {
     })
 }
 
-fn base64(data: &[u8]) -> String {
+pub(crate) fn base64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
@@ -166,7 +166,7 @@ extern "C" {
 }
 
 /// Run `f` on the main thread (where AppKit wants its drawing) and wait for it.
-fn on_main<F: FnOnce() -> R + Send, R: Send>(f: F) -> R {
+pub(crate) fn on_main<F: FnOnce() -> R + Send, R: Send>(f: F) -> R {
     if unsafe { libc::pthread_main_np() } == 1 {
         return f();
     }
@@ -185,20 +185,26 @@ fn on_main<F: FnOnce() -> R + Send, R: Send>(f: F) -> R {
 
 /// An app's (or any file's) icon as a small PNG data URL.
 pub fn icon_data_url(path: &str) -> Option<String> {
+    icon_data_url_sized(path, 64.0)
+}
+
+/// The same, `px` pixels square (the Cat Dock asks for big ones: its icons grow in the wave,
+/// on a Retina screen).
+pub fn icon_data_url_sized(path: &str, px: f64) -> Option<String> {
     let path = path.trim().to_string();
     if path.is_empty() || path.contains("://") || !Path::new(&path).exists() {
         return None;
     }
-    on_main(move || icon_now(&path))
+    on_main(move || icon_now(&path, px))
 }
 
-fn icon_now(path: &str) -> Option<String> {
+fn icon_now(path: &str, px: f64) -> Option<String> {
     use objc2::AnyThread;
     use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep};
     use objc2_foundation::{NSDictionary, NSPoint, NSRect, NSSize};
     autoreleasepool(|_| unsafe {
         let image = NSWorkspace::sharedWorkspace().iconForFile(&ns(path));
-        let mut rect = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(64.0, 64.0));
+        let mut rect = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(px, px));
         let cg = image.CGImageForProposedRect_context_hints(&mut rect, None, None)?;
         let rep = NSBitmapImageRep::initWithCGImage(NSBitmapImageRep::alloc(), &cg);
         let data = rep.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())?;
@@ -515,6 +521,34 @@ extern "C" {
 /// Whether the (main) mouse button is down right now.
 pub fn mouse_down() -> bool {
     unsafe { CGEventSourceButtonState(0, 0) }
+}
+
+/// Put files and folders in the Bin (they can be put back from there). Returns how many went.
+pub fn to_bin(paths: &[String]) -> Result<usize, String> {
+    use objc2_foundation::NSFileManager;
+    let mut done = 0;
+    let mut last_err = String::new();
+    autoreleasepool(|_| {
+        let fm = NSFileManager::defaultManager();
+        for p in paths {
+            let url = NSURL::fileURLWithPath(&ns(p));
+            match fm.trashItemAtURL_resultingItemURL_error(&url, None) {
+                Ok(()) => done += 1,
+                Err(e) => last_err = e.localizedDescription().to_string(),
+            }
+        }
+    });
+    if done == 0 && !last_err.is_empty() {
+        return Err(last_err);
+    }
+    Ok(done)
+}
+
+/// Open files with a chosen app.
+pub fn open_with(app: &str, files: &[String]) -> Result<(), String> {
+    let mut args: Vec<&str> = vec!["-a", app];
+    args.extend(files.iter().map(String::as_str));
+    open_cmd(&args)
 }
 
 /// Open a file with its usual app.

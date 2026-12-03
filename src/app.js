@@ -548,7 +548,18 @@ const VIEW_ALIAS = { settings: 'general', styling: 'appearance', features: 'isla
 const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || (view === 'search' ? { id: 'search', pages: [['search']] } : SECTIONS[0]);
 let FIND = '';
 
+/** On a Mac the Cat Taskbar is the Cat Dock (in the Dock's place). */
+function platformLabels() {
+  if (platformLabels.done || PLAT() !== 'mac') return;
+  platformLabels.done = true;
+  const nav = SETTINGS_NAV.find(([id]) => id === 'appdock');
+  nav[1] = 'Cat Dock';
+  nav[3] = 'In the Dock’s place: the cat’s nose opens Cat Start, then your apps with a cat’s ears and tail, and the litter box for the Bin. Slide along it and the icons rise in a wave.';
+  for (const sec of SECTIONS_FOOT) if (sec.id === 'appdock') { sec.label = 'Cat Dock'; sec.pages = [['appdock', 'Cat Dock', sec.ic]]; }
+}
+
 function renderSide() {
+  platformLabels();
   const box = $('#side');
   if (!box) return;
   const hadFocus = document.activeElement?.id === 'side-find';
@@ -821,9 +832,8 @@ function renderCatStrip() {
 }
 
 /** Beside the cats: "Sync wallpaper". On, your cat's painting is the wallpaper and changes
- *  with your cat; off, the wallpaper stays as it is when you change cats. (Windows only.) */
+ *  with your cat; off, the wallpaper stays as it is when you change cats. */
 function renderCatSync(el) {
-  if (PLAT() === 'mac') return;
   let b = el.querySelector('.cs-sync');
   if (!b) {
     b = h('button', { class: 'cs-sync', type: 'button', role: 'switch', onclick: () => {
@@ -920,6 +930,8 @@ function checkupRowsFor() {
   return rows;
 }
 
+/** When Allow was last pressed for the keyboard (Mac), to say more if it didn't take. */
+let macKeyTried = 0;
 /** The Mac's checkup: the permission that lets Cat Key use the keyboard, where it runs from, login. */
 function macCheckupRows() {
   const st = S.status;
@@ -927,6 +939,7 @@ function macCheckupRows() {
   const rows = [];
   const page = (p) => () => invoke('open_system_page', { page: p }).catch((e) => toast(String(e), { kind: 'err' }));
   const allow = (what) => async () => {
+    if (what === 'keyboard') { macKeyTried = Date.now(); setTimeout(() => { refreshStatusNow(); }, 9000); }
     try {
       const ok = await invoke('mac_allow', { what });
       toast(ok ? 'Allowed. Thank you!' : what === 'keyboard'
@@ -938,7 +951,10 @@ function macCheckupRows() {
   if (st.tempPlace) {
     rows.push({ level: 'warn', crucial: true, title: 'Move Cat Key to Applications first', desc: 'It’s running from the disk image or Downloads, where macOS forgets its permissions. Drag Cat Key into Applications and open it from there.' });
   }
-  if (!st.keyboardAllowed) {
+  if (!st.keyboardAllowed && macKeyTried && Date.now() - macKeyTried > 8000) {
+    // Allow didn't take: an old Cat Key's switch is still in the list (macOS won't let an app clear it by itself every time).
+    rows.push({ level: 'bad', title: 'Let Cat Key use the keyboard', desc: 'Still not allowed: the Cat Key switch in that list belongs to an older copy. In Privacy & Security → Accessibility, click Cat Key, press the − button under the list to remove it, then press Allow here again and switch the new Cat Key on. Still off? Restart Cat Key.', actions: [['Open Accessibility', page('accessibility')], ['Allow', allow('keyboard')], ['Restart Cat Key', () => invoke('restart_app')]] });
+  } else if (!st.keyboardAllowed) {
     rows.push({ level: 'bad', title: 'Let Cat Key use the keyboard', desc: 'macOS needs your OK in Privacy & Security → Accessibility. Press Allow, then switch on Cat Key in the list. Already switched on? That switch belongs to the version before this update, which macOS no longer accepts: Allow clears it and asks again.', actions: [['Allow', allow('keyboard')], ['Open Accessibility', page('accessibility')]] });
   } else if (st.engineRunning === false) {
     rows.push({ level: 'warn', title: 'The keyboard is starting', desc: 'Allowed. If it stays like this, quit Cat Key and open it again.', actions: [['Restart Cat Key', () => invoke('restart_app')]] });
@@ -2773,13 +2789,36 @@ function appDockSection() {
       h('button', { class: 'x', type: 'button', 'aria-label': `Take ${p.name} off the dock`, html: icon('x'), onclick: () => setAppDock({ pinned: d.pinned.filter((x) => x.path !== p.path) }) })));
   }
   pins.append(h('button', { class: 'btn dashed', type: 'button', html: `${icon('plus')}<span>Add app</span>`,
-    onclick: (e) => appPicker(e.currentTarget, { title: 'Keep which app on the Cat Taskbar?', exclude: [],
+    onclick: (e) => appPicker(e.currentTarget, { title: mac ? 'Keep which app on the Cat Dock?' : 'Keep which app on the Cat Taskbar?', exclude: [],
       onPick: (a) => { if (!a.path) { toast('Pick an app from the list (Cat Key needs to know where it lives).', { kind: 'warn' }); return; } setAppDock({ pinned: [...(d.pinned || []).filter((x) => x.path.toLowerCase() !== a.path.toLowerCase()), { path: a.path, name: a.name || appName(a.exe) }] }); } }) }));
-  if (mac) {
-    return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Taskbar', style: { marginBottom: '4px' } }),
-      h('p', { class: 'hint', text: 'The Cat Taskbar is for Windows: a Mac has its own Dock.' }));
-  }
   const rep = d.replace !== false;
+  if (mac) {
+    const tuck = d.autohide ? 'always' : d.hide;
+    return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Dock', style: { marginBottom: '4px' } }),
+      settingRow('Show the Cat Dock', 'A black dock with a cat’s ears and tail: the cat’s nose opens Cat Start, then Cat Finder and CatGPT, your apps, the song and timer, and the litter box at the end (the Bin: drop files on it to throw them away). Click an app to open it or bring it forward; click the one you’re in and it hides. Drop files on an app to open them with it. Right-click for more; drag your apps to put them in order.',
+        switchEl(d.on, 'Show the Cat Dock', () => setAppDock({ on: !d.on }))),
+      settingRow('In the Dock’s place', rep ? 'Apple’s Dock hides itself while the Cat Dock is on (its own “Automatically hide and show the Dock”, with a long wait so it never pops up). Turn this off, or quit Cat Key, and Apple’s Dock comes straight back as it was.' : 'Off: Apple’s Dock stays, and the Cat Dock sits just above it.',
+        switchEl(rep, 'In the Dock’s place', () => setAppDock({ replace: !rep }))),
+      settingRow('Tuck it away', tuck === 'always' ? 'Hidden until you point at the edge of the screen.' : tuck === 'never' ? 'Always there, over your windows.' : 'A Mac keeps no room for a dock, so when the app you’re in has a window over it, it slides away. Point at the edge of the screen and it comes back.',
+        seg('Tuck it away', tuck, [['maximized', 'When covered'], ['always', 'Always'], ['never', 'Never']], (v) => setAppDock({ hide: v, autohide: false }))),
+      settingRow('Cat Finder button', 'A folder with cat’s ears next to the cat’s nose opens Cat Finder (right-click it for Finder and Downloads).',
+        switchEl(d.finder !== false, 'Cat Finder button', () => setAppDock({ finder: d.finder === false }))),
+      settingRow('The tail shows the desktop', 'Click the cat’s tail at the end and every app hides; click it again and they come back.',
+        switchEl(d.desktop !== false, 'The tail shows the desktop', () => setAppDock({ desktop: d.desktop === false }))),
+      settingRow('Where', 'Along the bottom of the screen, or upright against the left or right edge.',
+        seg('Where', d.edge, [['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right']], (v) => setAppDock({ edge: v }))),
+      settingRow('The wave', 'Icons rise as the pointer slides along the dock, the one under it most.',
+        switchEl(d.magnify !== false, 'The wave', () => setAppDock({ magnify: d.magnify === false }))),
+      settingRow('Open apps too', 'Apps you have open show up after your own, with a paw print under them. Off: only your apps.',
+        switchEl(d.running !== false, 'Open apps too', () => setAppDock({ running: d.running === false }))),
+      settingRow('Song and timer', 'What’s playing (with play and pause) and a running focus timer, as little tiles after your apps.',
+        switchEl(d.tiles !== false, 'Song and timer', () => setAppDock({ tiles: d.tiles === false }))),
+      h('div', { class: 'setting', style: { display: 'block' } }, h('div', { class: 't1', text: 'Your apps', style: { marginBottom: '8px' } }),
+        h('p', { class: 'hint', style: { margin: '0 0 10px' }, text: 'Kept apps stay on the dock when they’re closed: click one to open it. Right-click any app on the dock to keep it there or take it off. Too many for the dock? It scrolls: two fingers on the trackpad, dragging, or resting near either end.' }),
+        pins,
+        h('button', { class: 'btn ghost', type: 'button', style: { marginTop: '10px' }, html: `${icon('down')}<span>Bring over the apps in Apple’s Dock</span>`,
+          onclick: () => setAppDock({ windowsPins: false }).then(() => toast('Bringing over the apps in Apple’s Dock…')) })));
+  }
   return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Taskbar', style: { marginBottom: '4px' } }),
     settingRow('Show the Cat Taskbar', 'A black bar with a cat’s ears and tail: Start (a cat’s eye that blinks: click it for Cat Start), your apps, then the network, sound, battery and the clock. Click an app to open it or bring it to the front (clicked again, its next window, or it tucks away). Right-click for more; drag your apps to put them in order.',
       switchEl(d.on, 'Show the Cat Taskbar', () => setAppDock({ on: !d.on }))),
@@ -2836,7 +2875,7 @@ const setWidgets = (p) => commitSettings({ widgets: { ...widgetsNow(), ...p } })
 function widgetsSection() {
   const w = widgetsNow();
   const mac = PLAT() === 'mac';
-  if (mac) return h('section', { style: { gap: '0' } }, h('h2', { text: 'Widgets', style: { marginBottom: '4px' } }), h('p', { class: 'hint', text: 'Desktop widgets are for Windows for now.' }));
+  void mac;
   const item = (k) => w.items.find((i) => i.kind === k);
   const seg = (label, cur, opts, fn) => h('div', { class: 'seg soft', role: 'group', 'aria-label': label },
     ...opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(cur === v), text: l, onclick: () => fn(v) })));
@@ -2913,7 +2952,6 @@ function wallStatus(el, on) {
 }
 function wallpaperSection() {
   const w = wallNow();
-  if (PLAT() === 'mac') return h('section', { style: { gap: '0' } }, h('h2', { text: 'Live wallpaper', style: { marginBottom: '4px' } }), h('p', { class: 'hint', text: 'Live wallpapers are for Windows for now.' }));
   if (!WALL.files) wallFiles();
   const seg = (label, cur, opts, fn) => h('div', { class: 'seg soft', role: 'group', 'aria-label': label },
     ...opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(cur === v), text: l, onclick: () => fn(v) })));

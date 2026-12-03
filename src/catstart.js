@@ -8,6 +8,11 @@ import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound
 
 const T = window.__TAURI__;
 const MOCK = !T;
+// A Mac (in a browser: ?mac): Finder, System Settings and Activity Monitor instead of Windows' own.
+const MAC = T ? /Macintosh|Mac OS X/i.test(navigator.userAgent) : /[?&]mac\b/.test(location.search);
+const SYS = MAC
+  ? { settings: '/System/Applications/System Settings.app', taskmgr: '/System/Applications/Utilities/Activity Monitor.app', files: '/System/Library/CoreServices/Finder.app' }
+  : { settings: 'ms-settings:', taskmgr: 'taskmgr.exe', files: 'explorer.exe' };
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__startMock?.(cmd, args) ?? null));
 const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : null);
 const $ = (s, el = document) => el.querySelector(s);
@@ -286,7 +291,7 @@ function appMenu(a, e) {
     ['open', 'Open', () => open(a.path)],
     pinned ? ['unpin', 'Unpin from Start', () => invoke('catstart_pin', { path: a.path, name: a.name, pin: false })]
       : ['pin', 'Pin to Start', () => invoke('catstart_pin', { path: a.path, name: a.name, pin: true })],
-    /^[a-z]:\\/i.test(a.path) ? ['dock', 'Keep in the Cat Taskbar', () => invoke('appdock_pin', { path: a.path, name: a.name, pin: true })] : null,
+    (MAC ? /^\/.+\.app$/i.test(a.path) : /^[a-z]:\\/i.test(a.path)) ? ['dock', MAC ? 'Keep in the Cat Dock' : 'Keep in the Cat Taskbar', () => invoke('appdock_pin', { path: a.path, name: a.name, pin: true })] : null,
   ].filter((x) => x !== null));
   placeMenu(e.clientX, e.clientY);
 }
@@ -298,7 +303,7 @@ $('#power').addEventListener('click', (e) => {
   fill([
     ['lock', 'Lock', () => invoke('catstart_power', { what: 'lock' })],
     ['moon', 'Sleep', () => invoke('catstart_power', { what: 'sleep' })],
-    ['out', 'Sign out', () => invoke('catstart_power', { what: 'signout' })],
+    ['out', MAC ? 'Log out' : 'Sign out', () => invoke('catstart_power', { what: 'signout' })],
     null,
     ['restart', 'Restart', () => invoke('catstart_power', { what: 'restart' }), 'warn'],
     ['power', 'Shut down', () => invoke('catstart_power', { what: 'shutdown' }), 'warn'],
@@ -310,9 +315,14 @@ $('#power').addEventListener('click', (e) => {
   e.currentTarget.classList.add('on');
 });
 $('#files').addEventListener('click', () => open('catkey:finder'));
-$('#files').addEventListener('contextmenu', (e) => { e.preventDefault(); open('explorer.exe'); });
-$('#settings').addEventListener('click', () => open('ms-settings:'));
-$('#taskmgr').addEventListener('click', () => open('taskmgr.exe'));
+$('#files').addEventListener('contextmenu', (e) => { e.preventDefault(); open(SYS.files); });
+$('#settings').addEventListener('click', () => open(SYS.settings));
+$('#taskmgr').addEventListener('click', () => open(SYS.taskmgr));
+if (MAC) {
+  $('#files').title = 'Cat Finder (right-click: Finder)';
+  $('#taskmgr').title = 'Activity Monitor';
+  $('#settings').title = 'System Settings';
+}
 $('#me').addEventListener('click', () => invoke('catstart_settings').catch(() => {}));
 
 // ------------------------------------------------------------------ opening and closing

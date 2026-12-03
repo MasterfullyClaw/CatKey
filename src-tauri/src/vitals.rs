@@ -195,8 +195,69 @@ mod mac_impl {
             Some(s.0.clamp(0, 3) as u8)
         }
 
-        pub fn sample(&mut self, _detailed: bool) -> Vitals {
-            Vitals { cpu: self.cpu(), mem: Self::mem(), gpu: None, heat: Self::heat() }
+        /// How busy the graphics are (percent), as the graphics driver itself reports it
+        /// (IOAccelerator's "Device Utilization %", what Activity Monitor's GPU history shows).
+        fn gpu() -> Option<f32> {
+            use core_foundation::base::TCFType;
+            use core_foundation::string::CFString;
+            use std::ffi::c_void;
+            type CF = *const c_void;
+            #[link(name = "IOKit", kind = "framework")]
+            extern "C" {
+                fn IOServiceMatching(name: *const libc::c_char) -> CF;
+                fn IOServiceGetMatchingServices(port: u32, matching: CF, iter: *mut u32) -> i32;
+                fn IOIteratorNext(iter: u32) -> u32;
+                fn IORegistryEntryCreateCFProperties(entry: u32, props: *mut CF, allocator: CF, options: u32) -> i32;
+                fn IOObjectRelease(obj: u32) -> i32;
+            }
+            #[link(name = "CoreFoundation", kind = "framework")]
+            extern "C" {
+                fn CFDictionaryGetValue(dict: CF, key: CF) -> CF;
+                fn CFGetTypeID(cf: CF) -> usize;
+                fn CFDictionaryGetTypeID() -> usize;
+                fn CFNumberGetTypeID() -> usize;
+                fn CFNumberGetValue(n: CF, kind: isize, out: *mut c_void) -> bool;
+                fn CFRelease(cf: CF);
+            }
+            unsafe {
+                let matching = IOServiceMatching(c"IOAccelerator".as_ptr());
+                if matching.is_null() {
+                    return None;
+                }
+                let mut iter = 0u32;
+                if IOServiceGetMatchingServices(0, matching, &mut iter) != 0 {
+                    return None;
+                }
+                let stats_key = CFString::from_static_string("PerformanceStatistics");
+                let use_key = CFString::from_static_string("Device Utilization %");
+                let mut best: Option<f32> = None;
+                loop {
+                    let entry = IOIteratorNext(iter);
+                    if entry == 0 {
+                        break;
+                    }
+                    let mut props: CF = std::ptr::null();
+                    if IORegistryEntryCreateCFProperties(entry, &mut props, std::ptr::null(), 0) == 0 && !props.is_null() {
+                        let stats = CFDictionaryGetValue(props, stats_key.as_concrete_TypeRef() as CF);
+                        if !stats.is_null() && CFGetTypeID(stats) == CFDictionaryGetTypeID() {
+                            let v = CFDictionaryGetValue(stats, use_key.as_concrete_TypeRef() as CF);
+                            let mut n = 0f64;
+                            if !v.is_null() && CFGetTypeID(v) == CFNumberGetTypeID() && CFNumberGetValue(v, 6, &mut n as *mut f64 as *mut c_void) {
+                                let n = (n as f32).clamp(0.0, 100.0);
+                                best = Some(best.map_or(n, |b: f32| b.max(n)));
+                            }
+                        }
+                        CFRelease(props);
+                    }
+                    IOObjectRelease(entry);
+                }
+                IOObjectRelease(iter);
+                best
+            }
+        }
+
+        pub fn sample(&mut self, detailed: bool) -> Vitals {
+            Vitals { cpu: self.cpu(), mem: Self::mem(), gpu: if detailed { Self::gpu() } else { None }, heat: Self::heat() }
         }
     }
 }

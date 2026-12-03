@@ -5,10 +5,16 @@
 // and clips the window to the bar; this page draws it all in the app's accent colour.
 
 import { autoShape } from './shape.js';
+import { macHover } from './machover.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
 
 const T = window.__TAURI__;
 const MOCK = !T;
+// On a Mac it's the Cat Dock in the Dock's place: the cat's nose (Cat Start), Cat Finder and
+// CatGPT at its start, the litter box (the Bin) at its end, and no clock or tray (the menu
+// bar has those). In a browser, ?mac shows it that way.
+const MAC = T ? /Macintosh|Mac OS X/i.test(navigator.userAgent) : /[?&]mac\b/.test(location.search);
+macHover();
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__dockMock?.(cmd, args) ?? null));
 const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : null);
 const $ = (s) => document.querySelector(s);
@@ -82,7 +88,7 @@ window.__TAURI__?.event.listen('ck://look', () => dress());
 
 // The window is clipped to the bar (and its ears, tail, name bubble and menu).
 const shape = autoShape([['#bar', 0], ['.app', 0], ['.ear', 0], ['.tail', 2], ['#tip.on', 2], ['#menu', 0], ['.tucked #catch', 0]]);
-const tb = () => S.settings.replace !== false;
+const tb = () => !MAC && S.settings.replace !== false;
 const dockName = () => (tb() ? 'Cat Taskbar' : 'Cat Dock');
 
 // ------------------------------------------------------------------ drawing the apps
@@ -104,7 +110,7 @@ function iconFor(a) {
 
 /** The dock's edge, and whether it's tucked away or being pointed at. */
 function paintState() {
-  dock.className = `dock ${['left', 'right'].includes(S.settings.edge) ? S.settings.edge : 'bottom'}${S.settings.replace !== false ? ' tb' : ''}${S.tucked && !S.hover ? ' tucked' : ''}${S.hover ? ' hover' : ''}${S.settings.finder === false ? ' nofinder' : ''}${S.settings.desktop === false ? ' nodesk' : ''}`;
+  dock.className = `dock ${['left', 'right'].includes(S.settings.edge) ? S.settings.edge : 'bottom'}${tb() ? ' tb' : ''}${MAC ? ' mac' : ''}${S.tucked && !S.hover ? ' tucked' : ''}${S.hover ? ' hover' : ''}${S.settings.finder === false ? ' nofinder' : ''}${S.settings.desktop === false ? ' nodesk' : ''}`;
   shape.now(900);
 }
 
@@ -327,11 +333,12 @@ function openMenu(a, el) {
   if (a.path) {
     menu.append(a.pinned ? item('unpin', `Remove from the ${dockName()}`, () => invoke('appdock_pin', { path: a.path, name: a.name, pin: false }))
       : item('pin', `Keep in the ${dockName()}`, () => invoke('appdock_pin', { path: a.path, name: a.name, pin: true })));
-    menu.append(item('plus', 'Open a new window', () => invoke('appdock_new', { path: a.path }).catch(() => {})));
+    menu.append(item('plus', MAC ? 'New window' : 'Open a new window', () => invoke('appdock_new', { path: a.path }).catch(() => {})));
   }
-  if (a.windows.length) menu.append(item('x', a.windows.length > 1 ? `Close ${a.windows.length} windows` : 'Close', () => invoke('appdock_close', { key: a.key })));
-  // The bar itself (not an app): what Windows' own taskbar offers there.
+  if (a.windows.length) menu.append(item('x', MAC ? 'Quit' : a.windows.length > 1 ? `Close ${a.windows.length} windows` : 'Close', () => invoke('appdock_close', { key: a.key })));
+  // The bar itself (not an app): what Windows' own taskbar offers there (a Mac: the same, its way).
   if (a.bar && tb()) menu.append(item('task', 'Task Manager', () => sysDo('taskmgr')), item('desk', 'Show the desktop', () => sysDo('desktop')));
+  if (a.bar && MAC) menu.append(item('desk', 'Show the desktop', () => sysDo('desktop')), item('task', 'Activity Monitor', () => sysDo('taskmgr')));
   menu.append(h('hr'), item('gear', `${dockName()} settings`, () => invoke('appdock_open_settings')));
   placeMenu(el);
 }
@@ -360,10 +367,21 @@ cgptBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); invoke(
 cgptBtn.addEventListener('pointerenter', (e) => showTip('CatGPT', e.currentTarget));
 cgptBtn.addEventListener('pointerleave', hideTip);
 startBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); invoke('catstart_toggle').catch(() => sysDo('start')); });
-startBtn.addEventListener('pointerenter', (e) => showTip('Start', e.currentTarget));
+startBtn.addEventListener('pointerenter', (e) => showTip(MAC ? 'Cat Start' : 'Start', e.currentTarget));
 startBtn.addEventListener('pointerleave', hideTip);
 startBtn.addEventListener('contextmenu', (e) => {
   e.preventDefault();
+  if (MAC) {
+    openList('Cat Start', [
+      ['desk', 'Finder', () => sysDo('finder')],
+      ['task', 'Activity Monitor', () => sysDo('taskmgr')],
+      ['settings', 'System Settings', () => sysDo('settings')],
+      ['desk', 'Show the desktop', () => sysDo('desktop')],
+      null,
+      ['gear', 'Cat Dock settings', () => invoke('appdock_open_settings')],
+    ], startBtn);
+    return;
+  }
   openList('Start', [
     ['search', 'Search', () => sysDo('search')],
     ['task', 'Task Manager', () => sysDo('taskmgr')],
@@ -382,21 +400,67 @@ finderBtn.addEventListener('pointerleave', hideTip);
 finderBtn.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   openList('Cat Finder', [
-    ['desk', 'File Explorer', () => invoke('appdock_new', { path: 'explorer.exe' }).catch(() => {})],
+    MAC ? ['desk', 'Finder', () => sysDo('finder')] : ['desk', 'File Explorer', () => invoke('appdock_new', { path: 'explorer.exe' }).catch(() => {})],
+    MAC ? ['desk', 'Downloads', () => sysDo('downloads')] : null,
     null,
-    ['gear', 'Cat Taskbar settings', () => invoke('appdock_open_settings')],
-  ], finderBtn);
+    ['gear', `${dockName()} settings`, () => invoke('appdock_open_settings')],
+  ].filter((x, i, all) => x !== null || (i > 0 && all[i - 1] !== null)), finderBtn);
 });
 // The tail at the far end shows the desktop (and again brings the windows back).
 const tailEl = document.querySelector('.tail');
 tailEl.addEventListener('click', () => {
-  if (!tb() || S.settings.desktop === false) return;
+  if (!(tb() || MAC) || S.settings.desktop === false) return;
   hideTip();
   tailEl.classList.remove('flick-d'); void tailEl.offsetWidth; tailEl.classList.add('flick-d');
   sysDo('desktop');
 });
-tailEl.addEventListener('pointerenter', (e) => { if (tb() && S.settings.desktop !== false) showTip('Show the desktop', e.currentTarget); });
+tailEl.addEventListener('pointerenter', (e) => { if ((tb() || MAC) && S.settings.desktop !== false) showTip('Show the desktop', e.currentTarget); });
 tailEl.addEventListener('pointerleave', hideTip);
+
+// The litter box at the far end is the Bin (a Mac): click it to open the Bin; drop files on it
+// to throw them away (they can still be put back from the Bin).
+const trashBtn = $('#trash');
+trashBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); sysDo('trash'); });
+trashBtn.addEventListener('pointerenter', (e) => showTip('Bin', e.currentTarget));
+trashBtn.addEventListener('pointerleave', hideTip);
+
+// Files dragged over the dock: onto an app to open them with it, onto the litter box to bin them.
+function dropTarget(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el) return null;
+  if (el.closest('#trash')) return { el: trashBtn, trash: true };
+  const appEl = el.closest('.app');
+  const a = appEl && S.apps.find((x) => x.key === appEl.dataset.key);
+  return a && a.path ? { el: appEl, app: a } : null;
+}
+let dropOn = null;
+function markDrop(t) {
+  if (dropOn && dropOn !== t?.el) dropOn.classList.remove('drop');
+  dropOn = t?.el || null;
+  if (dropOn) dropOn.classList.add('drop');
+}
+listen('ck://appdock-drag', async (e) => {
+  const p = e.payload || {};
+  if (p.phase === 'leave') { markDrop(null); return; }
+  const [x, y] = p.at || [0, 0];
+  const t = dropTarget(x, y);
+  if (p.phase === 'over') { setHover(true); markDrop(t); return; }
+  markDrop(null);
+  const paths = p.paths || [];
+  if (!t || !paths.length) return;
+  try {
+    if (t.trash) {
+      const n = await invoke('appdock_trash', { paths });
+      trashBtn.classList.remove('gulp'); void trashBtn.offsetWidth; trashBtn.classList.add('gulp');
+      sounds.islandTab();
+      showTip(n === 1 ? 'In the Bin' : `${n} in the Bin`, trashBtn); setTimeout(hideTip, 1800);
+    } else {
+      await invoke('appdock_open_with', { app: t.app.path, files: paths });
+      t.el.classList.remove('pounce'); void t.el.offsetWidth; t.el.classList.add('pounce');
+      setTimeout(() => t.el.classList.remove('pounce'), 2000);
+    }
+  } catch (err) { showTip(String(err).slice(0, 60), t.el); setTimeout(hideTip, 2600); }
+});
 
 /** A small menu of [icon, text, fn] (null: a line). */
 function openList(title, items, el) {

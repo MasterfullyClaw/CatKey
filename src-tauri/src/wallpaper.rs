@@ -5,7 +5,10 @@
 //! It pauses while a window is maximized or a game fills the screen, so it never takes the
 //! graphics card from you, and the normal wallpaper comes back the moment it's turned off.
 //! Your videos are copied into Cat Key's folder (wallpapers/) and played from there by a
-//! little `ckwall://` address that serves only that folder. Windows only.
+//! little `ckwall://` address that serves only that folder.
+//!
+//! On a Mac the window sits at the desktop picture's own level, under the icons, on every
+//! Space, and lets every click through to the desktop.
 
 use catkey_core::config::WallpaperSettings;
 use serde::Serialize;
@@ -78,7 +81,7 @@ pub fn start(app: &AppHandle, s: &WallpaperSettings) {
 pub fn set_settings(s: &WallpaperSettings) {
     let before = NOW.lock().unwrap().replace(s.clone());
     let Some(app) = app_handle() else { return };
-    if !cfg!(windows) {
+    if !cfg!(any(windows, target_os = "macos")) {
         return;
     }
     let _ = app.emit_to("wallpaper", "ck://wallpaper", s);
@@ -92,7 +95,9 @@ pub fn set_settings(s: &WallpaperSettings) {
                     unsafe {
                         win::attach(&w)
                     };
-                    #[cfg(not(windows))]
+                    #[cfg(target_os = "macos")]
+                    mac_attach(&w);
+                    #[cfg(not(any(windows, target_os = "macos")))]
                     let _ = w;
                 } else {
                     set_status("no-layer", String::new());
@@ -139,6 +144,21 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
     std::thread::sleep(Duration::from_millis(250));
     crate::log("wallpaper: window ready");
     Some(w)
+}
+
+/// A Mac: the whole main screen, at the desktop picture's level (under the icons), on every
+/// Space, never taking a click.
+#[cfg(target_os = "macos")]
+fn mac_attach(w: &WebviewWindow) {
+    use crate::mac_win::{behavior, level};
+    crate::mac_win::set_layer(w, level::desktop(), behavior::DESKTOP);
+    let _ = w.set_ignore_cursor_events(true);
+    if let Some(n) = crate::mac_win::notch() {
+        crate::mac_win::set_frame(w, 0.0, 0.0, n.screen_w, n.screen_h);
+        crate::log(&format!("wallpaper: on the desktop, {}x{} points, under the icons", n.screen_w, n.screen_h));
+    }
+    crate::mac_win::show_quietly(w);
+    set_status("showing", String::new());
 }
 
 /// Set when another wallpaper app kept covering ours: stop fighting it until the
@@ -199,7 +219,9 @@ fn watch() {
             }
             #[cfg(windows)]
             let covered = unsafe { crate::island::maximized_in_front() || crate::coach::full_screen_app() };
-            #[cfg(not(windows))]
+            #[cfg(target_os = "macos")]
+            let covered = crate::mac_switch::front_fills_screen();
+            #[cfg(not(any(windows, target_os = "macos")))]
             let covered = false;
             let pause = covered && s.pause_covered;
             if PAUSED.swap(pause, Ordering::SeqCst) != pause {
@@ -441,11 +463,11 @@ pub fn wallpaper_remove(name: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn wallpaper_open_folder() -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
         crate::win::open_path(&dir().to_string_lossy())
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         Err("Windows only.".into())
     }

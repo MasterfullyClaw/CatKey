@@ -334,3 +334,144 @@ pub fn switch_close(id: &str) -> bool {
 pub fn window_icon(_id: &str) -> Option<String> {
     None
 }
+
+// ------------------------------------------------------------------ the Cat Dock
+
+/// An app with a Dock icon (one per app on a Mac), as the Cat Dock lists it.
+#[derive(Clone, Debug)]
+pub struct RunApp {
+    pub pid: i32,
+    pub name: String,
+    pub path: String,
+    pub hidden: bool,
+}
+
+/// The apps with a Dock icon right now, Cat Key's own left out. Cheap (no windows looked at).
+pub fn running() -> Vec<RunApp> {
+    let own = std::process::id() as i32;
+    autoreleasepool(|_| {
+        let ws = NSWorkspace::sharedWorkspace();
+        let mut out = Vec::new();
+        for app in ws.runningApplications().iter() {
+            if app.activationPolicy() != NSApplicationActivationPolicy::Regular || app.isTerminated() {
+                continue;
+            }
+            let pid = app.processIdentifier();
+            if pid == own {
+                continue;
+            }
+            let bundle = app.bundleIdentifier().map(|s| s.to_string()).unwrap_or_default();
+            let name = app.localizedName().map(|s| s.to_string()).unwrap_or_else(|| bundle.clone());
+            let path = app.bundleURL().and_then(|u| u.path()).map(|p| p.to_string()).unwrap_or_default();
+            out.push(RunApp { pid, name, path, hidden: app.isHidden() });
+        }
+        out
+    })
+}
+
+static LAST_FRONT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+static OWN_SINCE: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+
+/// Keep track of the app in front (a few times a second, from the Cat Dock's watch): a click
+/// on the Cat Dock brings Cat Key itself forward for a moment, and the dock still has to know
+/// which app you were in.
+pub fn note_front() {
+    let own = std::process::id() as i32;
+    let Some((_, pid)) = crate::win::front_app() else { return };
+    let mut since = OWN_SINCE.lock().unwrap_or_else(|e| e.into_inner());
+    if pid == own {
+        since.get_or_insert_with(Instant::now);
+    } else {
+        *since = None;
+        LAST_FRONT.store(pid, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// The app you're in: the one in front, or, while Cat Key is only in front because the Cat
+/// Dock was just clicked, the one before it. None while you're using Cat Key's own window.
+pub fn front_pid() -> Option<i32> {
+    let own = std::process::id() as i32;
+    let (_, pid) = crate::win::front_app()?;
+    if pid != own {
+        return Some(pid);
+    }
+    let since = *OWN_SINCE.lock().unwrap_or_else(|e| e.into_inner());
+    let just_now = since.map(|t| t.elapsed() < Duration::from_millis(1500)).unwrap_or(true);
+    let last = LAST_FRONT.load(std::sync::atomic::Ordering::SeqCst);
+    (just_now && last != 0).then_some(last)
+}
+
+/// Hide an app (like ⌘H).
+pub fn hide_app(pid: i32) -> bool {
+    autoreleasepool(|_| NSRunningApplication::runningApplicationWithProcessIdentifier(pid).map(|a| a.hide()).unwrap_or(false))
+}
+
+/// The windows on screen (normal ones, not too small) of one app, or of every app (pid 0):
+/// (pid, x, y, w, h) in points from the top left of the main screen, front to back.
+pub fn windows_on_screen(only: i32) -> Vec<(i32, f64, f64, f64, f64)> {
+    let own = std::process::id() as i32;
+    let mut out = Vec::new();
+    unsafe {
+        let list = CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | EXCLUDE_DESKTOP, 0);
+        if list.is_null() {
+            return out;
+        }
+        for i in 0..CFArrayGetCount(list) {
+            let d = CFArrayGetValueAtIndex(list, i);
+            if d.is_null() || number(d, kCGWindowLayer).unwrap_or(1) != 0 {
+                continue;
+            }
+            let Some(pid) = number(d, kCGWindowOwnerPID).map(|p| p as i32) else { continue };
+            if pid == own || (only != 0 && pid != only) || float(d, kCGWindowAlpha).unwrap_or(1.0) <= 0.01 {
+                continue;
+            }
+            let mut r = CGRect::default();
+            let b = CFDictionaryGetValue(d, kCGWindowBounds);
+            if b.is_null() || !CGRectMakeWithDictionaryRepresentation(b, &mut r) || r.size.width < 40.0 || r.size.height < 40.0 {
+                continue;
+            }
+            out.push((pid, r.origin.x, r.origin.y, r.size.width, r.size.height));
+        }
+        CFRelease(list);
+    }
+    out
+}
+
+/// Does the app you're in have a window over this spot (x, y, w, h in points)?
+pub fn front_covers(x: f64, y: f64, w: f64, h: f64) -> bool {
+    let Some(pid) = front_pid() else { return false };
+    windows_on_screen(pid).iter().any(|&(_, wx, wy, ww, wh)| wx < x + w && wx + ww > x && wy < y + h && wy + wh > y)
+}
+
+/// Does the app you're in fill the main screen (full screen, or zoomed to all of it)?
+pub fn front_fills_screen() -> bool {
+    let Some(pid) = front_pid() else { return false };
+    let Some(s) = screen_at(1.0, 1.0) else { return false };
+    let (sw, sh) = (s.full.w, s.full.h);
+    windows_on_screen(pid).iter().any(|&(_, wx, wy, ww, wh)| wx <= s.full.x + 2.0 && wy <= s.full.y + 40.0 && ww >= sw - 4.0 && wh >= sh - 44.0)
+}
+
+/// Show the desktop: every app hides; again, and the ones that hid come back.
+pub fn show_desktop() {
+    static HID: std::sync::Mutex<Vec<i32>> = std::sync::Mutex::new(Vec::new());
+    let mut hid = HID.lock().unwrap_or_else(|e| e.into_inner());
+    let visible: Vec<i32> = running().into_iter().filter(|a| !a.hidden).map(|a| a.pid).collect();
+    let with_windows: Vec<i32> = {
+        let on = windows_on_screen(0);
+        visible.into_iter().filter(|p| on.iter().any(|w| w.0 == *p)).collect()
+    };
+    if with_windows.is_empty() && !hid.is_empty() {
+        autoreleasepool(|_| {
+            for pid in hid.drain(..) {
+                if let Some(a) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) {
+                    a.unhide();
+                }
+            }
+        });
+        return;
+    }
+    for pid in &with_windows {
+        hide_app(*pid);
+    }
+    *hid = with_windows;
+}

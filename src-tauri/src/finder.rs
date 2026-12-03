@@ -538,6 +538,13 @@ fn details(path: &str) -> Result<Details, String> {
             (d.width, d.height, d.secs) = crate::win::media_props(path);
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        d.kind = crate::mac_meta::kind(path).unwrap_or_default();
+        if !md.is_dir() {
+            (d.width, d.height, d.secs) = crate::mac_meta::media(path);
+        }
+    }
     Ok(d)
 }
 
@@ -555,7 +562,11 @@ pub async fn finder_thumb(path: String, size: Option<u32>) -> Option<String> {
         {
             crate::win::thumbnail(&path, size.unwrap_or(128))
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        {
+            crate::mac_meta::thumbnail(&path, size.unwrap_or(128))
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
         {
             let _ = (path, size);
             None

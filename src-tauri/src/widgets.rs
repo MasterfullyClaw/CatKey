@@ -5,7 +5,10 @@
 //! icons and everything around them still take clicks. It belongs to the desktop itself (the
 //! desktop window is its owner), so it always sits right on top of the desktop and under
 //! every app, whether it's locked or not, and it comes up with the desktop when you show the
-//! desktop. Only while you type a to-do does it take the keyboard. Windows only.
+//! desktop. Only while you type a to-do does it take the keyboard.
+//!
+//! On a Mac the window sits just over the desktop icons and under every app, on every Space,
+//! and lets the pointer through wherever there's no widget.
 
 use crate::shape::SeeThrough;
 use catkey_core::config::WidgetSettings;
@@ -53,7 +56,7 @@ pub fn start(app: &AppHandle, s: &WidgetSettings) {
 pub fn set_settings(s: &WidgetSettings) {
     let before = NOW.lock().unwrap().replace(s.clone());
     let Some(app) = app_handle() else { return };
-    if !cfg!(windows) {
+    if !cfg!(any(windows, target_os = "macos")) {
         return;
     }
     let _ = app.emit_to("widgets", "ck://widgets-settings", s);
@@ -83,6 +86,12 @@ pub fn set_settings(s: &WidgetSettings) {
                 crate::coach::show_quietly(&w);
                 to_back(&w);
             }
+            #[cfg(target_os = "macos")]
+            {
+                crate::mac_win::show_quietly(&w);
+                std::thread::sleep(Duration::from_millis(250));
+                crate::shape::moved(&w);
+            }
         });
         watch();
     } else if let Some(w) = app.get_webview_window("widgets") {
@@ -102,11 +111,20 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
         .resizable(false)
         .focused(false)
         .visible(false);
+    #[cfg(target_os = "macos")]
+    let b = b.accept_first_mouse(true);
     let w = b.build().map_err(|e| crate::log(&format!("widgets window: {e}"))).ok()?;
     #[cfg(windows)]
     {
         crate::dock_drop::tool_window(&w);
         set_no_activate(&w, true);
+    }
+    // Just over the desktop icons, under every app, on every Space.
+    #[cfg(target_os = "macos")]
+    {
+        crate::mac_win::set_layer(&w, crate::mac_win::level::over_icons(), crate::mac_win::behavior::DESKTOP);
+        // Clicks go through until the pointer is over what it draws (see shape.rs).
+        let _ = w.set_ignore_cursor_events(true);
     }
     std::thread::sleep(Duration::from_millis(300));
     crate::log("widgets: window ready");
@@ -116,8 +134,14 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
 /// Over the main screen's work area (above the taskbar).
 fn place(w: &WebviewWindow) {
     let Some(m) = w.primary_monitor().ok().flatten() else { return };
-    #[cfg_attr(not(windows), allow(unused_mut))]
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(unused_mut))]
     let (mut x, mut y, mut ww, mut hh) = (m.position().x, m.position().y, m.size().width as i32, m.size().height as i32);
+    // A Mac: the screen without the menu bar (and Apple's Dock, while it shows).
+    #[cfg(target_os = "macos")]
+    if let Some((vx, vy, vw, vh)) = crate::mac_win::visible_area() {
+        let k = m.scale_factor();
+        (x, y, ww, hh) = ((vx * k).round() as i32, (vy * k).round() as i32, (vw * k).round() as i32, (vh * k).round() as i32);
+    }
     #[cfg(windows)]
     unsafe {
         use windows_sys::Win32::Foundation::POINT;
@@ -290,7 +314,11 @@ pub fn widgets_typing(app: AppHandle, on: bool) {
             to_back(&w);
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    if on {
+        let _ = w.set_focus();
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = (w, on);
 }
 
@@ -327,7 +355,12 @@ pub fn widgets_cursor(app: AppHandle) -> Option<(f64, f64)> {
         }
         Some(((p.x - at.x) as f64 / k, (p.y - at.y) as f64 / k))
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let (px, py) = crate::mac_switch::pointer()?;
+        Some((px - at.x as f64 / k, py - at.y as f64 / k))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = (k, at);
         None

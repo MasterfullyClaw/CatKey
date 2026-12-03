@@ -17,8 +17,10 @@ use std::time::{Duration, Instant};
 static ON: AtomicBool = AtomicBool::new(false);
 /// Room kept for the Cat Taskbar: its edge and how deep (physical pixels). None: none
 /// (it hides itself, so windows get the whole screen).
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 static ROOM: Mutex<Option<(String, i32)>> = Mutex::new(None);
 /// The Cat Taskbar's window (the app bar Windows keeps room for).
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 static BAR: AtomicIsize = AtomicIsize::new(0);
 /// Windows' taskbar is being shown for its tray icons, until then (only when Cat Key's own
 /// tray can't run).
@@ -31,6 +33,28 @@ fn note() -> std::path::PathBuf {
 /// Take Windows' taskbar's place (`room`: keep that much of the edge free for the Cat
 /// Taskbar, whose window is `bar`), or give it back.
 pub fn apply(replace: bool, room: Option<(String, i32)>, bar: isize) {
+    #[cfg(target_os = "macos")]
+    {
+        // A Mac keeps no room for anyone's bar: the Cat Dock stays over the windows and tucks
+        // itself away when one covers it. Here it's only Apple's Dock that hides, or comes back.
+        let _ = (room, bar);
+        if replace {
+            if !ON.swap(true, Ordering::SeqCst) {
+                let before = crate::mac_win::DockPrefs::now();
+                let _ = std::fs::write(note(), format!("Cat Key hid Apple's Dock; it brings it back when it starts.\n{}", before.to_note()));
+                crate::mac_win::hide_apple_dock();
+                crate::log(&format!("cat dock: in the Dock's place; Apple's Dock hides itself (before: autohide {}, delay {})", before.autohide.as_deref().unwrap_or("not set"), before.delay.as_deref().unwrap_or("not set")));
+            }
+        } else if ON.load(Ordering::SeqCst) {
+            restore();
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    apply_windows(replace, room, bar);
+}
+
+#[cfg(not(target_os = "macos"))]
+fn apply_windows(replace: bool, room: Option<(String, i32)>, bar: isize) {
     if !cfg!(windows) {
         return;
     }
@@ -83,18 +107,26 @@ pub fn restore() {
         imp::set_autohide(before);
         imp::show_trays();
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = before;
+        let prefs = std::fs::read_to_string(note()).map(|t| crate::mac_win::DockPrefs::from_note(&t)).unwrap_or_default();
+        if was || note().exists() {
+            crate::mac_win::restore_apple_dock(&prefs);
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = before;
     let _ = std::fs::remove_file(note());
     if was {
-        crate::log("cat taskbar: the Windows taskbar is back");
+        crate::log(if cfg!(target_os = "macos") { "cat dock: Apple's Dock is back" } else { "cat taskbar: the Windows taskbar is back" });
     }
 }
 
 /// At start: if Cat Key was closed while the taskbar was hidden, bring it back.
 pub fn recover() {
     if note().exists() {
-        crate::log("cat taskbar: bringing back the taskbar left hidden last time");
+        crate::log(if cfg!(target_os = "macos") { "cat dock: bringing back Apple's Dock, left hidden last time" } else { "cat taskbar: bringing back the taskbar left hidden last time" });
         ON.store(true, Ordering::SeqCst);
         restore();
     }

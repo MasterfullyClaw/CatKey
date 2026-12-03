@@ -2,7 +2,8 @@
 //! a cat's eye that blinks, a search box, your pinned apps, recent files, every app A–Z and
 //! the power buttons. The Start button opens it, and so does the Windows key pressed alone
 //! (while the Cat Taskbar is in the taskbar's place); click away or press Esc and it goes.
-//! Windows only.
+//! On a Mac the cat's nose on the Cat Dock opens it: your apps from Applications, the files
+//! you opened lately (from Spotlight), and sleep, lock, log out, restart and shut down.
 
 use catkey_core::config::DockPin;
 use serde::Serialize;
@@ -80,6 +81,13 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
     let w = w?;
     #[cfg(windows)]
     crate::dock_drop::tool_window(&w);
+    // At the Cat Dock's height, on whichever Space you're on.
+    #[cfg(target_os = "macos")]
+    crate::mac_win::set_layer(
+        &w,
+        crate::mac_win::level::DOCK,
+        crate::mac_win::behavior::ALL_SPACES | crate::mac_win::behavior::FULL_SCREEN_AUX | crate::mac_win::behavior::IGNORES_CYCLE,
+    );
     std::thread::sleep(Duration::from_millis(350));
     Some(w)
 }
@@ -111,7 +119,7 @@ pub fn toggle() {
 
 fn toggle_now() {
     let Some(app) = app_handle() else { return };
-    if !cfg!(windows) {
+    if !cfg!(any(windows, target_os = "macos")) {
         return;
     }
     let w = match app.get_webview_window("catstart") {
@@ -165,11 +173,19 @@ fn all_apps() -> Vec<StartApp> {
     if let Some(a) = APPS.lock().ok().and_then(|g| g.clone()) {
         return a;
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let mut out: Vec<StartApp> = crate::win::installed_apps().into_iter().map(|a| StartApp { name: a.name, path: a.path }).collect();
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     let mut out: Vec<StartApp> = Vec::new();
+    #[cfg(target_os = "macos")]
+    for (name, path) in [("Cat Finder", "catkey:finder"), ("Finder", "/System/Library/CoreServices/Finder.app")] {
+        if !out.iter().any(|a| a.name.eq_ignore_ascii_case(name)) {
+            out.push(StartApp { name: name.into(), path: path.into() });
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
     let win = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
+    #[cfg(not(target_os = "macos"))]
     for (name, path) in [
         ("Cat Finder", "catkey:finder".to_string()),
         ("Settings", "ms-settings:".to_string()),
@@ -219,7 +235,18 @@ fn recent(limit: usize) -> Vec<RecentFile> {
         }
         out
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        crate::mac_meta::recent(limit)
+            .into_iter()
+            .map(|(path, ago)| {
+                let p = std::path::Path::new(&path);
+                let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.clone());
+                RecentFile { name, dir: p.is_dir(), path, ago: ago as u64 }
+            })
+            .collect()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = limit;
         Vec::new()
@@ -242,7 +269,12 @@ fn seed_pins(app: &AppHandle) -> Vec<DockPin> {
             }
         }
     };
-    for n in ["Cat Finder", "File Explorer", "Google Chrome", "Microsoft Edge", "Firefox", "Settings", "Calculator", "Notepad", "Spotify", "Discord", "Visual Studio Code", "Microsoft Store", "Task Manager"] {
+    let names: &[&str] = if cfg!(target_os = "macos") {
+        &["Cat Finder", "Finder", "Safari", "Google Chrome", "Mail", "Calendar", "Notes", "Photos", "Music", "Spotify", "Visual Studio Code", "System Settings", "Activity Monitor"]
+    } else {
+        &["Cat Finder", "File Explorer", "Google Chrome", "Microsoft Edge", "Firefox", "Settings", "Calculator", "Notepad", "Spotify", "Discord", "Visual Studio Code", "Microsoft Store", "Task Manager"]
+    };
+    for n in names {
         add(n);
     }
     for a in cfg.settings.app_dock.pinned.iter() {
@@ -307,7 +339,11 @@ pub fn catstart_open(app: AppHandle, path: String) -> Result<(), String> {
         }
         crate::win::launch(&path, "")
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        crate::win::launch(&path, "")
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = path;
         Err("Cat Start is for Windows.".into())
@@ -377,10 +413,50 @@ pub fn catstart_power(app: AppHandle, what: String) -> Result<(), String> {
             _ => Err("Unknown.".into()),
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        mac_power(&what)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = what;
         Err("Cat Start is for Windows.".into())
+    }
+}
+
+/// A Mac: lock the screen, sleep, or ask macOS to log out, restart or shut down (it asks you
+/// first, with its own little countdown).
+#[cfg(target_os = "macos")]
+fn mac_power(what: &str) -> Result<(), String> {
+    use std::process::{Command, Stdio};
+    let run = |cmd: &str, args: &[&str]| -> Result<(), String> {
+        Command::new(cmd).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(|_| ()).map_err(|e| e.to_string())
+    };
+    match what {
+        "lock" => {
+            // The menu bar's own Lock Screen; failing that, the display sleeps (which locks it).
+            let locked = unsafe {
+                let lib = libc::dlopen(c"/System/Library/PrivateFrameworks/login.framework/Versions/Current/login".as_ptr(), libc::RTLD_LAZY);
+                let f = if lib.is_null() { std::ptr::null_mut() } else { libc::dlsym(lib, c"SACLockScreenImmediate".as_ptr()) };
+                if f.is_null() {
+                    false
+                } else {
+                    let lock: extern "C" fn() -> i32 = std::mem::transmute(f);
+                    lock();
+                    true
+                }
+            };
+            if locked {
+                Ok(())
+            } else {
+                run("/usr/bin/pmset", &["displaysleepnow"])
+            }
+        }
+        "sleep" => run("/usr/bin/pmset", &["sleepnow"]),
+        "signout" => run("/usr/bin/osascript", &["-e", "tell application \"loginwindow\" to «event aevtlogo»"]),
+        "restart" => run("/usr/bin/osascript", &["-e", "tell application \"loginwindow\" to «event aevtrrst»"]),
+        "shutdown" => run("/usr/bin/osascript", &["-e", "tell application \"loginwindow\" to «event aevtrsdn»"]),
+        _ => Err("Unknown.".into()),
     }
 }
 

@@ -297,3 +297,44 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .left .apps.scroll { padding: 0 96px 0 14px; margin: 0 -96px 0 -14px; }
 .right .apps.scroll { padding: 0 14px 0 96px; margin: 0 -14px 0 -96px; }
 .apps.scroll .track.live { transition: none; }
+
+/* ======================================================================================
+   A Mac: the Cat Dock, in the Dock's place. The cat's nose (Cat Start), Cat Finder and
+   CatGPT at its start, then your apps, the song and timer, and the litter box (the Bin) at
+   its end. No clock or tray: the menu bar has those.
+   ====================================================================================== */
+.lsep, .rsep, .trash { display: none; }
+.mac .start, .mac .finder, .mac .cgpt, .mac .trash { display: flex; align-items: center; justify-content: center; flex: none; align-self: center; }
+.mac .start { width: 46px; height: 46px; border-radius: 13px; transition: background .15s, transform .3s var(--spring); }
+.mac .start svg { width: 40px; height: 40px; }
+.mac .finder { width: 46px; height: 46px; border-radius: 13px; transition: background .15s; }
+.mac .finder svg { width: 30px; height: 30px; }
+.mac .start:hover, .mac .finder:hover, .mac .trash:hover { background: rgba(255,255,255,.07); }
+.mac .cgpt { width: 40px; height: 40px; margin: 0 2px; border-radius: 20px; border: 1.5px solid transparent;
+  background: linear-gradient(#0b0b0e, #0b0b0e) padding-box, linear-gradient(120deg, var(--ac), #9C8CFF 55%, #5EC8FF) border-box; transition: box-shadow .2s, transform .2s var(--spring); }
+.mac .cgpt:hover { box-shadow: 0 0 18px -6px var(--glow); transform: translateY(-1px); }
+.mac .cgpt svg { width: 19px; height: 19px; }
+.mac .lsep, .mac .rsep { display: block; flex: none; align-self: center; width: 1px; height: 34px; margin: 0 3px; background: var(--line); border-radius: 1px; }
+.mac.left .lsep, .mac.right .lsep, .mac.left .rsep, .mac.right .rsep { width: 34px; height: 1px; margin: 3px 0; }
+.mac.left .bar, .mac.right .bar { align-items: center; }
+.mac .tiles:empty + .rsep { display: none; }
+
+/* the litter box: a tray of litter with a scoop resting in it; files dropped here go to the Bin */
+.mac .trash { width: 48px; height: 48px; border-radius: 13px; transition: background .15s, transform .3s var(--spring); }
+.trash svg { width: 40px; height: 40px; overflow: visible; }
+.trash .tray { fill: color-mix(in srgb, var(--ac) 22%, #141418); stroke: var(--ac); stroke-width: 1.4; stroke-linejoin: round; }
+.trash .rim { fill: none; stroke: var(--ac); stroke-width: 2.2; stroke-linecap: round; }
+.trash .litter circle { fill: color-mix(in srgb, var(--ac) 30%, #d9d2c3); }
+.trash .scoop path { fill: none; stroke: var(--mu); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform-origin: 30px 14px; transition: transform .4s var(--spring); }
+.trash .print { fill: var(--ac); opacity: .6; }
+.trash:hover .scoop path { transform: rotate(-14deg); }
+.trash.drop, .app.drop { background: var(--acs); box-shadow: 0 0 0 2px var(--ac), 0 0 22px -6px var(--glow); }
+.trash.drop { transform: scale(1.12); }
+.trash.gulp svg { animation: gulp .6s var(--spring); }
+@keyframes gulp { 0% { transform: none; } 30% { transform: scale(1.18, .86); } 60% { transform: scale(.94, 1.08); } 100% { transform: none; } }
+
+/* the tail shows the desktop on a Mac too */
+.mac .tail { pointer-events: auto; cursor: pointer; }
+.mac .tail:hover .tip { opacity: 1; filter: drop-shadow(0 0 4px var(--glow)); }
+.mac.nodesk .tail { pointer-events: none; cursor: default; }
+.calm .trash svg, .calm .trash .scoop path { animation: none !important; transition: none; }

@@ -4,6 +4,7 @@
 // to the widgets, so the desktop icons around them still work.
 
 import { autoShape } from './shape.js';
+import { macHover } from './machover.js';
 import { furOf } from './fur.js';
 import { catClock, startCatClock, catClockNow, setCalm } from './catclock.js';
 
@@ -12,6 +13,7 @@ const MOCK = !T;
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__wMock?.(cmd, args) ?? null));
 const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : null);
 const board = document.getElementById('board');
+macHover();
 
 const S = { settings: null, todos: [], vitals: null, hist: { cpu: [], gpu: [], mem: [] }, timer: null, preset: 25, adding: false, calm: false };
 

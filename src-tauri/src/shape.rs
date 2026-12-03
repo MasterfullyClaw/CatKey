@@ -1,7 +1,12 @@
 //! See-through windows (the CatGPT wheel, the Dock, tips, the cat walk…) clip themselves
 //! to what they show. On some Windows PCs the graphics driver draws a see-through window's
 //! empty parts as a solid box; clipped, nothing around the cat or the wheel can show, and
-//! clicks between the petals reach the app underneath. On a Mac there's nothing to do.
+//! clicks between the petals reach the app underneath.
+//!
+//! On a Mac the window isn't cut; instead it lets the pointer through wherever its page
+//! draws nothing (the island, the Cat Dock and the widgets), and tells the page where the
+//! pointer is while it's over what it draws: a Mac only tells the window you're typing in
+//! about the pointer, and these never take the keyboard.
 
 use serde::Deserialize;
 use tauri::{Manager, Runtime, WebviewWindow, WebviewWindowBuilder};
@@ -26,7 +31,7 @@ impl<'a, R: Runtime, M: Manager<R>> SeeThrough for WebviewWindowBuilder<'a, R, M
 /// A shape in CSS pixels from the window's top-left: a rounded box, or an ellipse when the
 /// corner radius is half the smaller side or more.
 #[derive(Deserialize, Debug, Clone, Copy)]
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 pub struct Shape {
     x: f64,
     y: f64,
@@ -69,9 +74,188 @@ pub fn shape_window(window: WebviewWindow, shapes: Vec<Shape>, seq: Option<u64>)
     }
     #[cfg(windows)]
     win::apply(&window, &shapes);
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    mac::apply(&window, &shapes);
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = (window, shapes);
     drop(last);
+}
+
+/// A shaped window moved or came up (Mac): look at where it is now.
+#[cfg_attr(not(target_os = "macos"), allow(unused_variables, dead_code))]
+pub fn moved(w: &WebviewWindow) {
+    #[cfg(target_os = "macos")]
+    mac::refresh(w.label());
+}
+
+/// What a window draws right now, as one box in points on the screen (Mac): x, y, w, h.
+#[cfg(target_os = "macos")]
+pub fn solid_box(label: &str) -> Option<(f64, f64, f64, f64)> {
+    mac::solid_box(label)
+}
+
+#[cfg(target_os = "macos")]
+mod mac {
+    use super::Shape;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    use tauri::{Emitter, WebviewWindow};
+
+    /// The windows that get the pointer told to their page (the rest only let it through).
+    const FEED: [&str; 3] = ["island", "appdock", "widgets"];
+
+    struct Tracked {
+        win: WebviewWindow,
+        label: String,
+        shapes: Vec<Shape>,
+        /// Where the window is: x, y, w, h in points from the top left of the main screen.
+        frame: (f64, f64, f64, f64),
+        visible: bool,
+        looked: Instant,
+        /// The window lets the pointer through right now.
+        through: bool,
+        /// Where the page was last told the pointer is (None: not over it).
+        told: Option<(i32, i32)>,
+    }
+
+    static TRACKED: Mutex<Vec<Tracked>> = Mutex::new(Vec::new());
+    static RUNNING: AtomicBool = AtomicBool::new(false);
+
+    /// Where a window is now and whether it shows: asked of the window itself (which waits
+    /// for the main thread), so never while the list is held.
+    fn measure(w: &WebviewWindow) -> Option<((f64, f64, f64, f64), bool)> {
+        let (Ok(pos), Ok(size), Ok(k), Ok(vis)) = (w.outer_position(), w.outer_size(), w.scale_factor(), w.is_visible()) else {
+            return None;
+        };
+        let k = if k > 0.0 { k } else { 1.0 };
+        Some(((pos.x as f64 / k, pos.y as f64 / k, size.width as f64 / k, size.height as f64 / k), vis))
+    }
+
+    fn store(label: &str, got: Option<((f64, f64, f64, f64), bool)>) {
+        let mut g = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
+        match got {
+            Some((frame, visible)) => {
+                if let Some(t) = g.iter_mut().find(|t| t.label == label) {
+                    t.frame = frame;
+                    t.visible = visible;
+                    t.looked = Instant::now();
+                }
+            }
+            // The window is gone.
+            None => g.retain(|t| t.label != label),
+        }
+    }
+
+    pub fn apply(w: &WebviewWindow, shapes: &[Shape]) {
+        let label = w.label().to_string();
+        let fresh = {
+            let mut g = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
+            match g.iter_mut().find(|t| t.label == label) {
+                Some(t) => {
+                    t.shapes = shapes.to_vec();
+                    t.win = w.clone();
+                    false
+                }
+                None => {
+                    g.push(Tracked { win: w.clone(), label: label.clone(), shapes: shapes.to_vec(), frame: (0.0, 0.0, 0.0, 0.0), visible: false, looked: Instant::now(), through: false, told: None });
+                    true
+                }
+            }
+        };
+        if fresh {
+            store(&label, measure(w));
+            crate::log(&format!("shape: {label} lets the pointer through outside what it draws"));
+        }
+        if !RUNNING.swap(true, Ordering::SeqCst) {
+            std::thread::Builder::new().name("catkey-pointer".into()).spawn(run).ok();
+        }
+    }
+
+    pub fn refresh(label: &str) {
+        let w = {
+            let g = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
+            g.iter().find(|t| t.label == label).map(|t| t.win.clone())
+        };
+        if let Some(w) = w {
+            store(label, measure(&w));
+        }
+    }
+
+    pub fn solid_box(label: &str) -> Option<(f64, f64, f64, f64)> {
+        let g = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
+        let t = g.iter().find(|t| t.label == label)?;
+        let mut b: Option<(f64, f64, f64, f64)> = None;
+        for s in t.shapes.iter().filter(|s| s.w > 0.5 && s.h > 0.5) {
+            let (l, tp, r, bt) = (s.x, s.y, s.x + s.w, s.y + s.h);
+            b = Some(match b {
+                None => (l, tp, r, bt),
+                Some((a, c, d, e)) => (a.min(l), c.min(tp), d.max(r), e.max(bt)),
+            });
+        }
+        let (l, tp, r, bt) = b?;
+        Some((t.frame.0 + l, t.frame.1 + tp, r - l, bt - tp))
+    }
+
+    fn inside(s: &Shape, x: f64, y: f64) -> bool {
+        const PAD: f64 = 1.0;
+        if !(x >= s.x - PAD && x <= s.x + s.w + PAD && y >= s.y - PAD && y <= s.y + s.h + PAD) {
+            return false;
+        }
+        // An ellipse (its radius is half its smaller side or more): inside the oval only.
+        if s.r * 2.0 >= s.w.min(s.h) - 0.5 && s.w > 4.0 && s.h > 4.0 {
+            let (cx, cy, rx, ry) = (s.x + s.w / 2.0, s.y + s.h / 2.0, s.w / 2.0 + PAD, s.h / 2.0 + PAD);
+            let (dx, dy) = ((x - cx) / rx, (y - cy) / ry);
+            return dx * dx + dy * dy <= 1.0;
+        }
+        true
+    }
+
+    /// Watch the pointer: over something a window draws, that window takes it (and its page
+    /// hears where it is); anywhere else it goes through to whatever is underneath.
+    fn run() {
+        loop {
+            // Now and then, where each window is (outside the list: that waits on the main thread).
+            let stale: Vec<(String, WebviewWindow)> = {
+                let g = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
+                g.iter().filter(|t| t.looked.elapsed() > Duration::from_millis(1500)).map(|t| (t.label.clone(), t.win.clone())).collect()
+            };
+            for (label, w) in stale {
+                store(&label, measure(&w));
+            }
+            let mut near = false;
+            let mut through: Vec<(WebviewWindow, bool)> = Vec::new();
+            let mut tell: Vec<(WebviewWindow, String, Option<[i32; 2]>)> = Vec::new();
+            if let Some((px, py)) = crate::mac_switch::pointer() {
+                let mut g = TRACKED.lock().unwrap_or_else(|e| e.into_inner());
+                for t in g.iter_mut() {
+                    let (fx, fy, fw, fh) = t.frame;
+                    let over_window = t.visible && px >= fx && px < fx + fw && py >= fy && py < fy + fh;
+                    near |= over_window;
+                    let (lx, ly) = (px - fx, py - fy);
+                    let hit = over_window && t.shapes.iter().any(|s| inside(s, lx, ly));
+                    if hit == t.through {
+                        t.through = !hit;
+                        through.push((t.win.clone(), !hit));
+                    }
+                    if FEED.contains(&t.label.as_str()) {
+                        let at = hit.then(|| (lx.round() as i32, ly.round() as i32));
+                        if at != t.told {
+                            t.told = at;
+                            tell.push((t.win.clone(), t.label.clone(), at.map(|(x, y)| [x, y])));
+                        }
+                    }
+                }
+            }
+            for (w, on) in through {
+                let _ = w.set_ignore_cursor_events(on);
+            }
+            for (w, label, at) in tell {
+                let _ = w.emit_to(label.as_str(), "ck://hover", at);
+            }
+            std::thread::sleep(Duration::from_millis(if near { 16 } else { 60 }));
+        }
+    }
 }
 
 #[cfg(windows)]

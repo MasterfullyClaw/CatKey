@@ -1,0 +1,84 @@
+name: Mac dev build
+
+# A quick Mac-only build for trying Mac changes before a release: the app for Apple
+# Silicon, started on a real Mac with its dock, island and widgets on, pictures of the
+# screen, its log, and a disk image to try. Branches named mac/… run it by themselves.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["mac/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci || npm install
+      - name: Build the Mac app (Apple Silicon)
+        run: npx tauri build --target aarch64-apple-darwin --bundles app --config src-tauri/tauri.release.json -- --locked
+      - name: Disk image
+        run: |
+          set -e
+          APP="target/aarch64-apple-darwin/release/bundle/macos/Cat Key.app"
+          codesign --verify --verbose "$APP" || codesign --force --deep --sign - "$APP"
+          mkdir -p out dmg
+          cp -R "$APP" dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Cat Key" -srcfolder dmg -ov -format UDZO out/CatKey-mac-dev.dmg
+          ls -la out
+      - name: Start it with the Cat Dock, the island and widgets, and take pictures
+        run: |
+          APP="$PWD/target/aarch64-apple-darwin/release/bundle/macos/Cat Key.app"
+          LOG="$HOME/Library/Application Support/CatKey/catkey.log"
+          mkdir -p pics "$HOME/Library/Application Support/CatKey"
+          defaults read com.apple.dock autohide > pics/dock-before.txt 2>&1 || echo "autohide not set" > pics/dock-before.txt
+          open "$APP"
+          sleep 30
+          pgrep -x CatKey > /dev/null && echo "running" || { cat "$LOG"; echo "Cat Key stopped by itself"; exit 1; }
+          screencapture -x pics/1-start.png || echo "no screen pictures here"
+          # Point at the dock: the wave, and a name over an app.
+          cat > move.swift <<'EOF'
+          import CoreGraphics
+          import Foundation
+          let args = CommandLine.arguments
+          let x = Double(args[1]) ?? 0, y = Double(args[2]) ?? 0
+          let e = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)
+          e?.post(tap: .cghidEventTap)
+          EOF
+          H=$(system_profiler SPDisplaysDataType | awk -F'x' '/Resolution/ {print $2; exit}' | awk '{print $1}')
+          W=$(system_profiler SPDisplaysDataType | awk '/Resolution/ {print $2; exit}')
+          echo "screen: ${W}x${H}"
+          swift move.swift $((W / 2)) $((H - 30)) || true
+          sleep 2
+          screencapture -x pics/2-pointing-at-dock.png || true
+          swift move.swift $((W / 2)) 8 || true
+          sleep 2
+          screencapture -x pics/3-pointing-at-island.png || true
+          defaults read com.apple.dock autohide > pics/dock-during.txt 2>&1 || true
+          defaults read com.apple.dock autohide-delay >> pics/dock-during.txt 2>&1 || true
+          cp "$LOG" pics/catkey.log || true
+          grep -E "dock|island|shape|mac windows|wallpaper|widgets|crash|permissions" "$LOG" | sed 's/^/::notice title=Mac log::/' || true
+          osascript -e 'tell application "Cat Key" to quit' || pkill -x CatKey || true
+          sleep 4
+          defaults read com.apple.dock autohide > pics/dock-after.txt 2>&1 || echo "autohide not set" > pics/dock-after.txt
+          echo "::notice title=Apple's Dock::before $(cat pics/dock-before.txt | tr '\n' ' ') during $(cat pics/dock-during.txt | tr '\n' ' ') after $(cat pics/dock-after.txt | tr '\n' ' ')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CatKey-mac-dev
+          path: out/*
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mac-pictures
+          path: pics/*
+          if-no-files-found: ignore

@@ -1,12 +1,14 @@
-// See-through windows clip themselves to what they show (Windows only). On some PCs the
-// graphics driver draws a see-through window's empty parts as a solid box; clipped to the
-// cat, the wheel or the tip, nothing else can show, and clicks around them go through.
+// See-through windows clip themselves to what they show. On some PCs the graphics driver
+// draws a see-through window's empty parts as a solid box; clipped to the cat, the wheel or
+// the tip, nothing else can show, and clicks around them go through. On a Mac nothing is
+// cut: the window lets the pointer through wherever these shapes aren't (boxes are enough).
 // parts: [[selector, padding px, how], …]. how: true for an ellipse around it (a cat that
 // isn't box-shaped), or 'fine' to follow the SVG drawn inside it exactly (ears, a tail,
 // paws: their box would show as a box). follow: keep tracking (things that move by themselves).
 
 const T = window.__TAURI__;
-const ON = !!T && /Windows/i.test(navigator.userAgent);
+const MAC = !!T && /Macintosh|Mac OS X/i.test(navigator.userAgent);
+const ON = !!T && (/Windows/i.test(navigator.userAgent) || MAC);
 
 const radius = (raw, side) => {
   let v = parseFloat(raw || '0') || 0;
@@ -112,7 +114,7 @@ function shapesOf(parts) {
       if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < 0.02) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1) continue;
-      if (how === 'fine') { out.push(...fineShapes(el)); continue; }
+      if (how === 'fine' && !MAC) { out.push(...fineShapes(el)); continue; }
       const side = Math.min(r.width, r.height);
       const box = { x: r.left - pad, y: r.top - pad, w: r.width + 2 * pad, h: r.height + 2 * pad };
       if (how === true) { out.push({ ...box, r: Math.max(r.width, r.height) }); continue; }
@@ -166,7 +168,7 @@ export function autoShape(parts, { follow = false, fps = 30 } = {}) {
     // Parts that weren't in the window's shape a moment ago get drawn again on the way in:
     // what WebView2 last drew there (a menu since closed) must never show through.
     const fresh = shapes.filter((n) => !before.some((p) => n.x >= p.x - 0.5 && n.y >= p.y - 0.5 && n.x + n.w <= p.x + p.w + 0.5 && n.y + n.h <= p.y + p.h + 0.5));
-    if (fresh.length && before.length) redraw(fresh);
+    if (fresh.length && before.length && !MAC) redraw(fresh);
     before = shapes;
     window.__shapes = shapes;
     // Numbered: Cat Key puts them in side by side, so a late one must not undo a newer one.

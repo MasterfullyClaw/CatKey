@@ -5,6 +5,7 @@
 // the music and runs the shelf; this page draws it all in the app's accent colour.
 
 import { autoShape } from './shape.js';
+import { macHover } from './machover.js';
 import { furOf, lum } from './fur.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
 
@@ -715,8 +716,23 @@ setInterval(() => {
   if (S.open && S.tab === 'timer' && S.timer && S.timer.state !== 'idle') renderCard();
 }, 1000);
 
+/** On a Mac: the notch the island sits in (how wide and tall), or the menu bar's middle. */
+function applyNotch(n) {
+  isl.classList.toggle('mac', !!n);
+  isl.classList.toggle('hw', !!n?.real);
+  if (n) {
+    isl.style.setProperty('--hw', `${Math.round(n.w)}px`);
+    isl.style.setProperty('--hh', `${Math.round(n.h)}px`);
+  }
+  shape.now(900);
+}
+
+macHover();
+
 async function boot() {
   applySettings(await invoke('island_info').catch(() => null));
+  applyNotch(await invoke('island_notch').catch(() => null));
+  listen('ck://island-notch', (e) => applyNotch(e.payload));
   if (!MOCK) isl.classList.toggle('slim', S.settings.slim !== false && !!(await invoke('island_slim').catch(() => false)));
   S.media = await invoke('media_now').catch(() => null);
   S.amb = await invoke('ambience_state').catch(() => null);

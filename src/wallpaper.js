@@ -39,7 +39,7 @@ async function show() {
   {
     const url = kind === 'art'
       ? `assets/art/${name === 'cat' ? catArt(u.id) : ART.includes(name) ? name : 'crew'}.webp`
-      : `http://ckwall.localhost/${encodeURIComponent(name)}`;
+      : `${/Windows/i.test(navigator.userAgent) ? 'http://ckwall.localhost/' : 'ckwall://localhost/'}${encodeURIComponent(name)}`;
     if (kind === 'file' && /\.(mp4|webm|mov)$/i.test(name)) {
       const v = document.createElement('video');
       Object.assign(v, { src: url, muted: true, loop: true, autoplay: true, playsInline: true });
