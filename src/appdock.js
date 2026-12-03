@@ -384,7 +384,9 @@ const sysDo = (what) => invoke('appdock_system', { what }).catch(() => {});
 const startBtn = $('#start');
 const cgptBtn = $('#cgpt');
 cgptBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); invoke('appdock_catgpt').catch(() => {}); });
-cgptBtn.addEventListener('pointerenter', (e) => showTip('CatGPT', e.currentTarget));
+// Right-click: the CatGPT app itself (terminals, chats, everything you made).
+cgptBtn.addEventListener('contextmenu', (e) => { e.preventDefault(); hideTip(); invoke('hub_open', { view: null }).catch(() => {}); });
+cgptBtn.addEventListener('pointerenter', (e) => showTip('CatGPT · right-click for the app', e.currentTarget));
 cgptBtn.addEventListener('pointerleave', hideTip);
 startBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); invoke('catstart_toggle').catch(() => sysDo('start')); });
 startBtn.addEventListener('pointerenter', (e) => showTip(MAC ? 'Cat Start' : 'Start', e.currentTarget));

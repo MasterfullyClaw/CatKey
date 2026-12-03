@@ -474,6 +474,8 @@ const CAT_TOOLS = {
   'catkey://switch': { name: 'App switcher', sub: 'Your open windows, with the keys' },
   'catkey://start': { name: 'Cat Start', sub: 'Your apps, recent files and search (press again to close)' },
   'catkey://finder': { name: 'Cat Finder', sub: 'Your files, the cat way' },
+  'catkey://hub': { name: 'The CatGPT app', sub: 'Its own window: what you made, your terminals and your AI chats' },
+  'catkey://hub/terminal': { name: 'CatGPT terminal', sub: 'The CatGPT app, on your terminals (Claude Code and Codex too)' },
   'catkey://catgpt': { name: 'CatGPT', sub: 'Opens CatGPT on the island: screenshot, draw, record, send to Claude or ChatGPT' },
   'catkey://catgpt/shot': { name: 'CatGPT screenshot', sub: 'Straight into the basket' },
   'catkey://catgpt/draw': { name: 'CatGPT canvas', sub: 'Draw and write on the screen' },
@@ -5847,12 +5849,16 @@ function renderCatGPT() {
   box.append(h('div', { class: 'cp-hero cg-hero' }, holder,
     h('div', { class: 'txt' },
       h('h2', { class: 'display', text: 'CatGPT' }),
-      h('p', { class: 'hint', text: `Show Claude or ChatGPT what’s on your screen, fast. It lives on the Cat Island: press your CatGPT keys (or rest the pointer on the island) and its CatGPT card opens. Screenshots, drawings on the screen, very light recordings, notes and files wait in the basket; send them to a new chat, the one that’s open or a recent one, left as a draft so you can still pick the model.` }),
+      h('p', { class: 'hint', text: `Show Claude or ChatGPT what’s on your screen, fast. It lives on the Cat Island: press your CatGPT keys (or rest the pointer on the island) and its CatGPT card opens. Screenshots, drawings on the screen, very light recordings, notes and files wait in the basket; send them to a new chat, the one that’s open or a recent one, left as a draft so you can still pick the model. The CatGPT app keeps all of it in its own window, with your terminals (Claude Code and Codex too) and your AI chats.` }),
       h('div', { class: 'row cg-tools' },
         tool('📸', 'Screenshot', () => cgDo('catgpt_shot', {}, 'Screenshot in the basket.')),
         tool('✏️', 'Draw on the screen', () => cgDo('catgpt_draw', { blank: false })),
         tool(info.recording ? '⏹️' : '🎥', info.recording ? 'Stop recording' : 'Record', () => cgDo('catgpt_record', { on: !info.recording }, info.recording ? '' : 'Recording. Press your CatGPT keys or Stop to finish.')),
-        tool('📎', 'Add files', () => cgDo('catgpt_pick_files')))),
+        tool('📎', 'Add files', () => cgDo('catgpt_pick_files'))),
+      h('div', { class: 'row cg-tools' },
+        h('button', { class: 'btn small strong', type: 'button', title: 'Its own window: everything you made, your terminals (Claude Code and Codex too) and your AI chats', onclick: () => invoke('hub_open', { view: 'captures' }).catch((e) => toast(String(e), { kind: 'err' })) }, h('span', { class: 'em', text: '🐱' }), h('span', { text: 'Open the CatGPT app' })),
+        tool('⌨️', 'A terminal', () => invoke('hub_open', { view: 'terminal' }).catch((e) => toast(String(e), { kind: 'err' })), mac ? 'Your shell (zsh), styled and easy to read' : 'PowerShell, styled and easy to read'),
+        tool('💬', 'Chats & AI apps', () => invoke('hub_open', { view: 'chats' }).catch((e) => toast(String(e), { kind: 'err' }))))),
   ));
   CG.cat = new Mascot(holder, { size: 84, look: myLook() });
 

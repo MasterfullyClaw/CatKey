@@ -376,6 +376,37 @@ pub fn hub_open(app: AppHandle, view: Option<String>) {
     open_hub(&app, view.as_deref());
 }
 
+/// A folder a new terminal should start in, for a window that's still opening.
+static WANT_CWD: Mutex<Option<String>> = Mutex::new(None);
+
+/// "Open a terminal here" (Cat Finder): the CatGPT app comes up with a new terminal in that
+/// folder (a file's own folder for a file).
+pub fn term_at(app: &AppHandle, path: &str) {
+    let p = PathBuf::from(path);
+    let dir = if p.is_dir() { p } else { p.parent().map(PathBuf::from).unwrap_or(p) };
+    let dir = dir.to_string_lossy().to_string();
+    if app.get_webview_window("catgpt-hub").is_some() {
+        open_hub(app, Some("terminal"));
+        let _ = app.emit_to("catgpt-hub", "ck://hub-term", dir);
+    } else {
+        if let Ok(mut w) = WANT_CWD.lock() {
+            *w = Some(dir);
+        }
+        open_hub(app, Some("terminal"));
+    }
+}
+
+#[tauri::command]
+pub fn hub_term_here(app: AppHandle, path: String) {
+    term_at(&app, &path);
+}
+
+/// The folder asked for before the window was up (once).
+#[tauri::command]
+pub fn hub_take_cwd() -> Option<String> {
+    WANT_CWD.lock().ok()?.take()
+}
+
 /// The AI apps running now and their windows (each is usually a chat), for the Chats view.
 #[derive(Serialize)]
 pub struct AiWindow {

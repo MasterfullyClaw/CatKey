@@ -955,6 +955,7 @@ function rename(path) {
 // ------------------------------------------------------------------ menus
 
 const MI = {
+  term: '<svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="m7.5 9.5 3 2.5-3 2.5M12.5 15h4"/></svg>',
   open: '<svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
   cut: '<svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 7.9L20 20M8.1 16.1L20 4"/></svg>',
   copy: '<svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
@@ -1006,6 +1007,7 @@ pane.addEventListener('contextmenu', (e) => {
       one?.dir ? ['pin', isPinned(one.path) ? 'Unpin from the side' : 'Pin to the side', () => setPin(one.path, !isPinned(one.path))] : false,
       ['path', S.sel.size > 1 ? 'Copy the paths' : 'Copy the path', () => copyPath()],
       ['out', `Show in ${NATIVE}`, () => openNative(it.dataset.path, true)],
+      S.sel.size === 1 ? ['term', one?.dir ? 'Open a terminal here' : 'Open a terminal in its folder', () => invoke('hub_term_here', { path: it.dataset.path })] : false,
       null,
       ['trash', `Delete${S.sel.size > 1 ? ` ${S.sel.size} items` : ''}`, del, 'Del', { warn: true }],
     ].filter((r) => r !== false));
@@ -1020,6 +1022,7 @@ pane.addEventListener('contextmenu', (e) => {
       ['pin', isPinned(S.path) ? 'Unpin this folder' : 'Pin this folder to the side', () => setPin(S.path, !isPinned(S.path))],
       ['path', 'Copy this folder’s path', () => copyPath([S.path])],
       ['out', `Open in ${NATIVE}`, () => openNative(S.path, false)],
+      ['term', 'Open a terminal here', () => invoke('hub_term_here', { path: S.path })],
     ]);
   }
 });
@@ -1035,6 +1038,7 @@ $('#side').addEventListener('contextmenu', (e) => {
     ['pin', isPinned(path) ? 'Unpin from the side' : 'Pin to the side', () => setPin(path, !isPinned(path))],
     ['path', 'Copy the path', () => copyPath([path])],
     ['out', `Open in ${NATIVE}`, () => openNative(path, false)],
+    ['term', 'Open a terminal here', () => invoke('hub_term_here', { path })],
   ]);
 });
 

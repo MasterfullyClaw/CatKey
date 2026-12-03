@@ -474,6 +474,9 @@ pub struct SendReq {
     /// Without it, no ids means "the new ones" (the CatGPT page's way).
     #[serde(default)]
     pub exact: bool,
+    /// Nothing picked: send just the words (the CatGPT app), not a screenshot.
+    #[serde(default)]
+    pub no_shot: bool,
 }
 
 fn pick_frames(frames: &[String], max: usize) -> Vec<String> {
@@ -503,7 +506,11 @@ fn send_blocking(req: SendReq) -> Result<String, String> {
             req.ids.iter().filter_map(|id| list.iter().find(|i| &i.id == id).cloned()).collect()
         }
     };
-    if chosen.is_empty() {
+    if chosen.is_empty() && req.no_shot {
+        if req.text.trim().is_empty() {
+            return Err("Pick something to send, or type a question.".into());
+        }
+    } else if chosen.is_empty() {
         // Nothing in the basket: show the AI the screen as it is right now.
         hide_window("catgpt");
         std::thread::sleep(Duration::from_millis(160));
@@ -1525,6 +1532,23 @@ pub struct Recent {
     pub title: String,
     /// Where to send: "recent:N" or "chat:<id>".
     pub dest: String,
+}
+
+/// The CatGPT app: open a chat (a new one, the one that's open, or a recent one) without
+/// sending anything.
+#[tauri::command]
+pub async fn hub_open_chat(app: String, dest: String, web: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        SEND_WEB.store(web || app == "gemini", Ordering::SeqCst);
+        let which = match app.as_str() {
+            "chatgpt" => "chatgpt",
+            "gemini" => "gemini",
+            _ => "claude",
+        };
+        open_chat(which, if dest.is_empty() { "new" } else { &dest }, "").map(|_| ())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Recent chats to pick from on the go.

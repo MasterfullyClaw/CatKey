@@ -543,7 +543,7 @@ function aiPane() {
         title: info.recMic ? 'Recordings take the microphone too: press to record without it' : 'Press to record the microphone too (it comes in straight away if you’re recording)',
         html: `${icon(info.recMic ? 'mic' : 'micOff')}<span>${info.recMic ? 'Mic on' : 'Mic off'}</span>`,
         onclick: () => invoke('catgpt_rec_set', { mic: !info.recMic }).then(() => { S.ai = { ...info, recMic: !info.recMic }; renderCard(); }).catch((e) => note('warn', String(e))) }),
-      h('button', { class: 'ai-link', type: 'button', text: 'Open all of CatGPT', onclick: () => invoke('island_open_catgpt').catch(() => {}) })));
+      h('button', { class: 'ai-link', type: 'button', text: 'Open the CatGPT app', onclick: () => invoke('island_open_catgpt').catch(() => {}) })));
 }
 
 // ---- how hard the computer works (the same counters the system uses, every 2 s)
