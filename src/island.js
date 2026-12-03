@@ -44,6 +44,7 @@ const I = {
   camera: '<path d="M4 8.5A2 2 0 0 1 6 6.5h2l1.5-2h5L16 6.5h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/>',
   pen: '<path d="M4 20l4.2-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.2 16 4 20z"/><path d="M13.8 7.4l2.8 2.8"/>',
   rec: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/>',
+  eye: '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/>',
   files: '<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5M12 11.5v6M9 14.5h6"/>',
   send: '<path d="M4.5 12 20 4.5 15.5 20l-3.2-6.3z"/><path d="M12.3 13.7 20 4.5"/>',
@@ -424,7 +425,10 @@ async function aiSend(app, text, dest = 'new') {
   const p = cgPrefs();
   S.aiMenu = false;
   try {
-    await invoke('catgpt_send', { req: { app, dest, ids: [], text, now: !!p.now, video: !!p.video, web: webFor(p, app) } });
+    // Only what you picked goes (nothing picked: a screenshot of the screen as it is).
+    const ids = [...aiPicked(S.ai || { items: [] })];
+    await invoke('catgpt_send', { req: { app, dest, ids, exact: true, text, now: !!p.now, video: !!p.video, web: webFor(p, app) } });
+    aiPut(AIK.pick, new Set());
     note('paw', `Sent to ${AI_NAMES[app] || app}${dest === 'new' ? ': a new chat' : ''}${p.now ? '' : ', waiting for you'}`);
     setOpen(false);
   } catch (e) { note('warn', String(e).slice(0, 80)); }
@@ -454,31 +458,67 @@ function aiMenu(info, p, ask) {
   }
   return menu;
 }
-// What you made lately (screenshots, drawings, recordings, notes, files), small: click one to
-// open it.
+// What you made lately (screenshots, drawings, recordings, files), small. You pick what goes
+// with the next send: a click picks one (or lets it go), "All" picks them all. What you've
+// just made is picked for you; nothing else is. "Clear" only tidies the island: it all stays
+// in the CatGPT app, where you can look at it again (the little eye opens one here too).
 const aiThumbs = new Map();
+const AIK = { pick: 'catkey.island.aiPick', seen: 'catkey.island.aiSeen', hide: 'catkey.island.aiHidden' };
+const aiGet = (k) => { try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch { return new Set(); } };
+const aiPut = (k, set) => { try { localStorage.setItem(k, JSON.stringify([...set].slice(-300))); } catch { /* fine */ } };
+/** The things the strip shows (not cleared away, no notes), newest first. */
+function aiShown(info) {
+  const hid = aiGet(AIK.hide);
+  return (info.items || []).filter((i) => i.kind !== 'note' && !hid.has(i.id));
+}
+/** The picked ones that are still there; anything new since last look is picked for you. */
+function aiPicked(info) {
+  const items = aiShown(info);
+  // Not loaded yet: nothing to learn from an empty list.
+  if (!S.ai) return aiGet(AIK.pick);
+  const seen = aiGet(AIK.seen), pick = aiGet(AIK.pick);
+  const first = !localStorage.getItem(AIK.seen);
+  for (const it of items) if (!seen.has(it.id)) { seen.add(it.id); if (!first && !it.sent) pick.add(it.id); }
+  for (const id of [...pick]) if (!items.some((i) => i.id === id)) pick.delete(id);
+  aiPut(AIK.seen, seen); aiPut(AIK.pick, pick);
+  return pick;
+}
+function aiToggle(id) { const p = aiGet(AIK.pick); if (p.has(id)) p.delete(id); else p.add(id); aiPut(AIK.pick, p); renderCard(); }
 function aiRecent(info) {
-  const items = (info.items || []).filter((i) => i.kind !== 'note').slice(0, 7);
+  const items = aiShown(info).slice(0, 14);
   if (!items.length) return null;
+  const pick = aiPicked(info);
+  const all = items.every((i) => pick.has(i.id));
   const strip = h('div', { class: 'ai-strip' });
   for (const it of items) {
     const img = h('img', { alt: '' });
     const pic = ['shot', 'canvas', 'rec'].includes(it.kind) || (it.kind === 'file' && /\.(png|jpe?g|gif|webp|bmp)$/i.test(it.name));
-    const tile = h('button', { class: `ai-th${it.sent ? '' : ' new'}`, type: 'button', title: `${it.name}${it.sent ? '' : ' · new: goes with the next send'}`, onclick: () => invoke('catgpt_open_item', { id: it.id, reveal: false }).catch((e) => note('warn', String(e))) },
-      pic ? img : h('span', { class: 'ai-fi', text: '📄' }), it.kind === 'rec' ? h('span', { class: 'ai-rb', html: icon('rec') }) : null);
+    const on = pick.has(it.id);
+    const tile = h('div', { class: `ai-th${on ? ' on' : ''}`, role: 'checkbox', tabindex: '0', 'aria-checked': String(on),
+      title: `${it.name}${on ? ' · goes with the next send (click to leave it out)' : ' · click to send it too'}`,
+      onclick: () => aiToggle(it.id), onkeydown: (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); aiToggle(it.id); } } },
+      pic ? img : h('span', { class: 'ai-fi', text: '📄' }), it.kind === 'rec' ? h('span', { class: 'ai-rb', html: icon('rec') }) : null,
+      h('span', { class: 'ai-ck', html: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' }),
+      h('button', { class: 'ai-eye', type: 'button', title: 'Look at it', 'aria-label': 'Look at it', html: icon('eye'),
+        onclick: (e) => { e.stopPropagation(); invoke('catgpt_open_item', { id: it.id, reveal: false }).catch((err) => note('warn', String(err))); } }));
     if (pic) {
       if (aiThumbs.has(it.id)) img.src = aiThumbs.get(it.id);
       else invoke('catgpt_image', { id: it.id, frame: it.kind === 'rec' ? 0 : null }).then((u) => { if (u) { aiThumbs.set(it.id, u); img.src = u; } }).catch(() => {});
     }
     strip.append(tile);
   }
-  return strip;
+  // All / None and Clear sit at the end of the same row (the card keeps its height).
+  const bar = h('div', { class: 'ai-sbar' },
+    h('button', { class: 'ai-sb', type: 'button', text: all ? 'None' : 'All', title: all ? 'Leave them all out' : 'Send them all', onclick: () => { aiPut(AIK.pick, all ? new Set() : new Set(items.map((i) => i.id))); renderCard(); } }),
+    h('button', { class: 'ai-sb', type: 'button', text: 'Clear', title: 'Tidy them off the island (they stay in the CatGPT app)',
+      onclick: () => { const hid = aiGet(AIK.hide); for (const i of items) hid.add(i.id); aiPut(AIK.hide, hid); aiPut(AIK.pick, new Set()); note('paw', 'Cleared from the island; they’re still in the CatGPT app'); renderCard(); } }));
+  return h('div', { class: 'ai-pickbox' }, strip, bar);
 }
 function aiPane() {
   if (!S.ai) aiLoad();
   const info = S.ai || { apps: [], items: [], recording: false };
   const p = cgPrefs();
-  const fresh = (info.items || []).filter((i) => !i.sent).length;
+  const fresh = aiPicked(info).size;
   const act = (what, label, ic, sub) => h('button', { class: `ai-act${what === 'record' && info.recording ? ' live' : ''}`, type: 'button', onclick: () => aiDo(what) },
     h('span', { class: 'ai-ic', html: icon(ic) }), h('b', { text: label }), h('span', { text: sub }));
   const choices = aiChoices(info, p);
@@ -498,7 +538,7 @@ function aiPane() {
     aiRecent(info),
     h('div', { class: 'ai-row' }, ask, split),
     S.aiMenu ? aiMenu(info, p, ask) : null,
-    h('div', { class: 'ai-foot' }, h('span', { class: 'ai-n', text: fresh ? `${fresh} new in the basket` : 'Nothing new: sending takes a screenshot' }),
+    h('div', { class: 'ai-foot' }, h('span', { class: 'ai-n', text: fresh ? `Sends ${fresh === 1 ? 'the one' : `the ${fresh}`} you picked${ask.value ? '' : ', with your words if you type some'}` : 'Nothing picked: sending takes a screenshot' }),
       h('button', { class: `ai-mic${info.recMic ? ' on' : ''}`, type: 'button',
         title: info.recMic ? 'Recordings take the microphone too: press to record without it' : 'Press to record the microphone too (it comes in straight away if you’re recording)',
         html: `${icon(info.recMic ? 'mic' : 'micOff')}<span>${info.recMic ? 'Mic on' : 'Mic off'}</span>`,

@@ -470,6 +470,10 @@ pub struct SendReq {
     pub video: bool,
     /// Open the AI's website in your browser instead of its app (Gemini is always the web).
     pub web: bool,
+    /// Send exactly `ids` (the ones you picked); none picked = a screenshot taken now.
+    /// Without it, no ids means "the new ones" (the CatGPT page's way).
+    #[serde(default)]
+    pub exact: bool,
 }
 
 fn pick_frames(frames: &[String], max: usize) -> Vec<String> {
@@ -493,7 +497,7 @@ fn send_blocking(req: SendReq) -> Result<String, String> {
     SEND_WEB.store(req.web || req.app == "gemini", Ordering::SeqCst);
     let mut chosen: Vec<Item> = {
         let list = ITEMS.lock().unwrap();
-        if req.ids.is_empty() {
+        if req.ids.is_empty() && !req.exact {
             list.iter().filter(|i| !i.sent).cloned().collect()
         } else {
             req.ids.iter().filter_map(|id| list.iter().find(|i| &i.id == id).cloned()).collect()
