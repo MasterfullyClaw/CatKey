@@ -35,12 +35,30 @@
 
 ## New
 
-- **On a Mac**: the Cat Dock in the Dock's place, the island in your notch (it gives way to the menu bar), Cat Start on ⌘⌥Space, widgets down the left, and a **Permissions** page with a light for each (plus a card beside System Settings to drag Cat Key in).
-- **The shelf** on the island: drag anything onto the island and it opens straight onto it; **Paste** and **Clear**.
-- **CatGPT**: one Send button for your default AI, its arrow for another one this time or a chat that's going; **App or Web** for each.
-- **Cat Finder**: press **Space** for a quick look that grows out of the file.
-- **The app switcher**: every app keeps a number; press it while the switcher is open.
+- **Cat Finder**: a **column view** like the Finder's (with the review pane beside it), **⇧⌘G / Ctrl+Shift+G** to go to any path or find a file by name, files you **drag out** land in other apps (a chat, an editor, a folder), and a folder dropped on the side gets pinned. Tiny key hints on the buttons.
+- **The app switcher**: give any app a key of its own, a letter or a number, for good. The rest are numbered 1 to 0, then A, B, C… The paw in the corner takes a little bow when you rest on it.
+- **The to-do widget** stays its size and scrolls; a long to-do shows in full beside it, with Copy.
+- **Show Desktop** on a Mac puts Cat Key's own windows away too.
+- **Cat Start and Cat Finder** show the keys that open them (or let you give them some).
+- **Mac permissions**: macOS's own question comes first and stays in front; the Microphone list gets Cat Key in it; Full Disk Access (optional) stops the per-folder questions.
 - **Coming next**: the CatGPT hub, with every AI and its chats, and a built-in terminal for Claude Code and Codex.
+
+## The time is real
+
+Researchers who watched people work found the average worker switched between apps and websites about **1,200 times a day**, losing just under **4 hours a week** getting back on track ([HBR, 2022](https://store.hbr.org/product/how-much-time-and-energy-do-we-waste-toggling-between-applications/H0777V)); a 2026 study of 103 million app events put the time spent moving between applications at nearly **a tenth of the working year** ([Vaid & Whillans](https://arxiv.org/abs/2607.06681)). And people skip the faster keys: in one survey only **7%** saved in Word with Ctrl+S ([Lane et al., 2005](https://researchr.org/publication/LaneNPS05)). Not every study agrees (recalling keys takes time too), which is why Cat Key shows you the keys at the moment you need them. The website has a calculator for your own day.
+
+**The same afternoon, the short way** ([see the slides](https://masterfullyclaw.github.io/CatKey/#showcase)):
+
+| | The long way | With Cat Key |
+|---|---|---|
+| **After Effects** | Alt+Tab ×3 to find Media Encoder, five folders to the export, the chat behind three windows | Media Encoder on its own switcher key, ⇧⌘G to the folder, drag the file straight into the chat |
+| **Blender** (laptop) | No number pad: every view through the View menu | The number pad's views on keys you pick, only inside Blender; the Coach shows the keys when you take the menu |
+| **Unreal Engine** | The small Play button, dozens of times an hour | One comfortable key sends Alt+P, only in Unreal; U and C jump between Unreal and the code |
+| **Premiere Pro** | The same effects hunted again; lower thirds typed by hand | The Premiere pack in one list; A and P between After Effects and Premiere; names typed by one shortcut each |
+
+## Coming soon
+
+Two things for your desk, on the drawing board: **the cat-tail ring** (touch the tip of the tail and the switcher opens, then one key takes you there) and **the paw pad** (a key pad with a little screen in each key showing the app it opens). They're in the app under **Coming soon**, and on the website.
 
 ## On a Mac
 
@@ -184,7 +202,7 @@ Cat Key is free and open source. If it saves you time, buy the cat a coffee: [Ko
 
 ## Built by Masterfully
 
-Cat Key is made by **Masterfully**: [GitHub @MasterfullyClaw](https://github.com/MasterfullyClaw) · [X @MasterfullyClaw](https://x.com/MasterfullyClaw).
+Cat Key is made by **Masterfully**: [GitHub @MasterfullyClaw](https://github.com/MasterfullyClaw) · [X @MasterfullyClaw](https://x.com/MasterfullyClaw). Questions, ideas, a pack you made? Say hi on X, or open an issue here.
 
 ## Credits
 

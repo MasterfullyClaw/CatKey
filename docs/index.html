@@ -18,7 +18,7 @@
 
 <header class="top"><div class="wrap">
   <a class="brand" href="#"><span class="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M5 27V9.5L9.5 4l4 5h5l4-5L27 9.5V27a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><circle cx="12" cy="17" r="1.8"/><circle cx="20" cy="17" r="1.8"/><path d="M14 21.5q2 1.6 4 0"/></svg></span>Cat Key</a>
-  <nav aria-label="Sections"><a href="#island">The island</a><a href="#keys">Shortcuts</a><a href="#taskbar">Taskbar</a><a href="#start">Start &amp; Finder</a><a href="#clocks">Clocks</a><a href="#all">Everything</a><a href="https://github.com/MasterfullyClaw/CatKey">GitHub</a></nav>
+  <nav aria-label="Sections"><a href="#island">The island</a><a href="#keys">Shortcuts</a><a href="#taskbar">Taskbar</a><a href="#start">Start &amp; Finder</a><a href="#clocks">Clocks</a><a href="#showcase">Showcase</a><a href="#soon">Coming soon</a><a href="https://github.com/MasterfullyClaw/CatKey">GitHub</a></nav>
   <button class="mute" id="mute" type="button" aria-label="Sounds on" title="Sounds"></button>
 </div></header>
 
@@ -46,7 +46,7 @@
   <div class="news" aria-label="New in Cat Key">
     <span class="news-tag">New</span>
     <div class="news-roll"><div class="news-track">
-      <span>The island in your Mac's notch</span><span>The Cat Dock on a Mac</span><span>A shelf you drop anything on</span><span>CatGPT: one Send button, app or web</span><span>Permissions with a light each</span><span>Space for a quick look in Cat Finder</span><span>A number for every app in the switcher</span><span>Click the timer's cat away</span><span>Coming: the CatGPT hub, with a terminal</span>
+      <span>Cat Finder in columns</span><span>Drag files out of Cat Finder into any app</span><span>⇧⌘G: go to any path</span><span>Your own key for any app in the switcher</span><span>A paw that bows</span><span>A to-do list that scrolls</span><span>The keys that open Cat Start and Cat Finder, right on them</span><span>The island in your Mac's notch</span><span>The Cat Dock on a Mac</span><span>Coming: the cat-tail ring and the paw pad</span>
     </div></div>
   </div>
 </section>
@@ -222,6 +222,55 @@
   <div class="wrap"><div class="head"><span class="kick">Rest in a corner</span><h2>A paw in <b>every corner</b>.</h2><p>Rest the pointer on a paw and your open windows pop out right there; click one to jump to it. One corner or all of them, with Show desktop and Cat Finder a click away. Try the corners of this section.</p></div></div>
 </section>
 
+<!-- ======================================================== showcase: a day in the apps you live in -->
+<section class="sec" id="showcase"><div class="wrap">
+  <div class="head"><span class="kick">Showcase</span><h2>The same day, <b>the short way</b>.</h2><p>Four people, four apps, one afternoon: the long way they work now, and the same work with Cat Key. Flip through.</p></div>
+  <div class="jr" id="jr">
+    <nav class="jr-tabs" id="jr-tabs" aria-label="Apps"></nav>
+    <div class="jr-stage" id="jr-stage" aria-live="polite"></div>
+    <div class="jr-nav"><button class="jr-arrow" id="jr-prev" type="button" aria-label="Previous">‹</button><div class="jr-dots" id="jr-dots"></div><button class="jr-arrow" id="jr-next" type="button" aria-label="Next">›</button></div>
+  </div>
+</div></section>
+
+<!-- ======================================================== the numbers -->
+<section class="sec" id="numbers"><div class="wrap">
+  <div class="head"><span class="kick">The numbers</span><h2>The time is <b>real</b>.</h2><p>What researchers measured when they watched people work. Cat Key goes after the small, constant losses: finding the window, finding the menu, remembering the keys.</p></div>
+  <div class="nfacts">
+    <div class="nfact"><b data-count="1200">1,200</b><span>times a day the average worker toggled between apps and websites</span><cite>HBR, 2022 · 137 people at three Fortune 500 companies</cite></div>
+    <div class="nfact"><b>~4 h</b><span>a week spent getting back on track after those switches: about 9% of the working week</span><cite>HBR, 2022</cite></div>
+    <div class="nfact"><b>~10%</b><span>of the working year goes to moving between applications, in 103 million recorded app events</span><cite>Vaid &amp; Whillans, 2026 · 1,017 employees</cite></div>
+    <div class="nfact"><b>7%</b><span>of people saved in Word with Ctrl+S; the rest used the toolbar or the menu, even though the keys were faster</span><cite>Lane et al., 2005</cite></div>
+    <div class="nfact"><b>~2 min</b><span>faster on a Photoshop retouch that took under seven minutes, with hotkeys instead of the mouse</span><cite>Digital Trends, the Hotkey Challenge</cite></div>
+  </div>
+  <div class="calc" id="calc">
+    <div class="calc-in">
+      <h3>Your own day</h3>
+      <p class="small">A model you control, not a promise. Move the sliders to match how you work.</p>
+      <label><span>Times you switch apps a day</span><input type="range" id="c-sw" min="50" max="1500" step="50" value="400"><output id="c-sw-o">400</output></label>
+      <label><span>Seconds a switch saves (one key instead of hunting)</span><input type="range" id="c-sws" min="0.5" max="4" step="0.5" value="1.5"><output id="c-sws-o">1.5 s</output></label>
+      <label><span>Menu trips a day that have keys</span><input type="range" id="c-mn" min="0" max="400" step="10" value="120"><output id="c-mn-o">120</output></label>
+      <label><span>Seconds the keys save each time</span><input type="range" id="c-mns" min="0.5" max="5" step="0.5" value="2"><output id="c-mns-o">2 s</output></label>
+    </div>
+    <div class="calc-out"><span class="small">Back in your year (230 working days)</span><b id="c-out">0 h</b><span id="c-days" class="small"></span></div>
+  </div>
+  <p class="srcs small">Sources: <a href="https://store.hbr.org/product/how-much-time-and-energy-do-we-waste-toggling-between-applications/H0777V">Murty, Dadlani &amp; Das, Harvard Business Review (2022)</a> · <a href="https://arxiv.org/abs/2607.06681">Vaid &amp; Whillans, arXiv (2026)</a> · <a href="https://researchr.org/publication/LaneNPS05">Lane, Napier, Peres &amp; Sándor, IJHCI (2005)</a> · <a href="https://digitaltrends.com/?p=996277">Digital Trends</a>. Not every study agrees: Apple's tests in the late 1980s found the mouse faster for many tasks, because recalling keys takes time too. That's why Cat Key shows you the keys right when you need them, instead of asking you to remember them.</p>
+</div></section>
+
+<!-- ======================================================== coming soon -->
+<section class="sec" id="soon"><div class="wrap">
+  <div class="head"><span class="kick">Coming soon</span><h2>Cat Key, <b>in your hands</b>.</h2><p>Two little things we're making for the desk. Not for sale yet: here's what they'll do.</p></div>
+  <div class="soon">
+    <article class="gadget">
+      <div class="g-art g-ringart" aria-hidden="true"><div class="g-ring"><i class="g-tail"></i><i class="g-tip"></i></div></div>
+      <div class="g-tx"><span class="g-tag">Wearable</span><h3>The cat-tail ring</h3><p>A ring with a tiny cat tail curled round your finger. Touch the tip of the tail with your thumb and it's as if your pointer rested on the switcher's paw: your apps pop out, and one key takes you there. No reaching for the mouse at all.</p></div>
+    </article>
+    <article class="gadget">
+      <div class="g-art g-padart" aria-hidden="true"><div class="g-pad"><i data-k="A" data-a="Ae"></i><i data-k="P" data-a="Pr"></i><i data-k="B" data-a="Bl"></i><i data-k="U" data-a="UE"></i><i data-k="F" data-a="Fi"></i><i data-k="S" data-a="Sl"></i></div></div>
+      <div class="g-tx"><span class="g-tag">Desk</span><h3>The paw pad</h3><p>A small key pad for your desk, each key with its own little screen. Every key shows the app it opens (the icon, live), and changes with the keys you give apps in the switcher. Cat ears on top, of course.</p></div>
+    </article>
+  </div>
+</div></section>
+
 <!-- ======================================================== more -->
 <section class="sec" id="more"><div class="wrap">
   <div class="head"><span class="kick">And inside the app</span><h2>Everything else.</h2></div>
@@ -260,6 +309,8 @@
   <div class="dl">
     <a class="btn primary" href="https://ko-fi.com/masterfully">Ko-fi</a>
     <a class="btn" href="https://cryptocoffee.dev/u/masterfully">CryptoCoffee</a>
+    <a class="btn" href="https://github.com/MasterfullyClaw/CatKey">GitHub</a>
+    <a class="btn" href="https://x.com/MasterfullyClaw">X @MasterfullyClaw</a>
     <a class="btn" href="https://github.com/MasterfullyClaw/CatKey/issues/new">Report a problem</a>
   </div>
 </div></section>

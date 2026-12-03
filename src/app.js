@@ -3441,6 +3441,19 @@ const SOON_KEYS = `<svg viewBox="0 0 360 210" role="img" aria-label="Concept: a 
     ${i === 0 ? '<rect x="9" y="4" width="54" height="34" rx="7" fill="none" stroke="var(--ac)" stroke-width="2"><animate attributeName="opacity" values="0;1;0" dur="1.8s" repeatCount="indefinite"/></rect>' : ''}
   </g>`).join('')}
 </svg>`;
+const SOON_RING = `<svg viewBox="0 0 360 210" role="img" aria-label="Concept: a ring with a little cat tail; touching the tail's tip opens the app switcher">
+  <defs><linearGradient id="sr-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2F2F5"/><stop offset=".5" stop-color="#A9A9B3"/><stop offset="1" stop-color="#E4E4EA"/></linearGradient></defs>
+  <ellipse cx="170" cy="190" rx="70" ry="8" fill="rgba(0,0,0,.3)"/>
+  <g><animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur="4.5s" repeatCount="indefinite"/>
+    <ellipse cx="160" cy="112" rx="58" ry="58" fill="none" stroke="url(#sr-metal)" stroke-width="14"/>
+    <ellipse cx="160" cy="112" rx="58" ry="58" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-dasharray="40 300"/>
+    <path d="M208 74C232 52 262 50 272 70C282 90 262 104 248 96" fill="none" stroke="#2A2235" stroke-width="13" stroke-linecap="round"/>
+    <path d="M208 74C232 52 262 50 272 70C282 90 262 104 248 96" fill="none" stroke="#4A3E5A" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 9"/>
+    <circle cx="248" cy="96" r="9" fill="var(--ac)"><animate attributeName="r" values="9;10.5;9" dur="2.2s" repeatCount="indefinite"/></circle>
+    <circle cx="248" cy="96" r="9" fill="none" stroke="var(--ac)" stroke-width="2"><animate attributeName="r" values="9;22" dur="2.2s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.2s" repeatCount="indefinite"/></circle>
+  </g>
+  <g transform="translate(292 150)"><rect x="-38" y="-16" width="76" height="32" rx="10" fill="#17121F" stroke="#3B3149"/><text y="5" text-anchor="middle" font-size="12" fill="#FFC6E2" font-family="Nunito, sans-serif" font-weight="800">tap · then A</text></g>
+</svg>`;
 const SOON_DESK = `<svg viewBox="0 0 360 210" role="img" aria-label="Concept: a little cat for your desk with a round screen for a face">
   <ellipse cx="180" cy="192" rx="92" ry="9" fill="rgba(0,0,0,.28)"/>
   <path d="M118 74 104 26Q103 16 113 20L150 44Z" fill="#2A2235" stroke="#4A3E5A" stroke-width="2"/>
@@ -3476,9 +3489,12 @@ function renderSoon() {
     h('div', { class: 'soon-hero' },
       h('h2', { class: 'display', text: 'Coming soon' }),
       h('p', { class: 'hint', text: `Cat Key is growing past the screen. These are the gadgets on the drawing board: they know your shortcuts, and they wear ${cat()}.` })),
-    card(SOON_KEYS, 'Concept · Bluetooth', 'Cat Keycaps',
-      'A pad of keys with a tiny screen in each one. Every key shows what it does in the app you’re in, and changes the moment you switch apps.',
-      ['Your Cat Key shortcuts and packs, one tap away', 'The shortcut you’re learning lights up', 'One key is your cat: tap it to purr or pause']),
+    card(SOON_RING, 'Concept · Wearable', 'The cat-tail ring',
+      'A ring with a tiny cat tail curled round your finger. Touch the tip of the tail with your thumb and it’s as if the pointer rested on the switcher’s paw: your apps pop out, and any key takes you to one.',
+      ['No reaching for the mouse to switch apps', 'Your own switcher keys work with it: tap, then A', 'For Windows and Mac, like Cat Key']),
+    card(SOON_KEYS, 'Concept · Desk', 'The paw pad',
+      'A small key pad for your desk with a tiny screen in each key. Every key shows the app it opens (its icon, live), and follows the keys you give apps in the switcher.',
+      ['Your apps one press away, with their icons on the keys', 'Changes the moment you give an app a new key', 'One key is your cat: tap it to purr or pause']),
     card(SOON_DESK, 'Concept · Bluetooth', 'Cat Desk Companion',
       `A little cat for your desk with a round screen for a face. It’s ${cat()}: it purrs, naps when you’re away, gets serious when your computer works hard, and keeps your focus timer.`,
       ['Shows the shortcut you just did the long way', 'Your focus timer, with a stretch at the end', 'Changes cats when you do']),

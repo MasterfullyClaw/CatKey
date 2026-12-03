@@ -685,3 +685,85 @@ sw.addEventListener('pointerleave', () => { swTimer = setTimeout(() => sw.classL
   for (const t of tabs) t.addEventListener('click', () => pick(t.dataset.os));
   pick(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? 'mac' : 'win');
 })();
+
+// ---- Showcase: the same afternoon, the long way and the short way
+(() => {
+  const stage = document.getElementById('jr-stage');
+  if (!stage) return;
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const go = mac ? '⇧⌘G' : 'Ctrl+Shift+G';
+  const J = [
+    { app: 'After Effects', who: 'Mia, motion designer', mark: 'Ae', hue: '#9999FF',
+      before: ['The render is done. Alt+Tab, Alt+Tab, Alt+Tab… where did Media Encoder go?', 'Clicks through five folders to find the export.', 'The client chat is in a browser tab, behind three windows.', 'Types the same "here’s the new cut" note she typed yesterday.'],
+      after: ['Rests on the paw: Media Encoder has its own key, M. One press.', `In Cat Finder, ${go}, pastes the folder, and the columns lead to the file.`, 'Drags the file out of Cat Finder straight into the chat.', 'One shortcut types the whole note for her.'] },
+    { app: 'Blender', who: 'Leo, 3D artist on a laptop', mark: 'Bl', hue: '#F5792A',
+      before: ['No number pad on the laptop: every front, side and top view goes through the View menu.', 'Forgets the shortcut for the tool he wants, hunts the menus.', 'Switches to the reference images with the mouse, every few minutes.'],
+      after: ['Cat Key puts the number pad’s views on keys he picks, only inside Blender.', 'The Shortcut Coach catches the menu trip and shows him the keys, right then.', 'The Blender pack, practised in the trainer, until his fingers know it.', 'R in the switcher: the references. B: back to Blender.'] },
+    { app: 'Unreal Engine', who: 'Sam, game developer', mark: 'UE', hue: '#E6E6EA',
+      before: ['Clicks the small Play button in the toolbar, dozens of times an hour.', 'Alt+Tabs through everything to reach the code editor, and back.', 'A bug: takes a screenshot, saves it, finds it, uploads it to an AI chat.'],
+      after: ['One comfortable key sends Alt+P (Play in Editor), only in Unreal.', 'U for Unreal, C for the code: his own keys in the switcher.', 'CatGPT: the screenshot goes straight to Claude or ChatGPT, with his question.'] },
+    { app: 'Premiere Pro', who: 'Ava, video editor', mark: 'Pr', hue: '#9999FF',
+      before: ['Hunts the same five effects in the Effects panel, again.', 'Goes the long way round to After Effects for a title.', 'Types each lower-third name by hand.'],
+      after: ['The Premiere pack: every shortcut she needs, in one list, on or off with a click.', 'A and P: her keys between After Effects and Premiere.', 'Each name is one shortcut away: Cat Key types it.', 'Drops the export on the island’s shelf; it’s there when she needs it.'] },
+  ];
+  let at = 0, timer = 0, paused = false;
+  const tabs = document.getElementById('jr-tabs'), dots = document.getElementById('jr-dots');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  J.forEach((j, i) => {
+    const t = el('button', 'jr-tab', j.app); t.type = 'button'; t.addEventListener('click', () => show(i, true)); tabs.append(t);
+    const d = el('button', 'jr-dot'); d.type = 'button'; d.setAttribute('aria-label', j.app); d.addEventListener('click', () => show(i, true)); dots.append(d);
+  });
+  function side(kind, j) {
+    const box = el('div', `jr-side ${kind}`);
+    const head = el('div', 'jr-h');
+    head.append(el('span', 'jr-label', kind === 'before' ? 'The long way' : 'With Cat Key'));
+    box.append(head);
+    const ol = el('ol');
+    (kind === 'before' ? j.before : j.after).forEach((s, n) => { const li = el('li', null, s); li.style.setProperty('--n', n); ol.append(li); });
+    box.append(ol);
+    return box;
+  }
+  function show(i, user) {
+    at = (i + J.length) % J.length;
+    const j = J[at];
+    [...tabs.children].forEach((t, n) => t.classList.toggle('on', n === at));
+    [...dots.children].forEach((d, n) => d.classList.toggle('on', n === at));
+    const slide = el('div', 'jr-slide');
+    slide.style.setProperty('--hue', j.hue);
+    const top = el('div', 'jr-top');
+    const m = el('span', 'jr-mark', j.mark);
+    const who = el('div', 'jr-who'); who.append(el('b', null, j.app), el('span', null, j.who));
+    top.append(m, who);
+    const cols = el('div', 'jr-cols');
+    cols.append(side('before', j), el('div', 'jr-arrow-mid'), side('after', j));
+    slide.append(top, cols);
+    stage.replaceChildren(slide);
+    if (user) paused = true;
+    clearTimeout(timer);
+    if (!paused) timer = setTimeout(() => show(at + 1), 9000);
+  }
+  document.getElementById('jr-prev').addEventListener('click', () => show(at - 1, true));
+  document.getElementById('jr-next').addEventListener('click', () => show(at + 1, true));
+  stage.addEventListener('pointerenter', () => { paused = true; clearTimeout(timer); });
+  show(0);
+})();
+
+// ---- Your own day: a model the visitor controls
+(() => {
+  const ids = ['c-sw', 'c-sws', 'c-mn', 'c-mns'];
+  const els = ids.map((id) => document.getElementById(id));
+  if (els.some((e) => !e)) return;
+  const out = document.getElementById('c-out'), days = document.getElementById('c-days');
+  const calc = () => {
+    const [sw, sws, mn, mns] = els.map((e) => Number(e.value));
+    document.getElementById('c-sw-o').textContent = sw.toLocaleString();
+    document.getElementById('c-sws-o').textContent = `${sws} s`;
+    document.getElementById('c-mn-o').textContent = mn.toLocaleString();
+    document.getElementById('c-mns-o').textContent = `${mns} s`;
+    const hours = ((sw * sws + mn * mns) * 230) / 3600;
+    out.textContent = `${hours >= 10 ? Math.round(hours) : hours.toFixed(1)} h`;
+    days.textContent = `about ${(hours / 8).toFixed(1)} working days of 8 hours`;
+  };
+  els.forEach((e) => e.addEventListener('input', calc));
+  calc();
+})();

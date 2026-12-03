@@ -1,13 +1,21 @@
-## Cat Key 2.13.2: Cat Finder fixed on a Mac, a Permissions page, and a number for every app
+## Cat Key 2.13.3: Cat Finder in columns, your own key for any app, and real drags
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
-**Fixed**
-- **Cat Finder no longer closes Cat Key on a Mac** when you pick a file. It now asks macOS's own `mdls` what a file is, instead of a call that crashed on the first file it looked at (the Mac build now checks every kind of file before it ships). Cat Key also tells macOS why it would open your folders, media and Bluetooth, so macOS asks you instead of closing it.
-- Mac: **the app switcher opens clear of the Cat Dock** instead of behind it.
-
 **New**
-- **Permissions**, a page of its own: a light for each one Cat Key uses (green is allowed), with Allow and Revoke. When one Cat Key needs is off, every page says so at the top and the island tells you. On a Mac, Allow opens the right page of System Settings with **a card beside it: drag Cat Key into the list** (or press + and pick it).
-- **Cat Finder: Space for a quick look.** It grows out of the file: a picture big, anything else its icon and facts. The arrows look at the next one, Enter opens it, Space or Esc puts it away. Nothing picked: Space scrolls.
-- **The app switcher: a number for every app.** Each app keeps the number it got when you opened it (1, 2, 3…, pinned ones too). Press it while the switcher is open, even when it opened under the pointer.
-- Mac: **⌘⌥Space opens Cat Start** (change it in Cat Dock settings), and **the widgets start stacked down the left**, clear of your desktop icons.
+- **Cat Finder: columns**, like the Finder's. Click a folder and it opens in the next column; ← and → walk them; the review pane beside it shows what you picked (Alt+P hides it).
+- **Cat Finder: go to any path** with **⇧⌘G** (Mac) or **Ctrl+Shift+G** (Windows). Paste a path, or start typing one and the names come up (Tab finishes one); type part of a name and it finds the file under your home folder.
+- **Cat Finder: drag files out** into any app, as real files: a chat in ChatGPT or Claude, an editor, a folder, the desktop. Drop files from other apps into Cat Finder and they're copied in; drop a folder on the side and it's pinned.
+- **Cat Finder: little key hints** on Cut, Copy, Paste, Rename and Delete. On a Mac it uses the Finder's own keys: Return renames, ⌘↓ opens, ⌘↑ goes up.
+- **The app switcher: a key of your own for any app.** Click the little key on its row and press a letter or a number; it's that app's, for good (pressed when the app isn't open, it opens it). The rest are numbered 1 to 0, then A, B, C…, skipping the ones you gave out.
+- **The paw in the corner takes a bow** when you rest on it, and shows its red toe beans.
+- **Cat Start and Cat Finder show the keys that open them**, or a button to give them some. Cat Finder can now be opened by a shortcut of its own.
+- **Coming soon**, in the app and on the website: the cat-tail ring and the paw pad. And a **Showcase** on the website: the same afternoon in After Effects, Blender, Unreal Engine and Premiere Pro, the long way and the short way, with the research on how much time switching and hunting costs.
+
+**Fixed**
+- **The to-do widget no longer grows**: five lines, then it scrolls. A long to-do stays on one line; the arrow beside it shows all of it, with Copy.
+- Mac: **Show Desktop puts Cat Key's own windows away too** (the app, Cat Finder), and brings them back with the rest.
+- Mac: **macOS's own permission question comes first and stays in front**, instead of hiding behind System Settings. The card beside System Settings now shows where the **+** is.
+- Mac: **Allow Microphone puts Cat Key in the Microphone list** (macOS only lists apps that have asked).
+- Mac: **Files & Folders is now Full Disk Access (optional)**: with it, Cat Finder stops asking for each protected place; without it, macOS asks once for each.
+- The Cat Dock's nose (Cat Start) is a soft cat-nose pink, mixed with your cat's colour.
