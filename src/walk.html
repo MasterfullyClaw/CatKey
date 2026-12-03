@@ -51,6 +51,13 @@ html, body { background: transparent !important; overflow: hidden; }
 .sp-stage.done .sp-bubble { animation: pop .4s cubic-bezier(.34,1.56,.64,1) forwards; }
 @media (prefers-reduced-motion: reduce) { .sp-stage.spinning .sp-turn, .sp-ring { animation: none !important; } }
 @keyframes away { to { opacity: 0; } }
+/* Click the cat to send it off. */
+.wk-cat .wk-body, .wk-bubble, .sp-box { pointer-events: auto; cursor: pointer; }
+.wk-bubble { padding-right: 34px; }
+.wk-x { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border: 0; border-radius: 50%; display: grid; place-items: center; font: 800 11px/1 system-ui, sans-serif; cursor: pointer;
+  background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; opacity: .75; }
+.wk-x:hover { opacity: 1; background: color-mix(in srgb, currentColor 24%, transparent); }
+#walk.wk-gone > * { transition: opacity .2s ease; opacity: 0; }
 </style>
 </head>
 <body>

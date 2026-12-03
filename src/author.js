@@ -17,3 +17,11 @@ export const SUPPORT_WAYS = [
   { id: 'kofi', icon: 'coffee', title: 'Ko-fi', sub: 'Tip once or every month', url: 'https://ko-fi.com/masterfully' },
   { id: 'crypto', icon: 'coin', title: 'CryptoCoffee', sub: 'Tip in crypto from your wallet', url: 'https://cryptocoffee.dev/u/masterfully' },
 ];
+
+// Where to follow Masterfully: square tiles under the tips in the Support popover, and links on
+// the Support page. A new one is one more line here. `mark` is a short text mark for the tile
+// (a letter or two, never a brand's logo), `icon` an icon name from app.js for the page.
+export const SOCIALS = [
+  { id: 'x', title: 'X', mark: '𝕏', icon: 'link', sub: '@MasterfullyClaw', url: 'https://x.com/MasterfullyClaw' },
+  { id: 'github', title: 'GitHub', mark: '</>', icon: 'link', sub: '@MasterfullyClaw', url: 'https://github.com/MasterfullyClaw' },
+];

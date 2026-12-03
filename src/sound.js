@@ -9,6 +9,11 @@ let enabled = true;
 /** Settings → Sounds → Volume, 0–1. 0.5 is as loud as the sounds are made; 0.25 (the default) keeps them subtle. */
 let volume = 0.25;
 const outGain = () => 0.9 * Math.pow(volume * 2, 0.8);
+/** Stop whatever is playing now (the timer cat's song when it's dismissed). The next sound starts it again. */
+export function hush() {
+  try { if (ctx && ctx.state === 'running' && ctx.suspend) ctx.suspend(); } catch { /* nothing playing */ }
+}
+
 export function setSoundVolume(v) {
   volume = Math.max(0, Math.min(100, Number.isFinite(+v) ? +v : 25)) / 100;
   if (out) out.gain.value = outGain();

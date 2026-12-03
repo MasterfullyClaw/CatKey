@@ -235,29 +235,67 @@ fn detect_apps() -> Vec<AiApp> {
 
 /// Browsers Gemini can be open in (Windows exes, Mac bundle ids).
 #[cfg_attr(not(windows), allow(dead_code))]
-const BROWSERS: [&str; 8] = ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "arc.exe", "opera.exe", "vivaldi.exe", "zen.exe"];
+const BROWSERS: [&str; 11] = ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "arc.exe", "opera.exe", "vivaldi.exe", "zen.exe", "dia.exe", "comet.exe", "floorp.exe"];
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-const BROWSERS_MAC: [&str; 7] = ["com.google.chrome", "com.apple.safari", "org.mozilla.firefox", "com.microsoft.edgemac", "com.brave.browser", "company.thebrowser.browser", "com.vivaldi.vivaldi"];
+const BROWSERS_MAC: [&str; 12] = [
+    "com.google.chrome", "com.apple.safari", "org.mozilla.firefox", "com.microsoft.edgemac", "com.brave.browser", "company.thebrowser.browser",
+    "company.thebrowser.dia", "com.vivaldi.vivaldi", "com.operasoftware.opera", "app.zen-browser.zen", "ai.perplexity.comet", "com.kagi.kagimacos",
+];
+
+/// This send goes to the AI's website in your browser, not its app (set for the one send that
+/// runs at a time).
+static SEND_WEB: AtomicBool = AtomicBool::new(false);
+
+/// Is a browser the app in front (one Cat Key knows, or the system's default)?
+#[cfg(target_os = "macos")]
+fn browser_front() -> bool {
+    let b = crate::cg::front_bundle();
+    !b.is_empty() && (BROWSERS_MAC.iter().any(|x| b == *x) || crate::win::default_browser().is_some_and(|d| d == b))
+}
+
+/// The site's name in a browser window's title (Windows: is that tab in front?).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn site_word(which: &str) -> &'static str {
+    match which {
+        "claude" => "Claude",
+        "gemini" => "Gemini",
+        _ => "ChatGPT",
+    }
+}
+
+/// The AI's own website: a new chat there.
+fn site_new(which: &str) -> &'static str {
+    match which {
+        "claude" => "https://claude.ai/new",
+        "gemini" => GEMINI,
+        _ => "https://chatgpt.com/",
+    }
+}
 const GEMINI: &str = "https://gemini.google.com/app";
 
 /// Is this app the one in front?
 fn in_front(which: &str) -> bool {
+    let web = which == "gemini" || SEND_WEB.load(Ordering::SeqCst);
     #[cfg(target_os = "macos")]
     {
         let b = crate::cg::front_bundle();
+        if web {
+            // The site is a page in the browser that was just asked to open it.
+            return b.contains(which) || browser_front();
+        }
         match which {
             "claude" => b == "com.anthropic.claudefordesktop",
-            // Gemini is a page in the browser that was just asked to open it.
-            "gemini" => b.contains("gemini") || BROWSERS_MAC.iter().any(|x| b == *x),
             _ => b == "com.openai.codex" || b == "com.openai.chat",
         }
     }
     #[cfg(windows)]
     {
         let e = crate::cg::front_exe();
+        if web {
+            return e.contains(which) || (BROWSERS.iter().any(|b| e == *b) && crate::cg::front_title().contains(site_word(which)));
+        }
         match which {
             "claude" => e.contains("claude"),
-            "gemini" => e.contains("gemini") || (BROWSERS.iter().any(|b| e == *b) && crate::cg::front_title().contains("Gemini")),
             _ => e.contains("chatgpt") || e.contains("codex") || e.contains("openai"),
         }
     }
@@ -276,18 +314,25 @@ fn wait_front(which: &str, ms: u64) -> bool {
 
 /// Bring the app forward as it is (the chat that's open stays open). Opens it if it isn't running.
 fn bring(which: &str) -> Result<(), String> {
-    if which == "gemini" {
-        // A Gemini tab that's already in front of a browser window, or a new one.
+    if which == "gemini" || SEND_WEB.load(Ordering::SeqCst) {
+        // The site's tab that's already in front of a browser window, or a new one.
         #[cfg(windows)]
         {
-            let hit = crate::win::switch_windows().into_iter().find(|i| i.title.contains("Gemini") && BROWSERS.iter().any(|b| i.exe == *b));
+            let word = site_word(which);
+            let hit = crate::win::switch_windows().into_iter().find(|i| i.title.contains(word) && BROWSERS.iter().any(|b| i.exe == *b));
             if let Some(i) = hit {
                 if crate::win::switch_to(&i.id, false) {
                     return Ok(());
                 }
             }
         }
-        return crate::win::open_url(GEMINI);
+        #[cfg(target_os = "macos")]
+        if let Some(b) = crate::win::default_browser() {
+            if crate::cg::activate(&b) {
+                return Ok(());
+            }
+        }
+        return crate::win::open_url(site_new(which));
     }
     #[cfg(target_os = "macos")]
     {
@@ -353,10 +398,16 @@ fn mods_cmd() -> &'static str {
 fn open_chat(which: &str, dest: &str, text: &str) -> Result<bool, String> {
     let apps = detect_apps();
     let a = apps.iter().find(|a| a.id == which).ok_or("unknown app")?;
-    if !a.installed {
+    let web = SEND_WEB.load(Ordering::SeqCst);
+    if !a.installed && !web {
         return Err(missing(which));
     }
     let q = |key: &str| if text.is_empty() { String::new() } else { format!("?{key}={}", enc(text)) };
+    if web && dest == "new" {
+        // A new chat on the AI's website, in your own browser; the words go in once it's up.
+        crate::win::open_url(site_new(which))?;
+        return Ok(false);
+    }
     match (which, dest) {
         // Gemini: a new chat in the browser; the words are pasted in after the page loads.
         ("gemini", "new") => {
@@ -417,6 +468,8 @@ pub struct SendReq {
     pub now: bool,
     /// Attach the video files of recordings too (most chats only read the stills).
     pub video: bool,
+    /// Open the AI's website in your browser instead of its app (Gemini is always the web).
+    pub web: bool,
 }
 
 fn pick_frames(frames: &[String], max: usize) -> Vec<String> {
@@ -437,6 +490,7 @@ fn send_blocking(req: SendReq) -> Result<String, String> {
         }
     }
     let _done = Done;
+    SEND_WEB.store(req.web || req.app == "gemini", Ordering::SeqCst);
     let mut chosen: Vec<Item> = {
         let list = ITEMS.lock().unwrap();
         if req.ids.is_empty() {
@@ -482,11 +536,15 @@ fn send_blocking(req: SendReq) -> Result<String, String> {
     let old_clip = crate::win::clipboard_text();
     let filled = open_chat(which, dest, &text)?;
     if !wait_front(which, 12000) {
-        return Err(format!("{} didn't come to the front. Open it once, then try again.", match which { "claude" => "Claude", "gemini" => "Gemini", _ => "ChatGPT" }));
+        return Err(if req.web || which == "gemini" {
+            format!("{} didn't open in your browser in time. Try again once the page is up.", site_word(which))
+        } else {
+            format!("{} didn't come to the front. Open it once, then try again.", site_word(which))
+        });
     }
     // Give the message box a moment to be ready.
     // A web page needs longer than an app to get its message box ready.
-    let settle = if which == "gemini" && dest == "new" { 2600 } else if dest == "new" || dest.starts_with("chat:") || dest.starts_with("recent:") { 1400 } else { 500 };
+    let settle = if (which == "gemini" || req.web) && dest == "new" { 2600 } else if dest == "new" || dest.starts_with("chat:") || dest.starts_with("recent:") { 1400 } else { 500 };
     std::thread::sleep(Duration::from_millis(settle));
     if !files.is_empty() {
         if !crate::win::clipboard_write_files(&files, false) {

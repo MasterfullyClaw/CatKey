@@ -338,3 +338,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .mac .tail:hover .tip { opacity: 1; filter: drop-shadow(0 0 4px var(--glow)); }
 .mac.nodesk .tail { pointer-events: none; cursor: default; }
 .calm .trash svg, .calm .trash .scoop path { animation: none !important; transition: none; }
+
+/* Windows: the litter box (the Recycle Bin) right after CatGPT */
+.dock:not(.mac) .trash { display: flex; align-items: center; justify-content: center; flex: none; align-self: center; width: 40px; height: 40px; margin: 0 2px; border: 0; border-radius: 11px; background: transparent; cursor: pointer; transition: background .15s, transform .3s var(--spring); }
+.dock:not(.mac) .trash:hover { background: rgba(255,255,255,.07); }
+.dock:not(.mac) .trash svg { width: 34px; height: 34px; }
+.tb .trash { margin-top: 6px; }
+.tb.left .trash, .tb.right .trash { margin-top: 0; }

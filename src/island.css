@@ -430,3 +430,50 @@ html.calm .isl .note-ic, html.calm .isl .r-mid, html.calm .isl .body::after { an
 /* A real notch has no shoulders of its own, and theirs would cover the menu bar beside it. */
 .isl.notch.mac.hw:not(.open):not(.dragover):not(.note) .sh { display: none; }
 .isl.notch.mac.hw.wide:is(.nol, .nor):not(.open) .body { width: calc(var(--hw, 180px) + var(--sl, var(--side)) + var(--sr, var(--side))); }
+
+/* ---- the shelf: a bar with Paste and Clear, the newest first, a tile that catches a drag */
+.shelf { display: flex; flex-direction: column; gap: 8px; min-height: 0; height: 100%; }
+.shelf-bar { display: flex; align-items: center; gap: 6px; padding: 0 2px; }
+.shelf-bar .lbl { flex: 1; min-width: 0; font-size: 12px; font-weight: 700; color: var(--mu, rgba(255,255,255,.6)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shelf-bar .chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; font-size: 12px; }
+.shelf-bar .ci { display: inline-flex; width: 13px; height: 13px; }
+.shelf-bar .ci svg { width: 13px; height: 13px; }
+.shelf .empty { flex: 1; }
+.shelf .strip { flex: 1; min-height: 0; }
+.it.ghost { border: 1.5px dashed var(--ac); background: color-mix(in srgb, var(--ac) 12%, transparent); color: var(--act, var(--ac)); animation: ghostin .25s var(--spring, ease) both; }
+.it.ghost .ico svg { width: 26px; height: 26px; }
+.it.fresh { animation: fresh 1.4s var(--ease, ease) both; }
+@keyframes ghostin { from { transform: scale(.85); opacity: 0; } }
+@keyframes fresh { 0% { transform: scale(.85); box-shadow: 0 0 0 2px var(--ac); } 25% { transform: scale(1.03); } 100% { transform: none; box-shadow: 0 0 0 0 transparent; } }
+.isl.catching .body { box-shadow: 0 0 0 2px var(--ac), 0 0 40px -6px var(--glow); }
+
+/* the web: open in the mini browser or the system's own */
+.web-in { display: inline-flex; gap: 2px; padding: 2px; border-radius: 10px; background: rgba(255,255,255,.06); }
+.web-in button { height: 24px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: rgba(255,255,255,.6); font: 700 11.5px/1 inherit; cursor: pointer; }
+.web-in button[aria-pressed="true"] { background: rgba(255,255,255,.14); color: #fff; }
+
+/* CatGPT: what you made lately, one send button with its menu */
+.ai-strip { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: -4px 0; }
+.ai-strip::-webkit-scrollbar { display: none; }
+.ai-th { position: relative; flex: none; width: 52px; height: 34px; border-radius: 8px; overflow: hidden; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; }
+.ai-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ai-th.new { box-shadow: inset 0 0 0 1.5px var(--ac); }
+.ai-th:hover { filter: brightness(1.15); }
+.ai-th .ai-rb { position: absolute; right: 3px; bottom: 3px; width: 12px; height: 12px; color: #FF4D6A; display: flex; }
+.ai-th .ai-rb svg { width: 12px; height: 12px; }
+.ai-th .ai-fi { font-size: 16px; }
+.ai-split { display: inline-flex; flex: none; }
+.ai-split .ai-send { border-radius: 17px 0 0 17px; padding-right: 10px; }
+.ai-more { height: 34px; width: 28px; border-radius: 0 17px 17px 0; display: grid; place-items: center; color: #000; margin-left: 1px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--ac) 55%, #B9AEFF), color-mix(in srgb, var(--ac) 40%, #B9AEFF)); transition: filter .15s; }
+.ai-more:hover, .ai-more.on { filter: brightness(1.1); }
+.ai-more svg { width: 14px; height: 14px; transition: transform .2s; }
+.ai-more.on svg { transform: rotate(180deg); }
+.ai-menu { position: absolute; right: 0; bottom: 74px; z-index: 5; width: 240px; max-height: calc(100% - 78px); overflow: auto; padding: 6px; border-radius: 14px;
+  background: color-mix(in srgb, var(--s1) 92%, #000); box-shadow: inset 0 0 0 1px var(--line), 0 16px 30px -12px rgba(0,0,0,.7); animation: ghostin .18s var(--spring, ease) both; }
+.ai-mh { padding: 6px 8px 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--mu); }
+.ai-mi { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 9px; text-align: left; }
+.ai-mi:hover { background: var(--s2); }
+.ai-mi b { font-size: 12.5px; font-weight: 650; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-mi span { flex: none; font-size: 11px; color: var(--mu); }
+.ai-mi.on span { color: var(--act); }

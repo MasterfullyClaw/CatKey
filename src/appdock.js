@@ -440,8 +440,11 @@ tailEl.addEventListener('pointerleave', hideTip);
 // The litter box at the far end is the Bin (a Mac): click it to open the Bin; drop files on it
 // to throw them away (they can still be put back from the Bin).
 const trashBtn = $('#trash');
+// On Windows it sits at the start, right after CatGPT (the far end has the clock and tray).
+if (!MAC) $('#cgpt')?.after(trashBtn);
+trashBtn.setAttribute('aria-label', MAC ? 'Bin' : 'Recycle Bin');
 trashBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); sysDo('trash'); });
-trashBtn.addEventListener('pointerenter', (e) => showTip('Bin', e.currentTarget));
+trashBtn.addEventListener('pointerenter', (e) => showTip(MAC ? 'Bin' : 'Recycle Bin', e.currentTarget));
 trashBtn.addEventListener('pointerleave', hideTip);
 
 // Files dragged over the dock: onto an app to open them with it, onto the litter box to bin them.
@@ -473,7 +476,7 @@ listen('ck://appdock-drag', async (e) => {
       const n = await invoke('appdock_trash', { paths });
       trashBtn.classList.remove('gulp'); void trashBtn.offsetWidth; trashBtn.classList.add('gulp');
       sounds.islandTab();
-      showTip(n === 1 ? 'In the Bin' : `${n} in the Bin`, trashBtn); setTimeout(hideTip, 1800);
+      showTip(n === 1 ? `In the ${MAC ? 'Bin' : 'Recycle Bin'}` : `${n} in the ${MAC ? 'Bin' : 'Recycle Bin'}`, trashBtn); setTimeout(hideTip, 1800);
     } else {
       await invoke('appdock_open_with', { app: t.app.path, files: paths });
       t.el.classList.remove('pounce'); void t.el.offsetWidth; t.el.classList.add('pounce');

@@ -587,6 +587,47 @@ pub fn front_in_full_screen() -> bool {
 /// trying: (pid, frame rounded).
 static GAVE_UP: std::sync::Mutex<Vec<(i32, [i32; 4])>> = std::sync::Mutex::new(Vec::new());
 
+/// The main screen (x, y, w, h in points) and where its free part starts under the menu bar.
+fn room_screen() -> Option<((f64, f64, f64, f64), f64)> {
+    let s = screen_at(1.0, 1.0)?;
+    static TOP: std::sync::Mutex<Option<(Instant, f64)>> = std::sync::Mutex::new(None);
+    let top = {
+        let mut t = TOP.lock().unwrap_or_else(|e| e.into_inner());
+        match *t {
+            Some((at, v)) if at.elapsed() < Duration::from_secs(5) => v,
+            _ => {
+                let v = crate::mac_win::visible_area().map(|a| a.1).unwrap_or(24.0);
+                *t = Some((Instant::now(), v));
+                v
+            }
+        }
+    };
+    Some(((s.full.x, s.full.y, s.full.w, s.full.h), top))
+}
+
+/// Cat Key's own windows (Cat Finder, the main window…) keep the Cat Dock's room too, like
+/// every other app's: zoomed or filled against the bar, they stop at it.
+pub fn keep_room_own(app: &tauri::AppHandle, edge: &str, room: f64) {
+    use tauri::Manager;
+    if room < 8.0 || unsafe { CGEventSourceButtonState(0, 0) } {
+        return;
+    }
+    let Some((screen, top)) = room_screen() else { return };
+    for (label, w) in app.webview_windows() {
+        if !matches!(label.as_str(), "main" | "finder" | "catgpt-hub") || !w.is_visible().unwrap_or(false) || w.is_minimized().unwrap_or(false) || w.is_fullscreen().unwrap_or(false) {
+            continue;
+        }
+        let k = w.scale_factor().unwrap_or(2.0).max(1.0);
+        let (Ok(p), Ok(sz)) = (w.outer_position(), w.outer_size()) else { continue };
+        let f = (p.x as f64 / k, p.y as f64 / k, sz.width as f64 / k, sz.height as f64 / k);
+        if let Some(to) = catkey_core::switcher::fit_to_room(f, screen, top, edge, room) {
+            // Sized first: a Mac keeps a window's bottom-left corner put when it's resized.
+            let _ = w.set_size(tauri::LogicalSize::new(to.2, to.3));
+            let _ = w.set_position(tauri::LogicalPosition::new(to.0, to.1));
+        }
+    }
+}
+
 /// Keep the Cat Dock's room free, like the Windows taskbar: the app in front's windows
 /// that were maximized, filled or tiled against the dock's side stop at the bar.
 /// Needs Accessibility (the keyboard needs it anyway); does nothing while a mouse button
@@ -601,20 +642,7 @@ pub fn keep_room(edge: &str, room: f64) {
             return;
         }
     }
-    let Some(s) = screen_at(1.0, 1.0) else { return };
-    let screen = (s.full.x, s.full.y, s.full.w, s.full.h);
-    static TOP: std::sync::Mutex<Option<(Instant, f64)>> = std::sync::Mutex::new(None);
-    let top = {
-        let mut t = TOP.lock().unwrap_or_else(|e| e.into_inner());
-        match *t {
-            Some((at, v)) if at.elapsed() < Duration::from_secs(5) => v,
-            _ => {
-                let v = crate::mac_win::visible_area().map(|a| a.1).unwrap_or(24.0);
-                *t = Some((Instant::now(), v));
-                v
-            }
-        }
-    };
+    let Some((screen, top)) = room_screen() else { return };
     unsafe {
         let app = AXUIElementCreateApplication(pid);
         if app.is_null() {

@@ -339,6 +339,16 @@ pub fn has_protocol(scheme: &str) -> bool {
     })
 }
 
+/// The browser that opens web links (its bundle id, lower case): Safari, Chrome, Dia…
+pub fn default_browser() -> Option<String> {
+    autoreleasepool(|_| {
+        let url = NSURL::URLWithString(&ns("https://example.com"))?;
+        let app = NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&url)?;
+        let b = NSBundle::bundleWithURL(&app)?;
+        b.bundleIdentifier().map(|s| s.to_string().to_lowercase())
+    })
+}
+
 /// On a Mac, links go to `open` whole; nothing to look up.
 pub fn protocol_command(_scheme: &str, _url: &str) -> Option<(String, String)> {
     None

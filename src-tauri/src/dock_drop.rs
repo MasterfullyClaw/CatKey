@@ -27,6 +27,8 @@ thread_local! {
 #[implement(IDropTarget)]
 struct DockTarget {
     ok: Cell<bool>,
+    /// The window it catches drops for ("dock" or "island").
+    to: &'static str,
 }
 
 fn format(cf: u16) -> FORMATETC {
@@ -78,7 +80,8 @@ impl IDropTarget_Impl for DockTarget_Impl {
         self.ok.set(ok);
         unsafe { *effect = if ok { DROPEFFECT_COPY } else { DROPEFFECT_NONE } };
         if ok {
-            std::thread::spawn(|| crate::dock::drag_phase("enter"));
+            let to = self.to;
+            std::thread::spawn(move || crate::dock::drag_phase("enter", to));
         }
         Ok(())
     }
@@ -90,7 +93,8 @@ impl IDropTarget_Impl for DockTarget_Impl {
 
     fn DragLeave(&self) -> windows::core::Result<()> {
         if self.ok.get() {
-            std::thread::spawn(|| crate::dock::drag_phase("leave"));
+            let to = self.to;
+            std::thread::spawn(move || crate::dock::drag_phase("leave", to));
         }
         Ok(())
     }
@@ -104,9 +108,10 @@ impl IDropTarget_Impl for DockTarget_Impl {
         // The data is only there during this call: read it now, handle it on another thread.
         let (paths, text) = unsafe { read(o) };
         unsafe { *effect = DROPEFFECT_COPY };
+        let to = self.to;
         std::thread::spawn(move || {
             crate::dock::dropped(paths, text);
-            crate::dock::drag_phase("drop");
+            crate::dock::drag_phase("drop", to);
         });
         Ok(())
     }
@@ -120,6 +125,21 @@ unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
 
 /// Make the Dock's window a tool window (no taskbar button, not in Alt+Tab) and catch drops.
 pub fn attach(w: &tauri::WebviewWindow) {
+    catch_drops(w);
+    // WebView2 can make its inner windows a little after the window itself: look again, so
+    // the ones that came later catch drops too (the island missed every drop otherwise).
+    let w = w.clone();
+    std::thread::spawn(move || {
+        for wait in [700u64, 2500, 6000] {
+            std::thread::sleep(std::time::Duration::from_millis(wait));
+            let w2 = w.clone();
+            let _ = w.run_on_main_thread(move || catch_drops(&w2));
+        }
+    });
+}
+
+fn catch_drops(w: &tauri::WebviewWindow) {
+    let to: &'static str = if w.label() == "island" { "island" } else { "dock" };
     if let Ok(h) = w.hwnd() {
         let hwnd = HWND(h.0);
         unsafe {
@@ -127,7 +147,7 @@ pub fn attach(w: &tauri::WebviewWindow) {
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW.0 as isize);
         }
     }
-    let _ = w.with_webview(|pw| unsafe {
+    let _ = w.with_webview(move |pw| unsafe {
         let _ = OleInitialize(None);
         let controller = pw.controller();
         // WebView2 must leave outside drops to us.
@@ -140,15 +160,22 @@ pub fn attach(w: &tauri::WebviewWindow) {
         }
         let mut kids: Vec<HWND> = Vec::new();
         let _ = EnumChildWindows(Some(parent), Some(collect), LPARAM(&mut kids as *mut Vec<HWND> as isize));
+        // The window itself too: OLE asks the parents of a window that has no drop target.
+        kids.push(parent);
         let mut caught = 0;
         for kid in kids {
-            let target: IDropTarget = DockTarget { ok: Cell::new(false) }.into();
+            if TARGETS.with(|t| t.borrow().iter().any(|(k, _)| *k == kid.0 as isize)) {
+                continue;
+            }
+            let target: IDropTarget = DockTarget { ok: Cell::new(false), to }.into();
             if RevokeDragDrop(kid) != Err(DRAGDROP_E_INVALIDHWND.into()) && RegisterDragDrop(kid, &target).is_ok() {
                 TARGETS.with(|t| t.borrow_mut().push((kid.0 as isize, target)));
                 caught += 1;
             }
         }
-        crate::log(&format!("dock: catching drops on {caught} windows"));
+        if caught > 0 {
+            crate::log(&format!("drops: caught on {caught} more windows"));
+        }
     });
 }
 
@@ -159,6 +186,18 @@ pub fn no_activate(w: &tauri::WebviewWindow) {
         unsafe {
             let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
             SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TRANSPARENT.0) as isize);
+        }
+    }
+}
+
+/// A window that never takes the keyboard and stays out of Alt+Tab, but takes clicks where
+/// its shape lets them in (the timer's cat).
+pub fn no_focus(w: &tauri::WebviewWindow) {
+    if let Ok(h) = w.hwnd() {
+        let hwnd = HWND(h.0);
+        unsafe {
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | (WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0) as isize);
         }
     }
 }

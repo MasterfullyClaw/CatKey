@@ -59,6 +59,7 @@ const I = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   quick: '<rect x="3.5" y="4" width="7" height="7" rx="2"/><rect x="13.5" y="4" width="7" height="7" rx="2"/><rect x="3.5" y="14" width="7" height="7" rx="2"/><path d="M17 14v7M13.5 17.5h7"/>',
   go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  chev: '<path d="M7 10l5 5 5-5"/>',
   warn: '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5M12 17.2v.1"/>',
   mic: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
   micOff: '<path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 4.7 2.5M5.5 11a6.5 6.5 0 0 0 10.2 5.3M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M4 4l16 16"/>',
@@ -166,6 +167,11 @@ isl.addEventListener('pointerleave', () => {
   if (S.open && !S.drag && !S.holding) closeTimer = setTimeout(() => setOpen(false), 420);
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
+document.addEventListener('paste', (e) => {
+  if (!S.open || S.tab !== 'shelf' || e.target.closest?.('input, textarea, [contenteditable]')) return;
+  e.preventDefault();
+  invoke('dock_paste').then(() => note('drop', 'On the shelf')).catch(() => {});
+});
 
 // The window is clipped to the island (and its ears): clicks anywhere else go through.
 // The ears, tail, paws and the notch's shoulders are cut out exactly: their boxes would
@@ -354,11 +360,22 @@ function paintCtl() {
 // ---- the web: a small browser that drops down from the island, like a phone
 const WEB_SITES = [['Google', 'https://www.google.com'], ['YouTube', 'https://m.youtube.com'], ['Wikipedia', 'https://en.m.wikipedia.org'], ['Maps', 'https://www.google.com/maps'], ['Translate', 'https://translate.google.com'], ['Weather', 'https://www.google.com/search?q=weather']];
 function webRecent() { try { return JSON.parse(localStorage.getItem('catkey.island.web') || '[]'); } catch { return []; } }
+// Where the web opens: "mini", the little phone-shaped browser under the island, or
+// "system", your own default browser (Safari, Chrome, Dia, Edge…).
+const webIn = () => { try { return localStorage.getItem('catkey.island.webIn') === 'system' ? 'system' : 'mini'; } catch { return 'mini'; } };
+// A web address as typed, or else a search for the words.
+function webUrl(t) {
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return t;
+  if (!/\s/.test(t) && /^[^\s/]+\.[a-z]{2,}(?:[/:?#].*)?$/i.test(t)) return `https://${t}`;
+  return `https://www.google.com/search?q=${encodeURIComponent(t)}`;
+}
 function webOpen(text) {
   const t = (text || '').trim();
   if (t) { const r = [t, ...webRecent().filter((x) => x !== t)].slice(0, 5); try { localStorage.setItem('catkey.island.web', JSON.stringify(r)); } catch { /* fine */ } }
   sounds.islandTab();
-  invoke('islandweb_open', { url: t || null }).catch(() => {});
+  if (webIn() === 'system') {
+    if (t) invoke('open_link', { url: webUrl(t) }).catch((e) => note('warn', String(e).slice(0, 60)));
+  } else invoke('islandweb_open', { url: t || null }).catch(() => {});
   setOpen(false);
 }
 function webPane() {
@@ -369,7 +386,11 @@ function webPane() {
     h('div', { class: 'web-row' }, h('span', { class: 'web-gl', html: icon('globe') }), q, h('button', { class: 'web-go', type: 'button', 'aria-label': 'Open', html: icon('go'), onclick: () => webOpen(q.value) })),
     h('div', { class: 'web-sites' }, ...WEB_SITES.map(([n, u]) => h('button', { class: 'web-site', type: 'button', text: n, onclick: () => webOpen(u) }))),
     recent.length ? h('div', { class: 'web-recent' }, h('span', { class: 'web-l', text: 'Lately' }), ...recent.map((r) => h('button', { class: 'web-r', type: 'button', text: r, onclick: () => webOpen(r) }))) : null,
-    h('div', { class: 'web-foot' }, h('span', { text: 'Opens like a phone under the island, in phone layout.' }), h('button', { class: 'ai-link', type: 'button', text: 'Where I was', onclick: () => webOpen('') })));
+    h('div', { class: 'web-foot' },
+      h('div', { class: 'web-in', role: 'group', 'aria-label': 'Open in' },
+        ...[['mini', 'Mini browser', 'Like a phone, under the island'], ['system', 'System browser', 'Your own default browser']].map(([v, t, title]) =>
+          h('button', { type: 'button', title, 'aria-pressed': String(webIn() === v), text: t, onclick: () => { try { localStorage.setItem('catkey.island.webIn', v); } catch { /* fine */ } renderCard(); } }))),
+      webIn() === 'mini' ? h('button', { class: 'ai-link', type: 'button', text: 'Where I was', onclick: () => webOpen('') }) : h('span', { text: 'Opens in your default browser.' })));
 }
 
 // ---- CatGPT: show Claude or ChatGPT what's on your screen, from the island
@@ -392,36 +413,97 @@ async function aiDo(what) {
   } catch (e) { note('paw', String(e).slice(0, 60)); }
   aiLoad();
 }
-async function aiSend(app, text) {
+// CatGPT's settings, shared with the CatGPT page: the default AI, and whether each one opens
+// as its app or its website.
+function cgPrefs() {
+  const d = { app: 'claude', now: false, video: false, use: { claude: true, chatgpt: true, gemini: true }, open: { claude: 'app', chatgpt: 'app' } };
+  try { const p = { ...d, ...JSON.parse(localStorage.getItem('catkey.catgpt') || '{}') }; p.open = { ...d.open, ...(p.open || {}) }; return p; } catch { return d; }
+}
+const webFor = (p, app) => app === 'gemini' || p.open?.[app] === 'web';
+async function aiSend(app, text, dest = 'new') {
+  const p = cgPrefs();
+  S.aiMenu = false;
   try {
-    await invoke('catgpt_send', { req: { app, dest: 'new', ids: [], text, now: false, video: false } });
-    note('paw', `Sent to ${AI_NAMES[app] || app}: a new chat, waiting for you`);
+    await invoke('catgpt_send', { req: { app, dest, ids: [], text, now: !!p.now, video: !!p.video, web: webFor(p, app) } });
+    note('paw', `Sent to ${AI_NAMES[app] || app}${dest === 'new' ? ': a new chat' : ''}${p.now ? '' : ', waiting for you'}`);
     setOpen(false);
-  } catch (e) { note('paw', String(e).slice(0, 60)); }
+  } catch (e) { note('warn', String(e).slice(0, 80)); }
+}
+// The AIs you can send to: the ones on this computer (or set to open on the web), and offered.
+function aiChoices(info, p) {
+  const known = info.apps?.length ? info.apps : [{ id: 'claude', name: 'Claude', installed: true }, { id: 'chatgpt', name: 'ChatGPT', installed: true }, { id: 'gemini', name: 'Gemini', installed: true }];
+  return known.filter((a) => (a.installed || webFor(p, a.id)) && p.use?.[a.id] !== false);
+}
+// The send button's other half: a new chat in another AI this once, or the chat that's open,
+// or a recent one.
+function aiMenu(info, p, ask) {
+  const choices = aiChoices(info, p);
+  const def = choices.find((a) => a.id === p.app) || choices[0];
+  const item = (label, sub, fn, on) => h('button', { class: `ai-mi${on ? ' on' : ''}`, type: 'button', onclick: (e) => { e.stopPropagation(); fn(); } }, h('b', { text: label }), sub ? h('span', { text: sub }) : null);
+  const menu = h('div', { class: 'ai-menu', role: 'menu', onclick: (e) => e.stopPropagation() },
+    h('div', { class: 'ai-mh', text: 'A new chat in' }),
+    ...choices.map((a) => item(AI_NAMES[a.id] || a.name, a.id === def?.id ? 'Default' : webFor(p, a.id) ? 'On the web' : 'This time only', () => aiSend(a.id, ask.value.trim()), a.id === def?.id)));
+  if (def && def.id !== 'gemini') {
+    const name = AI_NAMES[def.id] || def.name;
+    menu.append(h('div', { class: 'ai-mh', text: `In ${name}` }), item('The chat that’s open', '', () => aiSend(def.id, ask.value.trim(), 'open')));
+    const rec = h('div', { class: 'ai-rec' });
+    menu.append(rec);
+    invoke('catgpt_recent', { app: def.id }).then((list) => {
+      for (const r of (list || []).slice(0, 6)) rec.append(item(r.title, '', () => aiSend(def.id, ask.value.trim(), r.dest)));
+    }).catch(() => {});
+  }
+  return menu;
+}
+// What you made lately (screenshots, drawings, recordings, notes, files), small: click one to
+// open it.
+const aiThumbs = new Map();
+function aiRecent(info) {
+  const items = (info.items || []).filter((i) => i.kind !== 'note').slice(0, 7);
+  if (!items.length) return null;
+  const strip = h('div', { class: 'ai-strip' });
+  for (const it of items) {
+    const img = h('img', { alt: '' });
+    const pic = ['shot', 'canvas', 'rec'].includes(it.kind) || (it.kind === 'file' && /\.(png|jpe?g|gif|webp|bmp)$/i.test(it.name));
+    const tile = h('button', { class: `ai-th${it.sent ? '' : ' new'}`, type: 'button', title: `${it.name}${it.sent ? '' : ' · new: goes with the next send'}`, onclick: () => invoke('catgpt_open_item', { id: it.id, reveal: false }).catch((e) => note('warn', String(e))) },
+      pic ? img : h('span', { class: 'ai-fi', text: '📄' }), it.kind === 'rec' ? h('span', { class: 'ai-rb', html: icon('rec') }) : null);
+    if (pic) {
+      if (aiThumbs.has(it.id)) img.src = aiThumbs.get(it.id);
+      else invoke('catgpt_image', { id: it.id, frame: it.kind === 'rec' ? 0 : null }).then((u) => { if (u) { aiThumbs.set(it.id, u); img.src = u; } }).catch(() => {});
+    }
+    strip.append(tile);
+  }
+  return strip;
 }
 function aiPane() {
   if (!S.ai) aiLoad();
   const info = S.ai || { apps: [], items: [], recording: false };
-  const fresh = (info.items || []).length;
+  const p = cgPrefs();
+  const fresh = (info.items || []).filter((i) => !i.sent).length;
   const act = (what, label, ic, sub) => h('button', { class: `ai-act${what === 'record' && info.recording ? ' live' : ''}`, type: 'button', onclick: () => aiDo(what) },
     h('span', { class: 'ai-ic', html: icon(ic) }), h('b', { text: label }), h('span', { text: sub }));
+  const choices = aiChoices(info, p);
+  const def = choices.find((a) => a.id === p.app) || choices[0] || { id: 'claude', name: 'Claude' };
   const ask = h('input', { class: 'ai-ask', type: 'text', placeholder: fresh ? 'Ask about it (or leave it blank)' : 'Ask about your screen…', spellcheck: 'false',
-    onkeydown: (e) => { if (e.key === 'Enter') aiSend(apps[0]?.id || 'claude', ask.value.trim()); e.stopPropagation(); } });
-  const apps = (info.apps || []).filter((a) => a.installed);
-  const list = apps.length ? apps : [{ id: 'claude', name: 'Claude' }, { id: 'chatgpt', name: 'ChatGPT' }, { id: 'gemini', name: 'Gemini' }];
+    onkeydown: (e) => { if (e.key === 'Enter') aiSend(def.id, ask.value.trim()); if (e.key === 'Escape' && S.aiMenu) { S.aiMenu = false; renderCard(); } e.stopPropagation(); } });
+  const split = h('div', { class: 'ai-split' },
+    h('button', { class: 'ai-send', type: 'button', title: `A new ${AI_NAMES[def.id] || def.name} chat${webFor(p, def.id) ? ', on the web' : ''}`, html: `${icon('send')}<span>${AI_NAMES[def.id] || def.name}</span>`, onclick: () => aiSend(def.id, ask.value.trim()) }),
+    h('button', { class: `ai-more${S.aiMenu ? ' on' : ''}`, type: 'button', title: 'Another AI this time, or a chat that’s already going', 'aria-label': 'More ways to send', 'aria-expanded': String(!!S.aiMenu), html: icon('chev'),
+      onclick: () => { S.aiMenu = !S.aiMenu; renderCard(); } }));
   return h('div', { class: 'aip' },
     h('div', { class: 'ai-acts' },
       act('shot', 'Screenshot', 'camera', 'Whole screen'),
       act('draw', 'Draw', 'pen', 'On screen'),
       act('record', info.recording ? 'Stop' : 'Record', info.recording ? 'stop' : 'rec', info.recording ? 'The recording' : 'Light video'),
       act('files', 'Files', 'files', 'Add some')),
-    h('div', { class: 'ai-row' }, ask, ...list.map((a) => h('button', { class: 'ai-send', type: 'button', title: `Open a new ${a.name} chat with it, as a draft`, html: `${icon('send')}<span>${AI_NAMES[a.id] || a.name}</span>`, onclick: () => aiSend(a.id, ask.value.trim()) }))),
-    h('div', { class: 'ai-foot' }, h('span', { class: 'ai-n', text: fresh ? `${fresh} in the basket` : 'Empty basket: sending takes a screenshot' }),
+    aiRecent(info),
+    h('div', { class: 'ai-row' }, ask, split),
+    S.aiMenu ? aiMenu(info, p, ask) : null,
+    h('div', { class: 'ai-foot' }, h('span', { class: 'ai-n', text: fresh ? `${fresh} new in the basket` : 'Nothing new: sending takes a screenshot' }),
       h('button', { class: `ai-mic${info.recMic ? ' on' : ''}`, type: 'button',
         title: info.recMic ? 'Recordings take the microphone too: press to record without it' : 'Press to record the microphone too (it comes in straight away if you’re recording)',
         html: `${icon(info.recMic ? 'mic' : 'micOff')}<span>${info.recMic ? 'Mic on' : 'Mic off'}</span>`,
         onclick: () => invoke('catgpt_rec_set', { mic: !info.recMic }).then(() => { S.ai = { ...info, recMic: !info.recMic }; renderCard(); }).catch((e) => note('warn', String(e))) }),
-      h('button', { class: 'ai-link', type: 'button', text: 'Open the basket', onclick: () => invoke('island_open_catgpt').catch(() => {}) })));
+      h('button', { class: 'ai-link', type: 'button', text: 'Open all of CatGPT', onclick: () => invoke('island_open_catgpt').catch(() => {}) })));
 }
 
 // ---- how hard the computer works (the same counters the system uses, every 2 s)
@@ -614,13 +696,29 @@ function fileIcon(path, el) {
   if (icons.has(path)) { if (icons.get(path)) el.replaceChildren(h('img', { src: icons.get(path), alt: '' })); return; }
   invoke('app_icon', { path }).then((u) => { icons.set(path, u || ''); if (u) el.replaceChildren(h('img', { src: u, alt: '' })); }).catch(() => icons.set(path, ''));
 }
+// The shelf holds whatever you put there (files, links, text) until you clear it: drop it
+// on the island, or press Paste for what's on the clipboard. The newest is always first.
+function shelfBar() {
+  const n = S.items.length;
+  return h('div', { class: 'shelf-bar' },
+    h('span', { class: 'lbl', text: S.drag ? 'Let go to hold it' : n ? `Holding ${n} ${n === 1 ? 'thing' : 'things'}` : 'The shelf' }),
+    h('button', { class: 'chip', type: 'button', title: 'Hold what’s on the clipboard', onclick: () => invoke('dock_paste').then(() => note('drop', 'On the shelf')).catch((e) => note('warn', String(e))) },
+      h('span', { class: 'ci', html: icon('clip') }), 'Paste'),
+    n ? h('button', { class: 'chip', type: 'button', title: 'Take everything off the shelf', onclick: () => invoke('dock_clear_all').then(() => note('drop', 'Shelf cleared')).catch(() => {}) },
+      h('span', { class: 'ci', html: icon('x') }), 'Clear') : null);
+}
+let freshId = '';
 function shelfPane() {
-  if (!S.items.length) {
-    return h('div', { class: 'empty' }, h('span', { class: 'zz', html: icon('down'), style: { width: '28px', height: '28px' } }), h('b', { text: 'Drop files, links or text on the island' }),
-      h('span', { text: 'They wait on the shelf. Drag them back out into any folder or app.' }));
+  const wrap = h('div', { class: `shelf${S.drag ? ' catching' : ''}` }, shelfBar());
+  if (!S.items.length && !S.drag) {
+    wrap.append(h('div', { class: 'empty' }, h('span', { class: 'zz', html: icon('down'), style: { width: '28px', height: '28px' } }), h('b', { text: 'Drop files, links or text on the island' }),
+      h('span', { text: 'They wait here until you clear them. Drag them back out into any folder or app.' })));
+    return wrap;
   }
   const strip = h('div', { class: 'strip' });
-  for (const it of [...S.items].reverse()) {
+  wrap.append(strip);
+  if (S.drag) strip.append(h('div', { class: 'it ghost' }, h('span', { class: 'ico', html: icon('down') }), h('b', { text: 'Drop to hold' }), h('span', { class: 'sub', text: 'It goes first' })));
+  for (const it of S.items) {
     const files = it.kind === 'files';
     const first = files ? it.paths[0] : '';
     const ico = h('span', { class: 'ico', text: files ? (it.paths.length > 1 ? '🗂️' : emoji(first)) : it.kind === 'link' ? '🔗' : '📝' });
@@ -648,9 +746,10 @@ function shelfPane() {
       card.draggable = true;
       card.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', it.text); if (it.kind === 'link') e.dataTransfer.setData('text/uri-list', it.text); });
     }
+    if (it.id === freshId) card.classList.add('fresh');
     strip.append(card);
   }
-  return strip;
+  return wrap;
 }
 
 // ---- what you copied
@@ -689,12 +788,23 @@ function timerPane() {
 
 // ------------------------------------------------------------------ drops
 
+// A drag reaching the island opens it straight onto the shelf; let go and it's held there,
+// first in the row. On a drag that leaves again, the island closes unless you're on it.
 function dragPhase(phase) {
   S.drag = phase === 'enter';
-  isl.classList.toggle('dragover', S.drag);
-  if (phase === 'drop') {
-    isl.classList.remove('caught'); void isl.offsetWidth; isl.classList.add('caught');
-    note('drop', 'On the shelf');
+  clearTimeout(closeTimer);
+  if (S.drag) {
+    S.tab = 'shelf';
+    if (S.open) renderCard(); else setOpen(true, true);
+    isl.classList.add('catching');
+  } else {
+    isl.classList.remove('catching');
+    if (S.open && S.tab === 'shelf') renderCard();
+    if (phase === 'drop') {
+      isl.classList.remove('caught'); void isl.offsetWidth; isl.classList.add('caught');
+      note('drop', 'On the shelf');
+    }
+    if (S.open && !S.hover && !S.holding) closeTimer = setTimeout(() => { if (!S.hover && !S.drag) setOpen(false); }, phase === 'drop' ? 2600 : 700);
   }
   shape.now(900);
 }
@@ -754,7 +864,13 @@ async function boot() {
   renderRest();
   listen('ck://island-settings', (e) => applySettings(e.payload));
   listen('ck://media', (e) => { S.media = e.payload || null; renderRest(); if (S.open && S.tab === 'music') { renderCard(); waveLoop(); } });
-  listen('ck://dock-items', (e) => { S.items = e.payload || []; if (S.open) renderCard(); });
+  listen('ck://dock-items', (e) => {
+    const was = new Set(S.items.map((x) => x.id));
+    S.items = e.payload || [];
+    const first = S.items[0];
+    if (first && !was.has(first.id)) { freshId = first.id; setTimeout(() => { if (freshId === first.id) freshId = ''; }, 1600); }
+    if (S.open) { renderCard(); if (S.tab === 'shelf') $('.shelf .strip')?.scrollTo({ left: 0, behavior: 'smooth' }); }
+  });
   listen('ck://dock-clips', (e) => {
     const next = e.payload || [];
     const fresh = next[0] && next[0].id !== S.clips[0]?.id && next.length >= S.clips.length;

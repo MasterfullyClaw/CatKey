@@ -259,8 +259,10 @@ fn set_rect(w: &WebviewWindow, r: Rect) {
     }
     #[cfg(not(windows))]
     {
-        let _ = w.set_position(tauri::LogicalPosition::new(r.x, r.y));
+        // Sized first: a Mac keeps a window's bottom-left corner where it is when it's resized,
+        // so sizing after moving left the bottom paws hanging above the screen's edge.
         let _ = w.set_size(tauri::LogicalSize::new(r.w, r.h));
+        let _ = w.set_position(tauri::LogicalPosition::new(r.x, r.y));
     }
 }
 

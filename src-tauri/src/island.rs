@@ -147,11 +147,11 @@ fn build_now(app: &AppHandle) -> Option<WebviewWindow> {
     w.on_window_event(|e| {
         if let tauri::WindowEvent::DragDrop(ev) = e {
             match ev {
-                tauri::DragDropEvent::Enter { .. } => crate::dock::drag_phase("enter"),
-                tauri::DragDropEvent::Leave => crate::dock::drag_phase("leave"),
+                tauri::DragDropEvent::Enter { .. } => crate::dock::drag_phase("enter", "island"),
+                tauri::DragDropEvent::Leave => crate::dock::drag_phase("leave", "island"),
                 tauri::DragDropEvent::Drop { paths, .. } => {
                     crate::dock::dropped(paths.iter().map(|p| p.to_string_lossy().to_string()).collect(), String::new());
-                    crate::dock::drag_phase("drop");
+                    crate::dock::drag_phase("drop", "island");
                 }
                 _ => {}
             }

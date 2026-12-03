@@ -286,6 +286,9 @@ pub struct WallpaperSettings {
     /// Pause while a window is maximized or a game fills the screen.
     #[serde(default = "yes")]
     pub pause_covered: bool,
+    /// Pause whenever any app's window is in front (only the desktop shows it moving).
+    #[serde(default)]
+    pub pause_focus: bool,
     /// Rain over pictures brought to life.
     #[serde(default = "yes")]
     pub rain: bool,
@@ -306,7 +309,7 @@ fn wall_quality() -> String {
 
 impl Default for WallpaperSettings {
     fn default() -> Self {
-        Self { on: false, source: wall_source(), quality: wall_quality(), pause_covered: true, rain: true, life: true, grain: true }
+        Self { on: false, source: wall_source(), quality: wall_quality(), pause_covered: true, pause_focus: false, rain: true, life: true, grain: true }
     }
 }
 

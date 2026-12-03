@@ -236,7 +236,7 @@ fn watch() {
             let covered = crate::mac_switch::front_fills_screen();
             #[cfg(not(any(windows, target_os = "macos")))]
             let covered = false;
-            let pause = covered && s.pause_covered;
+            let pause = (covered && s.pause_covered) || (s.pause_focus && app_in_front());
             if PAUSED.swap(pause, Ordering::SeqCst) != pause {
                 if let Some(app) = app_handle() {
                     let _ = app.emit_to("wallpaper", "ck://wallpaper-pause", pause);
@@ -685,4 +685,39 @@ mod win {
             SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, buf.as_mut_ptr() as *mut _, 0);
         }
     }
+}
+
+/// Is some app's window in front (anything but the desktop, the taskbar or Cat Key)? With
+/// "Pause while an app is in front", the wallpaper only moves while you're on the desktop.
+#[cfg(windows)]
+fn app_in_front() -> bool {
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, IsIconic, IsWindowVisible};
+    unsafe {
+        let fg = GetForegroundWindow();
+        if fg.is_null() || IsWindowVisible(fg) == 0 || IsIconic(fg) != 0 {
+            return false;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(fg, &mut pid);
+        if pid == GetCurrentProcessId() {
+            return false;
+        }
+        let mut buf = [0u16; 64];
+        let n = GetClassNameW(fg, buf.as_mut_ptr(), buf.len() as i32).max(0) as usize;
+        let class = String::from_utf16_lossy(&buf[..n]);
+        !matches!(class.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "NotifyIconOverflowWindow" | "TopLevelWindowForOverflowXamlIsland")
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn app_in_front() -> bool {
+    let Some(pid) = crate::mac_switch::front_pid() else { return false };
+    // Finder in front with no window open is just the desktop.
+    !crate::mac_switch::windows_on_screen(pid).is_empty()
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn app_in_front() -> bool {
+    false
 }

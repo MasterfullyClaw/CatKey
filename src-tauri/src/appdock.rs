@@ -219,8 +219,8 @@ fn build_now(app: &AppHandle) -> Option<WebviewWindow> {
         .resizable(false)
         .focused(false)
         .visible(false);
-    #[cfg(windows)]
-    let b = b.disable_drag_drop_handler();
+    // Files dropped on it come in as the window's own drops, on Windows as on a Mac (the dock
+    // never uses the page's own drag and drop, which this turns off on Windows).
     // A click on the dock works straight away, even while you're in another app.
     #[cfg(target_os = "macos")]
     let b = b.accept_first_mouse(true);
@@ -233,6 +233,8 @@ fn build_now(app: &AppHandle) -> Option<WebviewWindow> {
         crate::mac_win::set_layer(&w, crate::mac_win::level::DOCK, crate::mac_win::behavior::EVERYWHERE);
         // Clicks go through until the pointer is over the bar (see shape.rs).
         let _ = w.set_ignore_cursor_events(true);
+    }
+    {
         let w2 = w.clone();
         w.on_window_event(move |e| {
             if let tauri::WindowEvent::DragDrop(ev) = e {
@@ -571,6 +573,9 @@ fn watch() {
                     if n % 2 == 0 && !s.autohide && s.hide == "never" {
                         let room = *BAR_ROOM.lock().unwrap_or_else(|e| e.into_inner());
                         crate::mac_switch::keep_room(&s.edge, room);
+                        if let Some(app) = app_handle() {
+                            crate::mac_switch::keep_room_own(&app, &s.edge, room);
+                        }
                     }
                     // A new screen arrangement or resolution: back to the bottom of the main screen.
                     static SCREEN: Mutex<Option<(f64, f64)>> = Mutex::new(None);
@@ -852,6 +857,8 @@ pub fn appdock_system(what: String) -> Result<(), String> {
             "mute" => crate::taskbar::chord(&[0xAD]),
             "tray" => crate::taskbar::peek(),
             "settings" => return crate::win::open_url("ms-settings:"),
+            // The litter box: the Recycle Bin.
+            "trash" => return crate::win::launch("explorer.exe", "shell:RecycleBinFolder"),
             _ => return Err("Unknown.".into()),
         }
         Ok(())
@@ -945,10 +952,14 @@ pub async fn appdock_trash(paths: Vec<String>) -> Result<usize, String> {
     {
         tauri::async_runtime::spawn_blocking(move || crate::win::to_bin(&paths)).await.map_err(|e| e.to_string())?
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(move || crate::finder::to_recycle_bin(&paths).map(|_| paths.len())).await.map_err(|e| e.to_string())?
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = paths;
-        Err("That's for a Mac.".into())
+        Err("Not here.".into())
     }
 }
 

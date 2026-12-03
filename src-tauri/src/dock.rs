@@ -251,11 +251,11 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
         }
         #[cfg(not(windows))]
         tauri::WindowEvent::DragDrop(ev) => match ev {
-            tauri::DragDropEvent::Enter { .. } => drag_phase("enter"),
-            tauri::DragDropEvent::Leave => drag_phase("leave"),
+            tauri::DragDropEvent::Enter { .. } => drag_phase("enter", "dock"),
+            tauri::DragDropEvent::Leave => drag_phase("leave", "dock"),
             tauri::DragDropEvent::Drop { paths, .. } => {
                 dropped(paths.iter().map(|p| p.to_string_lossy().to_string()).collect(), String::new());
-                drag_phase("drop");
+                drag_phase("drop", "dock");
             }
             _ => {}
         },
@@ -475,10 +475,12 @@ pub fn dropped(paths: Vec<String>, text: String) {
     }
 }
 
-/// A drag is over the Dock: "enter", "leave" or "drop" (the cat reaches out to catch it).
-pub fn drag_phase(phase: &str) {
+/// A drag is over the Dock or the island (`to`, the window it's over): "enter", "leave" or
+/// "drop" (the cat reaches out to catch it; the island opens onto the shelf). Only that
+/// window hears it.
+pub fn drag_phase(phase: &str, to: &str) {
     if let Some(app) = app_handle() {
-        if phase == "enter" {
+        if phase == "enter" && to == "dock" {
             let open = with(|d| {
                 d.out = true;
                 d.open
@@ -490,8 +492,7 @@ pub fn drag_phase(phase: &str) {
                 }
             }
         }
-        let _ = app.emit_to("dock", "ck://dock-drag", phase.to_string());
-        let _ = app.emit_to("island", "ck://dock-drag", phase.to_string());
+        let _ = app.emit_to(to, "ck://dock-drag", phase.to_string());
     }
 }
 
@@ -528,6 +529,28 @@ pub fn dock_set_cut(id: String, cut: bool) {
 pub fn dock_clear(cut: bool) {
     with(|d| {
         d.items.retain(|x| x.cut != cut);
+        save_items(d);
+    });
+    emit_items();
+}
+
+/// Whatever is on the clipboard goes onto the shelf (the island's Paste button): files,
+/// or else text. Not the copies history: the shelf holds things until you clear them.
+#[tauri::command]
+pub fn dock_paste() -> Result<(), String> {
+    let c = crate::win::clipboard_read().ok_or("There's nothing on the clipboard.")?;
+    if c.files.is_empty() && c.text.trim().is_empty() {
+        return Err("There's nothing on the clipboard to hold.".into());
+    }
+    dropped(c.files, c.text);
+    Ok(())
+}
+
+/// Empty the whole shelf (the bowl and the litter box).
+#[tauri::command]
+pub fn dock_clear_all() {
+    with(|d| {
+        d.items.clear();
         save_items(d);
     });
     emit_items();
@@ -869,9 +892,14 @@ pub fn ending(app: &AppHandle, text: String, kind: &'static str, end: &TimerEnd)
                     .visible(false);
                 #[cfg(windows)]
                 let b = b.disable_drag_drop_handler();
+                // The first click on the cat counts, even from another app.
+                #[cfg(target_os = "macos")]
+                let b = b.accept_first_mouse(true);
                 let Ok(w) = b.build() else { return };
+                // It never takes the keyboard; clicks go through everywhere but the cat
+                // (the page shapes the window to it), and a click on the cat sends it off.
                 #[cfg(windows)]
-                crate::dock_drop::no_activate(&w);
+                crate::dock_drop::no_focus(&w);
                 std::thread::sleep(Duration::from_millis(500));
                 w
             }
@@ -889,9 +917,15 @@ pub fn ending(app: &AppHandle, text: String, kind: &'static str, end: &TimerEnd)
                 let _ = w.set_position(PhysicalPosition::new(wa.position.x, wa.position.y + wa.size.height as i32 - h as i32));
             }
         }
+        // Until the pointer is on the cat (see shape.rs, which follows it on a Mac).
+        #[cfg(target_os = "macos")]
         let _ = w.set_ignore_cursor_events(true);
+        // Nothing takes clicks until the page has drawn the cat and shaped the window to it.
+        #[cfg(windows)]
+        crate::shape::shape_window(w.clone(), Vec::new(), None);
         let _ = w.emit("ck://walk", p);
         let _ = w.show();
+        crate::shape::moved(&w);
         std::thread::sleep(Duration::from_secs(if kind == "spin" { 10 } else { 18 }));
         if WALKS.load(Ordering::SeqCst) == seq {
             let _ = w.hide();
@@ -906,6 +940,15 @@ fn monitor_at_pointer(app: &AppHandle) -> Option<tauri::Monitor> {
         let (p, s) = (m.position(), m.size());
         c.x >= p.x as f64 && c.y >= p.y as f64 && c.x < p.x as f64 + s.width as f64 && c.y < p.y as f64 + s.height as f64
     })
+}
+
+/// The cat was clicked: it has gone, so its window goes too.
+#[tauri::command]
+pub fn walk_dismiss(app: AppHandle) {
+    WALKS.fetch_add(1, Ordering::SeqCst);
+    if let Some(w) = app.get_webview_window("walk") {
+        let _ = w.hide();
+    }
 }
 
 /// The walk window asks for its walk when it has loaded.

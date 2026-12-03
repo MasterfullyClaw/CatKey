@@ -252,7 +252,7 @@ function send(app, dest) {
   ring.textContent = '';
   card.hidden = true;
   hubText(APP_NAME[app], `Opening ${APP_NAME[app]}…`);
-  invoke('catgpt_send', { req: { app, dest, ids: [], text: '', now: !!p.now, video: !!p.video } })
+  invoke('catgpt_send', { req: { app, dest, ids: [], text: '', now: !!p.now, video: !!p.video, web: app === 'gemini' || p.open?.[app] === 'web' } })
     .then((msg) => { W.busy = false; done(`✓ ${msg || 'Done'}`, 1800); sounds.caught?.(); })
     .catch(fail);
 }

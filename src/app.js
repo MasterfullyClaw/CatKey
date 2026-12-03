@@ -5,7 +5,7 @@ import * as K from './keys.js';
 import { Mascot, SKINS, CATS, GEAR, RANKS, rankFor, gearById, catGroup, CAT_GROUPS } from './mascot.js';
 import { applyVars, lookVars, HOUSE_ACCENT, SURFACES } from './theme.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume, soundOn, PART_DEFAULTS, trainSounds, clickSound } from './sound.js';
-import { AUTHOR, SUPPORT_WAYS } from './author.js';
+import { AUTHOR, SUPPORT_WAYS, SOCIALS } from './author.js';
 
 const backend = window.__TAURI__
   ? { invoke: window.__TAURI__.core.invoke, listen: window.__TAURI__.event.listen }
@@ -629,7 +629,11 @@ function supPop() {
     h('b', { text: 'Support Cat Key' }),
     h('span', { class: 'hint', text: 'Free and open source. If it saves you time, buy the cat a coffee:' }),
     ...SUPPORT_WAYS.map((w) => h('button', { class: 'sup-way', type: 'button', role: 'menuitem', onclick: (e) => { e.stopPropagation(); supHide(true); invoke('open_link', { url: w.url }).catch((err) => toast(String(err), { kind: 'warn' })); } },
-      h('span', { class: 'ic', html: icon(w.icon) }), h('span', { class: 'txt' }, h('b', { text: w.title }), h('span', { text: w.sub })))));
+      h('span', { class: 'ic', html: icon(w.icon) }), h('span', { class: 'txt' }, h('b', { text: w.title }), h('span', { text: w.sub })))),
+    h('span', { class: 'hint sup-follow', text: `Follow ${AUTHOR.name}:` }),
+    h('div', { class: 'sup-socials' }, ...SOCIALS.map((x) => h('button', { class: 'sup-soc', type: 'button', role: 'menuitem', title: `${x.title} · ${x.sub}`, 'aria-label': `${x.title}, ${x.sub}`,
+      onclick: (e) => { e.stopPropagation(); supHide(true); invoke('open_link', { url: x.url }).catch((err) => toast(String(err), { kind: 'warn' })); } },
+    h('span', { class: 'mk', text: x.mark }), h('span', { class: 'nm', text: x.title })))));
   layer().append(SUP.pop);
   return SUP.pop;
 }
@@ -3059,7 +3063,7 @@ const artTitle = (id) => WALL_ART.find(([k]) => k === id)?.[1] || (() => { const
 const catArtId = () => (WALL_ART.slice(4).some(([k]) => k === myCat().id) ? myCat().id : 'crew');
 const WALL = { files: null, busy: '' };
 // The 3D scenes are gone (they kept the graphics card busy): a wallpaper that was one follows your cat now.
-const wallNow = () => { const w = { on: false, source: 'art:cat', quality: 'auto', pauseCovered: true, rain: true, life: true, grain: true, ...(S.config.settings.wallpaper || {}) }; if (/^scene:/.test(w.source)) w.source = 'art:cat'; return w; };
+const wallNow = () => { const w = { on: false, source: 'art:cat', quality: 'auto', pauseCovered: true, pauseFocus: false, rain: true, life: true, grain: true, ...(S.config.settings.wallpaper || {}) }; if (/^scene:/.test(w.source)) w.source = 'art:cat'; return w; };
 /** Your cat's painting is the wallpaper, and it changes when you change cats. */
 const wallSynced = () => { const w = wallNow(); return w.on && w.source === 'art:cat'; };
 const setWall = (p) => commitSettings({ wallpaper: { ...wallNow(), ...p } });
@@ -3137,7 +3141,9 @@ function wallpaperSection() {
     settingRow('Rain', 'Rain falling over pictures brought to life.', switchEl(w.rain !== false, 'Rain', () => setWall({ rain: w.rain === false }))),
     settingRow('Film grain', 'A subtle grain over pictures brought to life, like film.', switchEl(w.grain !== false, 'Film grain', () => setWall({ grain: w.grain === false }))),
     settingRow('Pause behind full windows', 'While a window is maximized or a game fills the screen, the wallpaper stops, so it never takes the graphics card from you.',
-      switchEl(w.pauseCovered !== false, 'Pause behind full windows', () => setWall({ pauseCovered: w.pauseCovered === false }))));
+      switchEl(w.pauseCovered !== false, 'Pause behind full windows', () => setWall({ pauseCovered: w.pauseCovered === false }))),
+    settingRow('Pause while an app is in front', 'Stops the rain and every other motion whenever any app’s window is in front, not only a full one: it moves only while you’re on the desktop.',
+      switchEl(!!w.pauseFocus, 'Pause while an app is in front', () => setWall({ pauseFocus: !w.pauseFocus }))));
 }
 
 // ---- Ambience: the purr, rain, a storm, a fire, wind, waves and a summer night
@@ -3359,8 +3365,7 @@ function renderSupport() {
     h('section', { class: 'about-block' }, h('h3', { text: `Made by ${ME.name}` }),
       h('p', { class: 'hint', text: 'Follow along for what’s next, or say hi.' }),
       h('div', { class: 'about-links' },
-        link('link', 'GitHub', `@${ME.handle}`, ME.github),
-        link('link', 'X (Twitter)', `@${ME.handle}`, ME.x),
+        ...SOCIALS.map((x) => link(x.icon, x.title, x.sub, x.url)),
         link('globe', 'Website', ME.site.replace('https://', '').replace(/\/$/, ''), ME.site),
         link('star', 'Star Cat Key on GitHub', 'It helps other people find it', `https://github.com/${REPO}`))));
   ABOUT_CAT = new Mascot(holder, { size: 104, look: myLook() });
@@ -5651,9 +5656,11 @@ function agoText(secs) {
 const CG = { info: null, at: 0, loading: null, sel: new Set(), ask: '', thumbs: new Map(), cat: null };
 const CG_PREF = 'catkey.catgpt';
 function cgPrefs() {
-  const d = { app: 'claude', now: false, video: false, use: { claude: true, chatgpt: true } };
-  try { return { ...d, ...JSON.parse(localStorage.getItem(CG_PREF) || '{}') }; } catch { return d; }
+  const d = { app: 'claude', now: false, video: false, use: { claude: true, chatgpt: true }, open: { claude: 'app', chatgpt: 'app' } };
+  try { const p = { ...d, ...JSON.parse(localStorage.getItem(CG_PREF) || '{}') }; p.open = { ...d.open, ...(p.open || {}) }; return p; } catch { return d; }
 }
+/** This AI opens as its website (in your own browser) rather than its app. Gemini always does. */
+const cgWeb = (p, app) => app === 'gemini' || p.open?.[app] === 'web';
 function cgSetPrefs(patch) {
   try { localStorage.setItem(CG_PREF, JSON.stringify({ ...cgPrefs(), ...patch })); } catch { /* not kept */ }
   renderCatGPT();
@@ -5702,18 +5709,21 @@ async function cgSend(app, dest) {
   const p = cgPrefs();
   const name = AI_NAME[app] || 'Claude';
   toast(`Opening ${name}…`);
-  const msg = await cgDo('catgpt_send', { req: { app, dest, ids: [...CG.sel], text: CG.ask.trim(), now: !!p.now, video: !!p.video } });
+  const msg = await cgDo('catgpt_send', { req: { app, dest, ids: [...CG.sel], text: CG.ask.trim(), now: !!p.now, video: !!p.video, web: cgWeb(p, app) } });
   if (msg) { toast(msg, { ms: 6000 }); CG.sel.clear(); CG.ask = ''; renderCatGPT(); }
 }
-function cgSendMenu(anchor, app) {
+function cgSendMenu(anchor, app, others = []) {
   const name = AI_NAME[app] || 'Claude';
   const pop = h('div', { class: 'pop', role: 'menu' },
-    menuItem('plus', `A new ${name} chat`, () => cgSend(app, 'new')),
+    others.length ? h('div', { class: 'pop-label', text: 'A new chat in another AI, this time' }) : null,
+    ...others.map((a) => menuItem('plus', `${AI_NAME[a.id] || a.name}${cgWeb(cgPrefs(), a.id) ? ' (web)' : ''}`, () => cgSend(a.id, 'new'))),
+    others.length ? h('div', { class: 'sep' }) : null,
+    h('div', { class: 'pop-label', text: `In ${name}` }),
     menuItem('app', 'The chat that’s open', () => cgSend(app, 'open')),
-    h('div', { class: 'sep' }),
-    h('div', { class: 'pop-label', text: 'Recent chats' }),
-    h('div', { class: 'cg-recent', text: 'Looking…' }));
+    app === 'gemini' ? null : h('div', { class: 'pop-label', text: 'Recent chats' }),
+    app === 'gemini' ? null : h('div', { class: 'cg-recent', text: 'Looking…' }));
   showPop(anchor, pop);
+  if (app === 'gemini') return;
   invoke('catgpt_recent', { app }).then((list) => {
     const box = pop.querySelector('.cg-recent');
     if (!box) return;
@@ -5772,10 +5782,14 @@ function renderCatGPT() {
   const appRows = info.apps.map((a) => settingRow(
     a.id === 'gemini' ? `${AI_EM.gemini} Gemini` : `${AI_EM[a.id] || '✦'} ${a.name} app`,
     a.id === 'gemini' ? 'Opens in your browser (gemini.google.com), signed in the way you already are. The pictures and your words are pasted into a new chat.'
-      : a.installed ? `On this computer${a.deep ? '. New chats open with your words already typed in.' : '.'}` : `Not on this computer yet. Get it from ${a.id === 'claude' ? 'claude.com/download' : 'chatgpt.com/download'}.`,
+      : cgWeb(p, a.id) ? `Opens ${a.id === 'claude' ? 'claude.ai' : 'chatgpt.com'} in your own browser, signed in the way you already are; the pictures and your words are pasted into a new chat.`
+      : a.installed ? `On this computer${a.deep ? '. New chats open with your words already typed in.' : '.'}` : `Not on this computer: choose Web to use ${a.id === 'claude' ? 'claude.ai' : 'chatgpt.com'} in your browser, or get the app from ${a.id === 'claude' ? 'claude.com/download' : 'chatgpt.com/download'}.`,
     h('div', { class: 'row' },
-      h('label', { class: 'cg-radio' }, h('input', { type: 'radio', name: 'cg-app', checked: p.app === a.id, disabled: !a.installed, onchange: () => cgSetPrefs({ app: a.id }) }), h('span', { text: 'Default' })),
-      switchEl(a.installed && p.use?.[a.id] !== false, `Offer ${a.name}`, () => cgSetPrefs({ use: { ...(p.use || {}), [a.id]: p.use?.[a.id] === false } })))));
+      a.id === 'gemini' ? null : h('div', { class: 'seg soft mini', role: 'group', 'aria-label': `Open ${a.name} as` },
+        ...[['app', 'App'], ['web', 'Web']].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String((p.open?.[a.id] || 'app') === v), title: v === 'web' ? `${a.name}’s website, in your own browser` : `The ${a.name} app`, text: t,
+          onclick: () => cgSetPrefs({ open: { ...(p.open || {}), [a.id]: v } }) }))),
+      h('label', { class: 'cg-radio' }, h('input', { type: 'radio', name: 'cg-app', checked: p.app === a.id, disabled: !a.installed && !cgWeb(p, a.id), onchange: () => cgSetPrefs({ app: a.id }) }), h('span', { text: 'Default' })),
+      switchEl((a.installed || cgWeb(p, a.id)) && p.use?.[a.id] !== false, `Offer ${a.name}`, () => cgSetPrefs({ use: { ...(p.use || {}), [a.id]: p.use?.[a.id] === false } })))));
   box.append(h('section', { class: 'wr-card cg-setup' },
     h('h3', { text: 'Your CatGPT keys' }),
     h('p', { class: 'hint', text: `They open CatGPT on the island wherever you are. While a recording runs, they stop it.${mac ? ' ⌘ is shown as Win here.' : ''}` }),
@@ -5823,8 +5837,14 @@ function renderCatGPT() {
   }
   const noteBox = h('textarea', { class: 'field', rows: '2', placeholder: 'Ask something with it (optional): “What’s wrong on this page?”', value: CG.ask, oninput: (e) => { CG.ask = e.target.value; } });
   const pickInfo = CG.sel.size ? `${CG.sel.size} picked` : fresh.length ? `The ${fresh.length} new one${fresh.length > 1 ? 's' : ''} go${fresh.length > 1 ? '' : 'es'}` : 'Nothing new: a screenshot is taken';
-  const sendBtns = info.apps.filter((a) => a.installed && p.use?.[a.id] !== false).map((a) =>
-    h('button', { class: `btn ${p.app === a.id ? 'primary' : ''}`, type: 'button', html: `<span class="em">${AI_EM[a.id] || '✦'}</span><span>Send to ${a.name}</span>${icon('chev', 'dd')}`, onclick: (e) => (a.id === 'gemini' ? cgSend('gemini', 'new') : cgSendMenu(e.currentTarget, a.id)) }));
+  // One button: a new chat in your default AI. Its arrow: another AI this time, or a chat
+  // that's already going.
+  const can = info.apps.filter((a) => (a.installed || cgWeb(p, a.id)) && p.use?.[a.id] !== false);
+  const def = can.find((a) => a.id === p.app) || can[0];
+  const sendBtns = def ? [h('div', { class: 'split-btn' },
+    h('button', { class: 'btn primary', type: 'button', title: `A new ${def.name} chat${cgWeb(p, def.id) ? ', on the web' : ''}`, html: `<span class="em">${AI_EM[def.id] || '✦'}</span><span>Send to ${def.name}</span>`, onclick: () => cgSend(def.id, 'new') }),
+    h('button', { class: 'btn primary dd', type: 'button', title: 'Another AI this time, or a chat that’s already going', 'aria-label': 'More ways to send', html: icon('chev'),
+      onclick: (e) => cgSendMenu(e.currentTarget, def.id, can.filter((a) => a.id !== def.id)) }))] : [];
   box.append(h('section', { class: 'wr-card cg-basket' },
     h('div', { class: 'row-between' }, h('h3', { text: `The basket${items.length ? ` · ${items.length}` : ''}` }),
       h('div', { class: 'row' },

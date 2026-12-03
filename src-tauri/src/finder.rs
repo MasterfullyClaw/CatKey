@@ -267,6 +267,12 @@ fn shell_op(hwnd: windows_sys::Win32::Foundation::HWND, func: u32, from: &[Strin
     Ok(())
 }
 
+/// Files to the Recycle Bin (the Cat Dock's litter box), where they can still be put back.
+#[cfg(windows)]
+pub fn to_recycle_bin(paths: &[String]) -> Result<(), String> {
+    shell_op(std::ptr::null_mut(), 3, paths, None, 0)
+}
+
 fn trash(app: &AppHandle, paths: &[String]) -> Result<(), String> {
     #[cfg(windows)]
     {

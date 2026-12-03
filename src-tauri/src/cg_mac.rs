@@ -71,6 +71,30 @@ pub fn open_record_settings() {
     let _ = crate::win::open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture");
 }
 
+/// A screenshot or a recording needs Screen Recording and macOS hasn't allowed it yet: clear
+/// an old Cat Key's switch, ask macOS (its own prompt, with a button into System Settings)
+/// and open the right page, so the switch is one click away. Once a minute at most.
+fn ask_for_screen() {
+    use std::sync::Mutex;
+    static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+    {
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        if last.is_some_and(|t| t.elapsed() < Duration::from_secs(60)) {
+            return;
+        }
+        *last = Some(Instant::now());
+    }
+    crate::win::reset_permissions(&["ScreenCapture"]);
+    if !ask_to_record() {
+        open_record_settings();
+    }
+}
+
+/// The microphone was kept from a recording: open its page in System Settings.
+fn open_mic_settings() {
+    let _ = crate::win::open_url("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone");
+}
+
 fn run(cmd: &str, args: &[&str]) -> Result<String, String> {
     let out = Command::new(cmd).args(args).stdin(Stdio::null()).output().map_err(|e| format!("{cmd}: {e}"))?;
     if !out.status.success() {
@@ -105,6 +129,7 @@ fn size_of_image(p: &Path) -> Option<(u32, u32)> {
 /// A picture of the screen under the pointer, as a small JPEG. Returns (width, height).
 pub fn screenshot(out: &Path, max_w: u32, quality: u8) -> Result<(u32, u32), String> {
     if !can_record() {
+        ask_for_screen();
         return Err(NEEDS_PERMISSION.into());
     }
     let tmp = out.with_extension("full.jpg");
@@ -116,7 +141,7 @@ pub fn screenshot(out: &Path, max_w: u32, quality: u8) -> Result<(u32, u32), Str
     r
 }
 
-pub const NEEDS_PERMISSION: &str = "macOS needs your OK first: allow Cat Key in System Settings → Privacy & Security → Screen & System Audio Recording, then open Cat Key again.";
+pub const NEEDS_PERMISSION: &str = "macOS needs your OK to see the screen. System Settings is open at Screen & System Audio Recording: switch Cat Key on, let macOS reopen it, and try again.";
 
 // ------------------------------------------------------------------ light screen recording
 
@@ -157,6 +182,7 @@ pub struct RecDone {
 /// stops, avconvert makes it small. Stills for the AI are taken every 3 seconds.
 pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool) -> Result<Recording, String> {
     if !can_record() {
+        ask_for_screen();
         return Err(NEEDS_PERMISSION.into());
     }
     let raw = out.with_extension("raw.mov");
@@ -179,7 +205,8 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
         std::thread::sleep(Duration::from_millis(900));
         if let Ok(Some(_)) = child.try_wait() {
             mic = false;
-            mic_note = Some("macOS is keeping the microphone from Cat Key: allow it in System Settings → Privacy & Security → Microphone.".into());
+            mic_note = Some("macOS is keeping the microphone from Cat Key, so this one has no sound. System Settings is open at Microphone: switch Cat Key on for the next one.".into());
+            open_mic_settings();
             let _ = std::fs::remove_file(&raw);
             child = spawn(false).map_err(|e| format!("screencapture: {e}"))?;
         }
