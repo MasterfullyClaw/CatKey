@@ -189,7 +189,10 @@ fn open(app: &AppHandle, kind: &str, shell_id: Option<&str>, cwd: Option<&str>, 
                 Ok(n) => {
                     let mut g = o.lock().unwrap_or_else(|e| e.into_inner());
                     g.last = Instant::now();
-                    g.kept.extend(&buf[..n]);
+                    // What's kept is played again when the window comes back: without the
+                    // questions to the terminal in it (where's the cursor, what are you), or
+                    // the new screen would answer them again, into the shell.
+                    g.kept.extend(without_queries(&buf[..n]));
                     let over = g.kept.len().saturating_sub(KEEP);
                     if over > 0 {
                         g.kept.drain(..over);
@@ -457,6 +460,45 @@ pub fn hub_window(app: AppHandle, what: String) {
     }
 }
 
+fn count(hay: &[u8], needle: &[u8]) -> usize {
+    hay.windows(needle.len()).filter(|w| *w == needle).count()
+}
+
+/// The bytes without the questions a program asks the terminal: cursor position and status
+/// (ESC[6n, ESC[5n), what kind of terminal (ESC[c, ESC[>c, ESC[0c, ESC[>0c), and the colour
+/// questions (OSC 10/11/12 with "?").
+fn without_queries(b: &[u8]) -> Vec<u8> {
+    const CSI: [&[u8]; 6] = [b"\x1b[6n", b"\x1b[5n", b"\x1b[c", b"\x1b[0c", b"\x1b[>c", b"\x1b[>0c"];
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    'outer: while i < b.len() {
+        if b[i] == 0x1b {
+            for q in CSI {
+                if b[i..].starts_with(q) {
+                    i += q.len();
+                    continue 'outer;
+                }
+            }
+            for k in [&b"\x1b]10;?"[..], b"\x1b]11;?", b"\x1b]12;?"] {
+                if b[i..].starts_with(k) {
+                    let rest = &b[i + k.len()..];
+                    if rest.first() == Some(&0x07) {
+                        i += k.len() + 1;
+                        continue 'outer;
+                    }
+                    if rest.starts_with(b"\x1b\\") {
+                        i += k.len() + 2;
+                        continue 'outer;
+                    }
+                }
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    out
+}
+
 /// The release check: a real shell in a pseudo-terminal answers an echo. Logged, and true
 /// when it worked.
 pub fn self_check() -> bool {
@@ -480,20 +522,33 @@ pub fn self_check() -> bool {
                 }
             }
         });
-        std::thread::sleep(Duration::from_millis(1500));
-        // The answer isn't in what's typed, so only the shell running it can print it.
-        let ask: &[u8] = if cfg!(windows) { b"echo ('cat-' + (40+2) + '-key')\r" } else { b"echo cat-$((40+2))-key\r" };
-        writer.write_all(ask).map_err(|e| e.to_string())?;
-        writer.flush().map_err(|e| e.to_string())?;
-        let until = Instant::now() + Duration::from_secs(12);
+        // A terminal answers "where's the cursor?" (Windows' console asks it first, and waits
+        // for the answer); in the app the terminal on the screen does, here we do.
         let mut seen = Vec::new();
+        let mut answered = 0;
+        let mut asked = false;
+        let start = Instant::now();
+        let until = start + Duration::from_secs(14);
         while Instant::now() < until {
             if let Ok(b) = rx.recv_timeout(Duration::from_millis(200)) {
                 seen.extend(b);
-                if String::from_utf8_lossy(&seen).contains("cat-42-key") {
+                let wants = count(&seen, b"\x1b[6n");
+                while answered < wants {
+                    writer.write_all(b"\x1b[1;1R").map_err(|e| e.to_string())?;
+                    writer.flush().map_err(|e| e.to_string())?;
+                    answered += 1;
+                }
+                if asked && String::from_utf8_lossy(&seen).contains("cat-42-key") {
                     let _ = child.kill();
                     return Ok(format!("{} answered ({} bytes)", shell.name, seen.len()));
                 }
+            }
+            if !asked && start.elapsed() > Duration::from_millis(1500) {
+                // The answer isn't in what's typed, so only the shell running it can print it.
+                let ask: &[u8] = if cfg!(windows) { b"echo ('cat-' + (40+2) + '-key')\r" } else { b"echo cat-$((40+2))-key\r" };
+                writer.write_all(ask).map_err(|e| e.to_string())?;
+                writer.flush().map_err(|e| e.to_string())?;
+                asked = true;
             }
         }
         let _ = child.kill();
