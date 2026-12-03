@@ -1,22 +1,13 @@
-## Cat Key 2.13.1: a shelf that catches what you drop, a timer cat you can wave away, and CatGPT with one Send button
+## Cat Key 2.13.2: Cat Finder fixed on a Mac, a Permissions page, and a number for every app
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
-**The shelf, on the island**
-- **Drag something to the island and it opens straight onto the shelf**, with a "Drop to hold" tile waiting. Let go and it's there, first in the row: the newest is always first.
-- **Paste** puts what's on the clipboard on the shelf (files or text), and **Clear** takes everything off. It holds things until you clear them, unlike your copies, which keep going.
-- **On Windows, drops reach the island now.** Dragging onto the Cat Dock's ball no longer opens the island too.
+**Fixed**
+- **Cat Finder no longer closes Cat Key on a Mac** when you pick a file. It now asks macOS's own `mdls` what a file is, instead of a call that crashed on the first file it looked at (the Mac build now checks every kind of file before it ships). Cat Key also tells macOS why it would open your folders, media and Bluetooth, so macOS asks you instead of closing it.
+- Mac: **the app switcher opens clear of the Cat Dock** instead of behind it.
 
-**CatGPT**
-- **One Send button**: your default AI. Its arrow sends to another AI this one time, to the chat that's open, or to a recent chat.
-- **App or Web** for Claude and ChatGPT: open their website in your own browser instead of the app. Sending finds Dia and other browsers (Gemini didn't open in Dia before).
-- **What you made lately** sits in a small strip on the island; click one to open it. **Open all of CatGPT** is right there too.
-- Mac: when a screenshot or a recording needs Screen Recording, **macOS's own prompt comes up with the right page of System Settings**; the Microphone page too, when macOS keeps the microphone out.
-
-**Everywhere else**
-- **The timer's cat can be clicked away** (or its ✕): it goes at once, song and all. Clicks still go straight through everywhere else.
-- **Live wallpaper: Pause while an app is in front**, so it only moves while you're on the desktop.
-- **The island's web tab opens in your own browser** if you like (Mini browser or System browser).
-- **Support Cat Key** has follow tiles for X and GitHub.
-- Windows: **the Recycle Bin is on the Cat Dock**, right after CatGPT. Drop files on it to bin them, or on an app to open them with it.
-- Mac: **the app switcher's bottom paws sit right on the screen's edge**, and **Cat Key's own windows (Cat Finder too) stop at the Cat Dock** when it never tucks away.
+**New**
+- **Permissions**, a page of its own: a light for each one Cat Key uses (green is allowed), with Allow and Revoke. When one Cat Key needs is off, every page says so at the top and the island tells you. On a Mac, Allow opens the right page of System Settings with **a card beside it: drag Cat Key into the list** (or press + and pick it).
+- **Cat Finder: Space for a quick look.** It grows out of the file: a picture big, anything else its icon and facts. The arrows look at the next one, Enter opens it, Space or Esc puts it away. Nothing picked: Space scrolls.
+- **The app switcher: a number for every app.** Each app keeps the number it got when you opened it (1, 2, 3…, pinned ones too). Press it while the switcher is open, even when it opened under the pointer.
+- Mac: **⌘⌥Space opens Cat Start** (change it in Cat Dock settings), and **the widgets start stacked down the left**, clear of your desktop icons.

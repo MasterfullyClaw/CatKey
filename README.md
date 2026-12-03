@@ -6,7 +6,7 @@
 
 ### Your desktop, but it's a cat.
 
-**The Cat Island** hangs from the top of your screen. **The Cat Taskbar** takes Windows' taskbar's place, with ears, a wave of apps and a tail that shows the desktop. **Cat Start** blinks at you, **Cat Finder** keeps your files in black, a **cat clock** watches your mouse, and **live wallpapers** rain behind your icons. Underneath it all: the app that gets **shortcuts** into your hands. Forty cats, and each one dresses all of it in its colour.
+**The Cat Island** hangs from the top of your screen (on a Mac, it sits in your notch). **The Cat Taskbar** takes Windows' taskbar's place (on a Mac, **the Cat Dock** takes the Dock's), with ears, a wave of apps and a tail that shows the desktop. **Cat Start** blinks at you, **Cat Finder** keeps your files in black, a **cat clock** watches your mouse, and **live wallpapers** rain behind your icons. Underneath it all: the app that gets **shortcuts** into your hands. Forty cats, and each one dresses all of it in its colour.
 
 <br>
 
@@ -32,6 +32,21 @@
 <p align="center"><sub><b>The Cat Taskbar.</b> Start is your cat's nose, your apps rise in a wave, your tray icons sit by the clock, and the tail shows the desktop.</sub></p>
 
 <p align="center"><img src="docs/screens/clocks.jpg" width="720" alt="The cat clock, whose eyes follow your mouse, and three small clocks"></p>
+
+## New
+
+- **On a Mac**: the Cat Dock in the Dock's place, the island in your notch (it gives way to the menu bar), Cat Start on ⌘⌥Space, widgets down the left, and a **Permissions** page with a light for each (plus a card beside System Settings to drag Cat Key in).
+- **The shelf** on the island: drag anything onto the island and it opens straight onto it; **Paste** and **Clear**.
+- **CatGPT**: one Send button for your default AI, its arrow for another one this time or a chat that's going; **App or Web** for each.
+- **Cat Finder**: press **Space** for a quick look that grows out of the file.
+- **The app switcher**: every app keeps a number; press it while the switcher is open.
+- **Coming next**: the CatGPT hub, with every AI and its chats, and a built-in terminal for Claude Code and Codex.
+
+## On a Mac
+
+<p align="center"><img src="docs/screens/mac-app.jpg" width="820" alt="Cat Key on a Mac, with the Cat Dock in the Dock's place"></p>
+
+<p align="center"><img src="docs/screens/mac-start.jpg" width="820" alt="Cat Start and the widgets on a Mac"></p>
 
 ## See it in the app
 
@@ -118,7 +133,7 @@ Prefer no installer? Grab [the portable exe](https://github.com/MasterfullyClaw/
      ```sh
      xattr -dr com.apple.quarantine "/Applications/Cat Key.app" && open "/Applications/Cat Key.app"
      ```
-3. Let Cat Key use the keyboard: when macOS asks, click **Open System Settings** and switch Cat Key on under **Accessibility** (and **Input Monitoring**, if it asks). Its Checkup has a button that opens that page.
+3. Let Cat Key use the keyboard: open Cat Key's **Permissions** page and press **Allow** next to **Accessibility**. System Settings opens at the right page; if Cat Key isn't in the list, drag it in from the little card at the bottom of the screen (or press **+** and pick Cat Key in Applications), then switch it on. macOS sees each update as a new app, so after an update, allow it once more.
 
 On a Mac, ⌘ is shown as ⌘ and Cat Key starts with no remaps (your Mac already has ⌘); pick what you want from the Library and Templates, like *Windows keys on a Mac* for Ctrl habits. The shortcut coach works on a Mac too: click a menu item that has a shortcut (or a window's close and minimise buttons) and a little note shows its keys.
 
