@@ -58,7 +58,7 @@ Researchers who watched people work found the average worker switched between ap
 
 ## Coming soon
 
-Two things for your desk, on the drawing board: **the cat-tail ring** (touch the tip of the tail and the switcher opens, then one key takes you there) and **the paw pad** (a key pad with a little screen in each key showing the app it opens). They're in the app under **Coming soon**, and on the website.
+Two things for your desk, on the drawing board: **the cat-tail ring** (touch the tip of the tail and the switcher opens, then one key takes you there) and **the paw pad** (ten keys, each with a little screen showing what it opens: your apps, and CatGPT on its own key). They're in the app under **Coming soon**, and on the website.
 
 ## On a Mac
 

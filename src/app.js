@@ -3434,26 +3434,6 @@ function renderAbout() {
 
 // ------------------------------------------------------------------ Coming soon: the gadgets
 
-/** Concept drawing: a cat for your desk (the ring and the paw pad have renders in assets/). */
-const SOON_DESK = `<svg viewBox="0 0 360 210" role="img" aria-label="Concept: a little cat for your desk with a round screen for a face">
-  <ellipse cx="180" cy="192" rx="92" ry="9" fill="rgba(0,0,0,.28)"/>
-  <path d="M118 74 104 26Q103 16 113 20L150 44Z" fill="#2A2235" stroke="#4A3E5A" stroke-width="2"/>
-  <path d="M242 74 256 26Q257 16 247 20L210 44Z" fill="#2A2235" stroke="#4A3E5A" stroke-width="2"/>
-  <path d="M113 32 140 46 120 60Z" fill="#FF8CC6" opacity=".55"/><path d="M247 32 220 46 240 60Z" fill="#FF8CC6" opacity=".55"/>
-  <rect x="96" y="40" width="168" height="148" rx="74" fill="#211B2A" stroke="#4A3E5A" stroke-width="2.5"/>
-  <circle cx="180" cy="112" r="56" fill="#0B0910" stroke="#372D44" stroke-width="3"/>
-  <g transform="translate(180 106)">
-    <g><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.5;0 0" dur="3s" repeatCount="indefinite"/>
-      <ellipse cx="-17" cy="-4" rx="7" ry="9" fill="#9B6BFF"><animate attributeName="ry" values="9;9;1;9" keyTimes="0;.9;.95;1" dur="4s" repeatCount="indefinite"/></ellipse>
-      <ellipse cx="17" cy="-4" rx="7" ry="9" fill="#9B6BFF"><animate attributeName="ry" values="9;9;1;9" keyTimes="0;.9;.95;1" dur="4s" repeatCount="indefinite"/></ellipse>
-      <circle cx="-15" cy="-7" r="2.4" fill="#fff"/><circle cx="19" cy="-7" r="2.4" fill="#fff"/>
-      <path d="M-3 8Q0 10.5 3 8L0 11Z" fill="#FF7FAF"/>
-      <path d="M-7 13Q-3.5 17 0 13Q3.5 17 7 13" stroke="#FFC6E2" stroke-width="2" fill="none" stroke-linecap="round"/>
-    </g>
-  </g>
-  <text x="180" y="152" text-anchor="middle" font-size="11" fill="#B7AAC8" font-family="Nunito, sans-serif" font-weight="800">Focus 18:42</text>
-  <rect x="150" y="176" width="60" height="6" rx="3" fill="#372D44"/><rect x="150" y="176" width="38" height="6" rx="3" fill="var(--ac)"/>
-</svg>`;
 
 function renderSoon() {
   const box = $('#soon-page');
@@ -3474,14 +3454,11 @@ function renderSoon() {
       h('h2', { class: 'display', text: 'Coming soon' }),
       h('p', { class: 'hint', text: `Cat Key is growing past the screen. These are the gadgets on the drawing board: they know your shortcuts, and they wear ${cat()}.` })),
     card(['soon-ring.webp', 'soon-ring-hand.webp'], 'Concept · Wearable', 'The cat-tail ring',
-      'A ring with a tiny cat tail curled round your finger. Touch the tip of the tail with your thumb and it’s as if the pointer rested on the switcher’s paw: your apps pop out, and any key takes you to one.',
+      'A slim ring with a cat tail running round the outside of the band, flush, nothing sticking out. Touch the tip of the tail with your thumb and it’s as if the pointer rested on the switcher’s paw: your apps pop out, and any key takes you to one.',
       ['No reaching for the mouse to switch apps', 'Your own switcher keys work with it: tap, then A', 'For Windows and Mac, like Cat Key']),
     card(['soon-pad.webp', 'soon-pad-desk.webp'], 'Concept · Desk', 'The paw pad',
-      'A small key pad for your desk with a tiny screen in each key. Every key shows the app it opens (its icon, live), and follows the keys you give apps in the switcher.',
-      ['Your apps one press away, with their icons on the keys', 'Changes the moment you give an app a new key', 'One key is your cat: tap it to purr or pause']),
-    card(SOON_DESK, 'Concept · Bluetooth', 'Cat Desk Companion',
-      `A little cat for your desk with a round screen for a face. It’s ${cat()}: it purrs, naps when you’re away, gets serious when your computer works hard, and keeps your focus timer.`,
-      ['Shows the shortcut you just did the long way', 'Your focus timer, with a stretch at the end', 'Changes cats when you do']),
+      'Ten keys for your desk, each with a tiny screen. Every key opens something, and shows what it opens (its icon, live): your apps, following the keys you give them in the switcher, and CatGPT on its own key.',
+      ['Ten apps (or Cat Key’s own tools) one press away', 'CatGPT on a key: a screenshot straight to Claude or ChatGPT', 'Changes the moment you give an app a new key']),
     h('section', { class: 'soon-foot' },
       h('p', { class: 'hint', text: 'These are concept designs, not something you can buy yet. Want one? Follow along and you’ll hear first.' }),
       h('div', { class: 'row' },
