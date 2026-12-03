@@ -610,7 +610,16 @@ pub async fn appdock_icon(path: String, window: Option<String>) -> Option<String
         #[cfg(target_os = "macos")]
         {
             let _ = window;
-            crate::win::icon_data_url_sized(&path, 144.0)
+            // A file in a folder macOS guards (Desktop, Documents, Downloads, iCloud Drive) that
+            // isn't an app: the icon for its kind, so the file itself is never touched.
+            let home = std::env::var("HOME").unwrap_or_default();
+            let guarded = ["Desktop", "Documents", "Downloads", "Library/Mobile Documents"].iter().any(|d| path.starts_with(&format!("{home}/{d}/")));
+            if guarded && !path.trim_end_matches('/').ends_with(".app") {
+                let ext = std::path::Path::new(&path).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+                crate::win::icon_for_kind_sized(if ext.is_empty() { "public.data" } else { &ext }, 144.0)
+            } else {
+                crate::win::icon_data_url_sized(&path, 144.0)
+            }
         }
         #[cfg(not(any(windows, target_os = "macos")))]
         {

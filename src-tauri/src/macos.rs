@@ -198,12 +198,29 @@ pub fn icon_data_url_sized(path: &str, px: f64) -> Option<String> {
     on_main(move || icon_now(&path, px))
 }
 
+/// The icon macOS shows for a kind of file ("pdf", "png", or a type like "public.folder"),
+/// without touching any file (Cat Start's recent files: no reason for macOS to ask about the
+/// folders they're in).
+pub fn icon_for_kind_sized(kind: &str, px: f64) -> Option<String> {
+    let kind = kind.trim().to_string();
+    if kind.is_empty() {
+        return None;
+    }
+    on_main(move || icon_render(&kind, px, true))
+}
+
 fn icon_now(path: &str, px: f64) -> Option<String> {
+    icon_render(path, px, false)
+}
+
+fn icon_render(what: &str, px: f64, by_kind: bool) -> Option<String> {
     use objc2::AnyThread;
     use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep};
     use objc2_foundation::{NSDictionary, NSPoint, NSRect, NSSize};
     autoreleasepool(|_| unsafe {
-        let image = NSWorkspace::sharedWorkspace().iconForFile(&ns(path));
+        let ws = NSWorkspace::sharedWorkspace();
+        #[allow(deprecated)]
+        let image = if by_kind { ws.iconForFileType(&ns(what)) } else { ws.iconForFile(&ns(what)) };
         let mut rect = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(px, px));
         let cg = image.CGImageForProposedRect_context_hints(&mut rect, None, None)?;
         let rep = NSBitmapImageRep::initWithCGImage(NSBitmapImageRep::alloc(), &cg);

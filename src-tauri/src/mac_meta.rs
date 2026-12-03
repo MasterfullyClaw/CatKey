@@ -18,6 +18,7 @@ extern "C" {
     static kMDItemPixelWidth: CFTypeRef;
     static kMDItemPixelHeight: CFTypeRef;
     static kMDItemDurationSeconds: CFTypeRef;
+    static kMDItemContentType: CFTypeRef;
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
@@ -131,8 +132,10 @@ pub fn media(path: &str) -> (Option<u32>, Option<u32>, Option<f64>) {
     (w, h, secs)
 }
 
-/// Files you opened lately (in your home folder), newest first: (path, seconds ago).
-pub fn recent(limit: usize) -> Vec<(String, f64)> {
+/// Files you opened lately (in your home folder), newest first: (path, seconds ago, a folder).
+/// All from Spotlight's own records: the files themselves aren't touched (so macOS has no
+/// reason to ask about your Documents or Desktop folders).
+pub fn recent(limit: usize) -> Vec<(String, f64, bool)> {
     let home = std::env::var("HOME").unwrap_or_default();
     if home.is_empty() {
         return Vec::new();
@@ -145,14 +148,16 @@ pub fn recent(limit: usize) -> Vec<(String, f64)> {
     let Ok(out) = out else { return Vec::new() };
     let text = String::from_utf8_lossy(&out.stdout);
     let lib = format!("{home}/Library/");
-    let mut found: Vec<(String, f64)> = Vec::new();
+    let mut found: Vec<(String, f64, bool)> = Vec::new();
     for line in text.lines().take(600) {
         let p = line.trim();
         if p.is_empty() || p.starts_with(&lib) || p.contains("/.") || p.ends_with(".app") || p.contains(".app/") {
             continue;
         }
-        let Some(ago) = Item::new(p).and_then(|i| i.get(unsafe { kMDItemLastUsedDate })).and_then(|a| a.seconds_ago()) else { continue };
-        found.push((p.to_string(), ago));
+        let Some(item) = Item::new(p) else { continue };
+        let Some(ago) = item.get(unsafe { kMDItemLastUsedDate }).and_then(|a| a.seconds_ago()) else { continue };
+        let dir = item.get(unsafe { kMDItemContentType }).and_then(|a| a.text()).map(|t| t == "public.folder").unwrap_or(false);
+        found.push((p.to_string(), ago, dir));
     }
     found.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
     found.truncate(limit);

@@ -242,10 +242,9 @@ fn recent(limit: usize) -> Vec<RecentFile> {
     {
         crate::mac_meta::recent(limit)
             .into_iter()
-            .map(|(path, ago)| {
-                let p = std::path::Path::new(&path);
-                let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.clone());
-                RecentFile { name, dir: p.is_dir(), path, ago: ago as u64 }
+            .map(|(path, ago, dir)| {
+                let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.clone());
+                RecentFile { name, dir, path, ago: ago as u64 }
             })
             .collect()
     }
