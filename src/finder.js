@@ -3,6 +3,8 @@
 // and delete (to the Recycle Bin) with the usual keys or a right-click. Rust lists the
 // folders and does the work; this page draws everything.
 
+import { showToolKeys } from './nudge.js';
+
 const T = window.__TAURI__;
 const MOCK = !T;
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve().then(() => window.__finderMock?.(cmd, args) ?? null));
@@ -231,10 +233,9 @@ function setSort(by, desc) {
   render();
 }
 
-function sorted() {
+function sorted(entries = S.entries, q = S.q.trim().toLowerCase()) {
   const { by, desc } = S.sort;
-  const q = S.q.trim().toLowerCase();
-  const list = S.entries.filter((e) => (S.hidden || !e.hidden) && (!q || e.name.toLowerCase().includes(q)));
+  const list = entries.filter((e) => (S.hidden || !e.hidden) && (!q || e.name.toLowerCase().includes(q)));
   const key = (e) => (by === 'size' ? e.size : by === 'modified' ? e.modified : by === 'created' ? (e.created || e.modified) : by === 'type' ? typeName(e).toLowerCase() + e.name.toLowerCase() : e.name.toLowerCase());
   list.sort((a, b) => {
     if (S.foldersFirst && a.dir !== b.dir) return a.dir ? -1 : 1;
@@ -262,7 +263,9 @@ function render() {
   $('#c-sort-l').textContent = `${byName} · ${S.sort.desc ? down : up}`;
   $('#v-grid').classList.toggle('on', S.view === 'grid');
   $('#v-list').classList.toggle('on', S.view === 'list');
+  $('#v-cols').classList.toggle('on', S.view === 'cols');
   items.textContent = '';
+  if (S.view === 'cols') { renderColumns(); status(); updateCmd(); navButtons(); return; }
   if (!S.shown.length) {
     items.className = 'items';
     items.append(h('div', { class: 'empty', html: `${SLEEPING_CAT}<b>${S.q ? 'Nothing here by that name' : 'This folder is empty'}</b><span>${S.q ? 'Try another word.' : 'The cat is napping in it. Paste something, or make a new folder.'}</span>` }));
@@ -272,15 +275,91 @@ function render() {
   items.append(frag);
   status();
   updateCmd();
+  navButtons();
+}
+function navButtons() {
   $('#back').disabled = !S.back.length;
   $('#fwd').disabled = !S.fwd.length;
   $('#up').disabled = !S.listing?.parent;
   document.title = `${S.path.split(/[\\/]/).filter(Boolean).pop() || S.path} · Cat Finder`;
 }
 
+// ------------------------------------------------------------------ columns (like the Finder's)
+// The folders you went through, side by side: each one a column, the one you came through
+// lit in it, the folder you're in last. Click a folder and it opens in the next column; click
+// a file and the review on the right shows it. ← and → walk the columns.
+const COLS = { base: '', cache: new Map(), want: '' };
+const parentOf = (p) => { const t = (p || '').replace(/[\\/]+$/, ''); const i = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\')); if (i < 0) return ''; const up = t.slice(0, i + 1); return /^[a-z]:\\$/i.test(up) || up === '/' ? up : up.replace(/[\\/]+$/, ''); };
+/** The folders from the first column to the one you're in. */
+function columnChain() {
+  const chain = [S.path];
+  let p = S.path;
+  for (let n = 0; n < 12; n++) {
+    if (COLS.base && samePath(p, COLS.base)) return chain;
+    const up = parentOf(p);
+    if (!up || samePath(up, p)) break;
+    chain.unshift(up);
+    p = up;
+  }
+  // Not under where the columns started: start again one folder up.
+  COLS.base = parentOf(S.path) || S.path;
+  return COLS.base && !samePath(COLS.base, S.path) ? [COLS.base, S.path] : [S.path];
+}
+function colRow(e, open) {
+  const el = h('div', { class: `it crow${S.sel.has(e.path) ? ' sel' : ''}${open ? ' open' : ''}${S.cut.has(e.path) ? ' cut' : ''}`, role: 'option', 'data-path': e.path, title: e.name },
+    iconFor(e, false), h('span', { class: `nm${e.hidden ? ' hid' : ''}`, text: e.name }),
+    e.dir ? h('span', { class: 'chev', html: '<svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>' }) : null);
+  el._e = e;
+  return el;
+}
+function renderColumns() {
+  const chain = columnChain();
+  items.className = 'items mill';
+  const box = document.createDocumentFragment();
+  chain.forEach((folder, i) => {
+    const last = i === chain.length - 1;
+    const col = h('div', { class: `colv${last ? ' last' : ''}`, 'data-folder': folder });
+    if (last) {
+      COLS.cache.set(folder.toLowerCase(), S.entries);
+      for (const e of S.shown) col.append(colRow(e, false));
+      if (!S.shown.length) col.append(h('div', { class: 'colempty', text: S.q ? 'Nothing by that name' : 'Empty' }));
+    } else {
+      const next = chain[i + 1];
+      const got = COLS.cache.get(folder.toLowerCase());
+      if (got) {
+        for (const e of sorted(got, '')) col.append(colRow(e, samePath(e.path, next)));
+      } else {
+        col.append(h('div', { class: 'colempty', text: '…' }));
+        invoke('finder_list', { path: folder }).then((l) => { if (l) { COLS.cache.set(folder.toLowerCase(), l.entries); if (S.view === 'cols') render(); } }).catch(() => {});
+      }
+    }
+    box.append(col);
+  });
+  items.append(box);
+  // The open folder in each column, and the last column, in view.
+  requestAnimationFrame(() => {
+    for (const o of items.querySelectorAll('.crow.open, .colv.last .crow.sel')) o.scrollIntoView({ block: 'nearest' });
+    pane.scrollLeft = pane.scrollWidth;
+  });
+}
+/** A click in the columns: a folder opens in the next column; anything in an earlier column
+ * goes back to that column first. True when it was handled here. */
+function colClick(ev) {
+  const it = ev.target.closest('.crow');
+  if (!it || ev.shiftKey || ev.ctrlKey || ev.metaKey) return false;
+  const col = it.closest('.colv');
+  const e = it._e;
+  if (e.dir) { go(e.path); return true; }
+  if (col && !col.classList.contains('last')) {
+    go(col.dataset.folder).then(() => selectOnly(e.path));
+    return true;
+  }
+  return false;
+}
+
 function itemEl(e) {
   const big = S.view === 'grid';
-  const el = h('div', { class: `it${S.sel.has(e.path) ? ' sel' : ''}${S.cut.has(e.path) ? ' cut' : ''}`, role: 'option', 'aria-selected': String(S.sel.has(e.path)), 'data-path': e.path, draggable: 'true', title: big ? `${e.name}\n${typeName(e)}${e.dir ? '' : ` · ${size(e.size)}`}\n${when(e.modified)}` : null });
+  const el = h('div', { class: `it${S.sel.has(e.path) ? ' sel' : ''}${S.cut.has(e.path) ? ' cut' : ''}`, role: 'option', 'aria-selected': String(S.sel.has(e.path)), 'data-path': e.path, title: big ? `${e.name}\n${typeName(e)}${e.dir ? '' : ` · ${size(e.size)}`}\n${when(e.modified)}` : null });
   const name = h('span', { class: `nm${e.hidden ? ' hid' : ''}`, text: e.name });
   if (big) el.append(iconFor(e, true), name);
   else el.append(h('span', { class: 'nmc' }, iconFor(e, false), name), h('span', { class: 'c', text: when(S.sort.by === 'created' ? e.created || e.modified : e.modified) }), h('span', { class: 'c', text: typeName(e) }), h('span', { class: 'c r', text: e.dir ? '' : size(e.size) }));
@@ -315,6 +394,107 @@ function editPath() {
   input.focus(); input.select();
 }
 
+// ------------------------------------------------------------------ go to a folder (⇧⌘G / Ctrl+Shift+G)
+// Paste a path (or start one: the folder's names come up as you type, Tab finishes one), or
+// type part of a name and Cat Finder looks for it under your home folder.
+const GO = { el: null, input: null, list: null, hits: [], at: -1, t: 0, ask: 0 };
+const goRecent = () => { try { return JSON.parse(localStorage.getItem('finder.goto') || '[]'); } catch { return []; } };
+const looksLikePath = (t) => /^(~|\/|\\\\|[a-z]:[\\/]?|file:\/\/)/i.test(t) || /[\\/]/.test(t);
+function goTo() {
+  if (GO.el) { GO.input.focus(); GO.input.select(); return; }
+  closeMenu();
+  GO.input = h('input', { type: 'text', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Go to a folder or file', placeholder: MAC ? 'Paste a path (~/Downloads) or type a name' : 'Paste a path (C:\\Users\\…) or type a name' });
+  GO.list = h('div', { class: 'go-list', role: 'listbox' });
+  GO.el = h('div', { class: 'goto', role: 'dialog', 'aria-label': 'Go to' },
+    h('div', { class: 'go-row' },
+      h('span', { class: 'go-ic', html: '<svg class="i" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M10 13h6M13.5 10.5 16 13l-2.5 2.5"/></svg>' }),
+      GO.input,
+      h('span', { class: 'go-k', text: K('Ctrl+Shift+G') })),
+    GO.list,
+    h('div', { class: 'go-foot' }, h('span', { text: '↑↓ pick' }), h('span', { text: 'Tab finishes a name' }), h('span', { text: `${MAC ? '↩' : 'Enter'} go` }), h('span', { text: 'Esc close' })));
+  $('#app').append(GO.el);
+  GO.input.addEventListener('input', goSuggest);
+  GO.input.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Escape') { e.preventDefault(); goClose(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); goPick(GO.at + (e.key === 'ArrowDown' ? 1 : -1)); return; }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const hit = GO.hits[Math.max(0, GO.at)];
+      if (hit && looksLikePath(GO.input.value)) { GO.input.value = hit.path + (hit.dir ? sepChar() : ''); goSuggest(); }
+      return;
+    }
+    if (e.key === 'Enter') { e.preventDefault(); goNow(GO.hits[GO.at]?.path || GO.input.value.trim()); }
+  });
+  GO.el.addEventListener('pointerdown', (e) => e.stopPropagation());
+  setTimeout(() => document.addEventListener('pointerdown', goAway, true), 0);
+  GO.input.focus();
+  goSuggest();
+}
+function goAway(e) { if (GO.el && !GO.el.contains(e.target)) goClose(); }
+function goClose() {
+  document.removeEventListener('pointerdown', goAway, true);
+  GO.el?.remove();
+  GO.el = null; GO.hits = []; GO.at = -1;
+  pane.focus();
+}
+async function goNow(target) {
+  if (!target) return;
+  const ok = await go(target);
+  if (ok === false) return;
+  const r = [target, ...goRecent().filter((x) => x !== target)].slice(0, 6);
+  localStorage.setItem('finder.goto', JSON.stringify(r));
+  goClose();
+}
+function goPick(i) {
+  if (!GO.hits.length) return;
+  GO.at = (i + GO.hits.length) % GO.hits.length;
+  [...GO.list.children].forEach((el, n) => el.classList.toggle('on', n === GO.at));
+  GO.list.children[GO.at]?.scrollIntoView({ block: 'nearest' });
+}
+function goShow(hits, note) {
+  GO.hits = hits;
+  GO.at = hits.length ? 0 : -1;
+  GO.list.textContent = '';
+  if (note) GO.list.append(h('div', { class: 'go-note', text: note }));
+  hits.forEach((x, n) => {
+    const where = x.path.slice(0, Math.max(0, x.path.length - x.name.length)).replace(/[\\/]+$/, '');
+    GO.list.append(h('button', { type: 'button', class: `go-it${n === 0 ? ' on' : ''}`, onpointerenter: () => goPick(n), onclick: () => goNow(x.path) },
+      h('span', { class: 'go-fi' }, iconFor(x, false)),
+      h('span', { class: 'go-n', text: x.name }),
+      h('span', { class: 'go-w', text: where })));
+  });
+}
+async function goSuggest() {
+  const t = GO.input.value.trim();
+  const ask = ++GO.ask;
+  clearTimeout(GO.t);
+  if (!t) {
+    const r = goRecent();
+    goShow(r.map((p) => ({ name: baseName(p), path: p, dir: true, ext: '' })), r.length ? 'Lately' : 'Paste a path, or type part of a name');
+    return;
+  }
+  if (looksLikePath(t)) {
+    // The folder it's in, and the names in it that start with what you typed.
+    const cut = Math.max(t.lastIndexOf('/'), t.lastIndexOf('\\'));
+    const dir = cut >= 0 ? t.slice(0, cut + 1) : t;
+    const part = cut >= 0 ? t.slice(cut + 1).toLowerCase() : '';
+    const l = await invoke('finder_list', { path: dir }).catch(() => null);
+    if (ask !== GO.ask || !l) { if (ask === GO.ask) goShow([], 'Nothing there'); return; }
+    const hits = l.entries.filter((x) => (S.hidden || !x.hidden) && x.name.toLowerCase().startsWith(part))
+      .sort((a, b) => (b.dir - a.dir) || a.name.localeCompare(b.name)).slice(0, 40);
+    goShow(hits, hits.length ? '' : 'No names start like that here');
+    return;
+  }
+  if (t.length < 2) { goShow([], 'Keep typing…'); return; }
+  GO.t = setTimeout(async () => {
+    goShow([], 'Looking…');
+    const hits = (await invoke('finder_search', { query: t, under: null }).catch(() => null)) || [];
+    if (ask !== GO.ask) return;
+    goShow(hits.slice(0, 40), hits.length ? '' : `Nothing called “${t}” in your home folder`);
+  }, 220);
+}
+
 const PIN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3v1H7v-1l3-3z"/><path d="M12 14v6"/></svg>';
 const baseName = (p) => (p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p;
 const isPinned = (path) => S.pins.some((p) => samePath(p, path));
@@ -346,11 +526,6 @@ function renderSide() {
   const pins = S.pins.map((path) => mk({ id: 'pin', label: baseName(path), path, pin: true }));
   for (const b of pins) b.querySelector('.pi').innerHTML = PIN_ICON;
   const hint = pins.length ? null : h('div', { class: 'pinhint', text: 'Right-click a folder and pick “Pin to the side”, or drag it here.' });
-  for (const zone of [head, hint].filter(Boolean)) {
-    zone.addEventListener('dragover', (e) => { if (dragging.some((p) => S.shown.find((x) => x.path === p)?.dir)) { e.preventDefault(); zone.classList.add('drop'); } });
-    zone.addEventListener('dragleave', () => zone.classList.remove('drop'));
-    zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('drop'); for (const p of dragging) if (S.shown.find((x) => x.path === p)?.dir && !isPinned(p)) setPin(p, true); });
-  }
   side.append(head, ...pins, hint || '', h('h3', { text: 'Places' }), ...folders.map(mk));
   if (drives.length) side.append(h('h3', { text: MAC ? 'Locations' : 'Drives' }), ...drives.map(mk));
 }
@@ -574,6 +749,7 @@ function selected() { return S.shown.filter((e) => S.sel.has(e.path)); }
 items.addEventListener('click', (e) => {
   const it = e.target.closest('.it');
   if (!it || S.renaming) return;
+  if (S.view === 'cols' && colClick(e)) return;
   const p = it.dataset.path;
   if (e.shiftKey && S.anchor) {
     const a = S.shown.findIndex((x) => x.path === S.anchor), b = S.shown.findIndex((x) => x.path === p);
@@ -622,36 +798,95 @@ pane.addEventListener('pointerdown', (e) => {
   window.addEventListener('pointerup', up);
 });
 
-// ------------------------------------------------------------------ dragging files onto folders
+// ------------------------------------------------------------------ dragging files
+// Picked things leave as real files (the system's own drag), so they drop into File Explorer,
+// the Finder, a chat in ChatGPT or Claude, Photoshop… like from the Finder itself. Dropped
+// back in here (or from anywhere else), where it lands decides: a folder takes them, the side
+// pins folders, the files themselves go into the folder that's open.
 
 let dragging = [];
-items.addEventListener('dragstart', (e) => {
+let lastDrag = { paths: [], t: 0 };
+let press = null;
+items.addEventListener('pointerdown', (e) => {
   const it = e.target.closest('.it');
-  if (!it) return;
-  if (!S.sel.has(it.dataset.path)) selectOnly(it.dataset.path);
-  dragging = [...S.sel];
-  e.dataTransfer.setData('text/x-catfinder', JSON.stringify(dragging));
-  e.dataTransfer.effectAllowed = 'copyMove';
+  if (!it || e.button !== 0 || S.renaming || e.target.closest('input')) return;
+  press = { x: e.clientX, y: e.clientY, path: it.dataset.path };
 });
-items.addEventListener('dragend', () => { dragging = []; for (const d of document.querySelectorAll('.drop')) d.classList.remove('drop'); });
-function dropTarget(el, path) {
-  el.addEventListener('dragover', (e) => {
-    if (!dragging.length || dragging.includes(path)) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = e.ctrlKey ? 'copy' : 'move';
-    el.classList.add('drop');
-  });
-  el.addEventListener('dragleave', () => el.classList.remove('drop'));
-  el.addEventListener('drop', (e) => {
-    e.preventDefault();
-    el.classList.remove('drop');
-    const paths = dragging.filter((p) => !samePath(p, path));
-    if (!paths.length) return;
-    const copy = e.ctrlKey;
-    invoke('finder_move', { paths, to: path, copy }).then(() => { toast(`${copy ? 'Copied' : 'Moved'} ${paths.length} ${paths.length === 1 ? 'item' : 'items'}.`); refresh(); }).catch((err) => toast(String(err)));
-  });
+window.addEventListener('pointermove', (e) => {
+  if (!press || e.buttons !== 1 || Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
+  const from = press.path;
+  press = null;
+  if (!S.sel.has(from)) selectOnly(from);
+  const paths = [...S.sel];
+  if (!paths.length) return;
+  dragging = paths;
+  lastDrag = { paths, t: performance.now() };
+  document.body.classList.add('dragging-out');
+  invoke('finder_drag_out', { paths })
+    .catch((err) => toast(String(err)))
+    .finally(() => setTimeout(() => { dragging = []; document.body.classList.remove('dragging-out'); dropLit(null); }, 300));
+});
+window.addEventListener('pointerup', () => { press = null; });
+
+/** A folder you can drop on: a folder in the list, or a place on the side. */
+function dropTarget(el, path) { el.dataset.drop = path; }
+
+let lit = null;
+function dropLit(el) {
+  if (lit === el) return;
+  lit?.classList.remove('drop');
+  lit = el;
+  lit?.classList.add('drop');
 }
-items.addEventListener('dragover', (e) => { const it = e.target.closest('.it'); if (it && it._e?.dir && !it._drop) { it._drop = true; dropTarget(it, it._e.path); } });
+/** What's under a drop at (x, y) in the page: a folder, the side (to pin), or the open folder. */
+function dropAt(x, y, paths) {
+  const el = document.elementFromPoint(x, y);
+  if (!el) return null;
+  const f = el.closest('.it[data-path]');
+  if (f && f._e?.dir && !paths.some((p) => samePath(p, f.dataset.path))) return { el: f, to: f.dataset.path };
+  const place = el.closest('[data-drop]');
+  if (place && !paths.some((p) => samePath(p, place.dataset.drop))) return { el: place, to: place.dataset.drop };
+  if (el.closest('#side')) return { el: $('#side'), pin: true };
+  if (el.closest('#pane') && S.path) return { el: pane, to: S.path, here: true };
+  return null;
+}
+async function dropDone(paths, at) {
+  if (!at || !paths.length) return;
+  if (at.pin) {
+    const folders = [];
+    for (const p of paths) {
+      const known = S.shown.find((x) => samePath(x.path, p));
+      const dir = known ? known.dir : !!(await invoke('finder_list', { path: p }).then((l) => l && samePath(l.path, p) && !l.select).catch(() => false));
+      if (dir) folders.push(p);
+    }
+    if (!folders.length) { toast('Only folders pin to the side.'); return; }
+    for (const p of folders) if (!isPinned(p)) setPin(p, true);
+    return;
+  }
+  const ours = dragging.length > 0 || (performance.now() - lastDrag.t < 600000 && paths.length === lastDrag.paths.length && paths.every((p) => lastDrag.paths.some((q) => samePath(p, q))));
+  const moving = paths.filter((p) => !samePath(p.replace(/[\\/][^\\/]+$/, ''), at.to) && !samePath(p, at.to));
+  // Your own things dropped back where they are: nothing to do.
+  if (!moving.length) return;
+  // Yours move (the Finder's way, on the same disk); from elsewhere, a copy comes in.
+  const copy = !ours;
+  invoke('finder_move', { paths: moving, to: at.to, copy })
+    .then(() => { toast(`${copy ? 'Copied' : 'Moved'} ${moving.length} ${moving.length === 1 ? 'item' : 'items'}${at.here ? ' here' : ` to ${baseName(at.to)}`}.`); refresh(); })
+    .catch((err) => toast(String(err)));
+}
+// The system tells this window about drags over it, in pixels of the screen.
+(function catchDrops() {
+  const wv = T?.webviewWindow?.getCurrentWebviewWindow?.() || T?.webview?.getCurrentWebview?.();
+  if (!wv?.onDragDropEvent) return;
+  const css = (pos) => ({ x: pos.x / devicePixelRatio, y: pos.y / devicePixelRatio });
+  wv.onDragDropEvent((ev) => {
+    const d = ev.payload || {};
+    if (d.type === 'leave') { dropLit(null); return; }
+    const paths = d.paths?.length ? d.paths : dragging;
+    const at = d.position ? (() => { const c = css(d.position); return dropAt(c.x, c.y, paths); })() : null;
+    if (d.type === 'drop') { dropLit(null); dropDone(paths, at); return; }
+    dropLit(at && !at.here ? at.el : null);
+  });
+})();
 
 // ------------------------------------------------------------------ the work: copy, cut, paste, rename, new folder, delete
 
@@ -735,7 +970,9 @@ const MI = {
   eye: '<svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   refresh: '<svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/></svg>',
 };
-const K = (s) => (MAC ? s.replace('Ctrl', '⌘') : s);
+// The keys, the way each computer writes them: ⌘C and ⌘⌫ on a Mac, Ctrl+C and Del on Windows.
+const MAC_KEYS = { Enter: '⌘↓', F2: '↩', Del: '⌘⌫', 'Ctrl+X': '⌘X', 'Ctrl+C': '⌘C', 'Ctrl+V': '⌘V', 'Ctrl+Shift+N': '⇧⌘N', 'Ctrl+Shift+G': '⇧⌘G', 'Ctrl+L': '⌘L', 'Ctrl+F': '⌘F' };
+const K = (s) => (MAC ? MAC_KEYS[s] || s.replace('Ctrl+', '⌘') : s);
 function openMenu(x, y, rows) {
   menu.textContent = '';
   for (const r of rows) {
@@ -925,14 +1162,18 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { closeMenu(); if (typing === $('#find')) { $('#find').value = ''; S.q = ''; render(); pane.focus(); } else selectOnly(null); return; }
   if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#find').focus(); return; }
   if (mod && e.key.toLowerCase() === 'l') { e.preventDefault(); editPath(); return; }
+  if (mod && e.shiftKey && e.key.toLowerCase() === 'g') { e.preventDefault(); goTo(); return; }
+  if (MAC && mod && e.key === 'ArrowUp' && !typing) { e.preventDefault(); upward(); return; }
   if (typing) return;
   if (e.altKey && !mod && e.key.toLowerCase() === 'p') { e.preventDefault(); setReview(!S.review); return; }
   if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); backward(); return; }
   if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); forward(); return; }
   if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); upward(); return; }
   if (e.key === 'Backspace') { e.preventDefault(); upward(); return; }
-  if (e.key === 'Enter') { const s = selected(); if (s.length === 1) openEntry(s[0]); else s.filter((x) => !x.dir).forEach(openEntry); return; }
-  if (e.key === 'F2') { if (S.sel.size === 1) rename([...S.sel][0]); return; }
+  // A Mac does it the Finder's way: Return renames, ⌘↓ (or ⌘O) opens.
+  const openKey = MAC ? (mod && (e.key === 'ArrowDown' || e.key.toLowerCase() === 'o')) : e.key === 'Enter';
+  if (openKey) { e.preventDefault(); const s = selected(); if (s.length === 1) openEntry(s[0]); else s.filter((x) => !x.dir).forEach(openEntry); return; }
+  if (e.key === 'F2' || (MAC && e.key === 'Enter' && !mod)) { e.preventDefault(); if (S.sel.size === 1) rename([...S.sel][0]); return; }
   if (e.key === 'F5') { e.preventDefault(); refresh(); return; }
   if (e.key === 'Delete' || (MAC && mod && e.key === 'Backspace')) { del(); return; }
   if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); S.sel = new Set(S.shown.map((x) => x.path)); paintSel(); return; }
@@ -940,6 +1181,13 @@ document.addEventListener('keydown', (e) => {
   if (mod && e.key.toLowerCase() === 'x') { e.preventDefault(); copy(true); return; }
   if (mod && e.key.toLowerCase() === 'v') { e.preventDefault(); paste(); return; }
   if (mod && e.shiftKey && e.key.toLowerCase() === 'n') { e.preventDefault(); newFolder(); return; }
+  if (S.view === 'cols' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !e.altKey && !mod) {
+    e.preventDefault();
+    if (e.key === 'ArrowLeft') { upward(); return; }
+    const s1 = selected();
+    if (s1.length === 1 && s1[0].dir) go(s1[0].path).then(() => { if (S.shown[0]) selectOnly(S.shown[0].path); });
+    return;
+  }
   const arrows = { ArrowRight: S.view === 'grid' ? 1 : 0, ArrowLeft: S.view === 'grid' ? -1 : 0, ArrowDown: S.view === 'grid' ? 2 : 1, ArrowUp: S.view === 'grid' ? -2 : -1 };
   if (e.key in arrows && arrows[e.key]) { e.preventDefault(); moveSel(arrows[e.key], e.shiftKey); return; }
   // Type a letter: jump to the first thing starting with it.
@@ -952,9 +1200,23 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// Tiny keys on the buttons (⌘C, ⌘V, ↩…) and the right names in their tips.
+const HINTS = { 'c-cut': ['Cut', 'Ctrl+X'], 'c-copy': ['Copy', 'Ctrl+C'], 'c-paste': ['Paste', 'Ctrl+V'], 'c-rename': ['Rename', 'F2'], 'c-del': [MAC ? 'Move to Trash' : 'Delete', 'Del'], 'c-new': ['New folder', 'Ctrl+Shift+N'] };
+for (const [id, [what, key]] of Object.entries(HINTS)) {
+  const b = $(`#${id}`);
+  if (!b) continue;
+  b.title = `${what} (${K(key)})`;
+  const kh = b.querySelector('.kh');
+  if (kh) kh.textContent = K(key);
+}
+// The keys that open Cat Finder from anywhere (or a way to give it some).
+const nudgeNow = () => showToolKeys($('#nudge'), { invoke, tool: 'finder', name: 'Cat Finder', mac: MAC, words: 'opens Cat Finder' });
+nudgeNow();
+window.addEventListener('focus', nudgeNow);
+
 function backward() { if (!S.back.length) return; const p = S.back.pop(); S.fwd.push(S.path); go(p, { push: false }); }
 function forward() { if (!S.fwd.length) return; const p = S.fwd.pop(); S.back.push(S.path); go(p, { push: false }); }
-function upward() { if (S.listing?.parent) { const from = S.path; go(S.listing.parent).then(() => selectOnly(S.shown.find((x) => samePath(x.path, from))?.path || null)); } }
+function upward() { if (S.listing?.parent) { if (S.view === 'cols' && COLS.base && samePath(COLS.base, S.path)) COLS.base = parentOf(S.path) || COLS.base; const from = S.path; go(S.listing.parent).then(() => selectOnly(S.shown.find((x) => samePath(x.path, from))?.path || null)); } }
 $('#back').addEventListener('click', backward);
 $('#fwd').addEventListener('click', forward);
 $('#up').addEventListener('click', upward);
@@ -962,6 +1224,7 @@ window.addEventListener('mouseup', (e) => { if (e.button === 3) backward(); if (
 $('#find').addEventListener('input', (e) => { S.q = e.target.value; render(); });
 $('#v-grid').addEventListener('click', () => { S.view = 'grid'; localStorage.setItem('finder.view', 'grid'); render(); });
 $('#v-list').addEventListener('click', () => { S.view = 'list'; localStorage.setItem('finder.view', 'list'); render(); });
+$('#v-cols').addEventListener('click', () => { S.view = 'cols'; COLS.base = parentOf(S.path) || S.path; localStorage.setItem('finder.view', 'cols'); render(); });
 for (const b of document.querySelectorAll('#cols button')) b.addEventListener('click', () => setSort(b.dataset.sort));
 $('#w-min').addEventListener('click', () => invoke('finder_window', { what: 'min' }));
 $('#w-max').addEventListener('click', () => invoke('finder_window', { what: 'max' }));

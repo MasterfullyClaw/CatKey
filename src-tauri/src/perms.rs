@@ -47,6 +47,41 @@ mod mac {
         unsafe { msg_send![cls, authorizationStatusForMediaType: &*audio] }
     }
 
+    /// Ask for the microphone the way macOS wants it asked: its own box comes up, and Cat Key
+    /// lands in the Microphone list (it isn't there until it has asked once).
+    pub fn ask_mic() {
+        use objc2::runtime::{AnyClass, Bool};
+        use objc2::msg_send;
+        use objc2_foundation::NSString;
+        let Some(cls) = AnyClass::get(c"AVCaptureDevice") else { return };
+        let audio = NSString::from_str("soun");
+        let done = block2::RcBlock::new(|_granted: Bool| {});
+        unsafe {
+            let _: () = msg_send![cls, requestAccessForMediaType: &*audio, completionHandler: &*done];
+        }
+    }
+
+    /// Full Disk Access: only an app that has it can open the privacy database's file.
+    pub fn full_disk() -> bool {
+        let home = std::env::var("HOME").unwrap_or_default();
+        std::fs::File::open(format!("{home}/Library/Application Support/com.apple.TCC/TCC.db")).is_ok()
+            || std::fs::read_dir(format!("{home}/Library/Safari")).is_ok()
+    }
+
+    /// After asking: if macOS's own box came up, bring it to the front (and leave System
+    /// Settings shut: the box has its own button for that). True when it did.
+    pub fn prompt_in_front(wait_ms: u64) -> bool {
+        let until = std::time::Instant::now() + std::time::Duration::from_millis(wait_ms);
+        while std::time::Instant::now() < until {
+            if let Some(pid) = crate::mac_switch::permission_prompt() {
+                crate::mac_switch::raise_prompt(pid);
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(120));
+        }
+        false
+    }
+
     #[allow(dead_code)]
     pub fn _keep(_: *const c_void) {}
 }
@@ -64,7 +99,7 @@ pub fn list() -> Vec<Perm> {
             Perm { id: "input", name: "Input Monitoring", what: "With Accessibility, some Macs want this too before Cat Key hears every key you press. Allow it if a shortcut doesn't fire.", essential: false, state: if listen { "on" } else { "off" }, can_revoke: true },
             Perm { id: "screen", name: "Screen & System Audio Recording", what: "CatGPT's screenshots and recordings, and window names in the app switcher.", essential: false, state: if crate::cg::can_record() { "on" } else { "off" }, can_revoke: true },
             Perm { id: "mic", name: "Microphone", what: "Your voice in a recording, only when you switch that on.", essential: false, state: match mic { 3 => "on", 0 => "ask", _ => "off" }, can_revoke: true },
-            Perm { id: "files", name: "Files & Folders", what: "Cat Finder showing your Desktop, Documents and Downloads. macOS asks the first time you open each.", essential: false, state: "ask", can_revoke: true },
+            Perm { id: "files", name: "Full Disk Access", what: "Optional. Without it, macOS asks once for each protected place (Desktop, Documents, Downloads, other disks) the first time Cat Finder opens it. With it, Cat Finder never asks.", essential: false, state: if mac::full_disk() { "on" } else { "ask" }, can_revoke: false },
         ]
     }
     #[cfg(windows)]
@@ -89,29 +124,61 @@ pub fn permissions_list() -> Vec<Perm> {
 pub fn permission_allow(app: AppHandle, id: String) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
-        let pane = match id.as_str() {
-            "accessibility" => {
-                let _ = crate::commands::mac_allow("keyboard".into());
-                Some(("Privacy_Accessibility", "Accessibility"))
+        // macOS's own question comes first; System Settings (with the guide beside it) only
+        // when no question came up, so nothing covers the question.
+        let app2 = app.clone();
+        let which = id.clone();
+        std::thread::spawn(move || {
+            let (page, list, asked): (&str, &'static str, bool) = match which.as_str() {
+                "accessibility" => {
+                    let asked = if crate::win::keyboard_allowed() {
+                        false
+                    } else {
+                        crate::win::reset_permissions(&["Accessibility", "ListenEvent", "PostEvent"]);
+                        let _ = crate::hook::ask_permission();
+                        true
+                    };
+                    ("Privacy_Accessibility", "Accessibility", asked)
+                }
+                "input" => {
+                    crate::win::reset_permissions(&["ListenEvent"]);
+                    unsafe { mac::CGRequestListenEventAccess() };
+                    ("Privacy_ListenEvent", "Input Monitoring", true)
+                }
+                "screen" => {
+                    let asked = !crate::cg::can_record();
+                    if asked {
+                        crate::win::reset_permissions(&["ScreenCapture"]);
+                        let _ = crate::cg::ask_to_record();
+                    }
+                    ("Privacy_ScreenCapture", "Screen & System Audio Recording", asked)
+                }
+                "mic" => {
+                    // Asking puts Cat Key in the list (macOS only lists apps that asked).
+                    if mac::mic_status() != 3 {
+                        crate::win::reset_permissions(&["Microphone"]);
+                        mac::ask_mic();
+                    }
+                    ("Privacy_Microphone", "", true)
+                }
+                // Full Disk Access has a + and takes a dragged app.
+                "files" => ("Privacy_AllFiles", "Full Disk Access", false),
+                _ => return,
+            };
+            if asked && mac::prompt_in_front(1600) {
+                // The question is up and in front. The guide waits under it for the list.
+                if !list.is_empty() {
+                    crate::permit::guide(&app2, list);
+                }
+                return;
             }
-            "input" => {
-                crate::win::reset_permissions(&["ListenEvent"]);
-                unsafe { mac::CGRequestListenEventAccess() };
-                Some(("Privacy_ListenEvent", "Input Monitoring"))
-            }
-            "screen" => {
-                let _ = crate::commands::mac_allow("screen".into());
-                Some(("Privacy_ScreenCapture", "Screen & System Audio Recording"))
-            }
-            "mic" => Some(("Privacy_Microphone", "")),
-            "files" => Some(("Privacy_FilesAndFolders", "")),
-            _ => return Err("unknown permission".into()),
-        };
-        if let Some((page, list)) = pane {
             let _ = crate::win::open_url(&format!("x-apple.systempreferences:com.apple.preference.security?{page}"));
             if !list.is_empty() {
-                crate::permit::guide(&app, list);
+                crate::permit::guide(&app2, list);
             }
+        });
+        if !matches!(id.as_str(), "accessibility" | "input" | "screen" | "mic" | "files") {
+            return Err("unknown permission".into());
         }
         Ok(())
     }
@@ -140,7 +207,7 @@ pub fn permission_revoke(id: String) -> Result<(), String> {
             "input" => &["ListenEvent"],
             "screen" => &["ScreenCapture"],
             "mic" => &["Microphone"],
-            "files" => &["SystemPolicyDesktopFolder", "SystemPolicyDocumentsFolder", "SystemPolicyDownloadsFolder"],
+            "files" => &["SystemPolicyAllFiles", "SystemPolicyDesktopFolder", "SystemPolicyDocumentsFolder", "SystemPolicyDownloadsFolder"],
             _ => return Err("unknown permission".into()),
         };
         crate::win::reset_permissions(service);

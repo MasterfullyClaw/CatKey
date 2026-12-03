@@ -54,8 +54,17 @@ html, body { margin: 0; background: transparent !important; overflow: hidden; }
 .sw-tx mark { background: var(--acs); color: var(--act); border-radius: 3px; padding: 0 1px; }
 
 .sw-badge { flex: none; padding: 0 7px; border-radius: 8px; font: 800 10.5px/18px Nunito, sans-serif; background: var(--acs); color: var(--act); }
-.sw-key { flex: none; width: 20px; height: 20px; box-sizing: border-box; border-radius: 6px; border: 1px solid var(--line); background: var(--s1);
-  color: var(--mu); font: 800 11px/18px Nunito, sans-serif; text-align: center; }
+.sw-key { flex: none; width: 20px; height: 20px; box-sizing: border-box; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--s1);
+  color: var(--mu); font: 800 11px/18px Nunito, sans-serif; text-align: center; cursor: pointer; transition: border-color .15s, color .15s, background .15s, transform .2s cubic-bezier(.34,1.56,.64,1); }
+.sw-key:hover { border-color: var(--ac); color: var(--tx, #fff); transform: scale(1.12); }
+/* Its own key, for good: in your colour. */
+.sw-key.own { border-color: color-mix(in srgb, var(--ac) 70%, transparent); color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, var(--s1)); }
+.sw-key.none { opacity: 0; }
+.sw-row:hover .sw-key.none { opacity: .7; }
+.sw-key.asking { border-color: var(--ac); color: var(--ac); animation: ask 1s ease-in-out infinite; }
+.sw-key.nope { animation: nope .35s ease both; }
+@keyframes ask { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ac) 50%, transparent); } 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ac) 0%, transparent); } }
+@keyframes nope { 20%, 60% { transform: translateX(-3px); } 40%, 80% { transform: translateX(3px); } }
 
 /* the little paw that taps the row you're on */
 .sw-paw { flex: none; width: 16px; height: 16px; fill: var(--ac); opacity: 0; transform: translateX(-4px) rotate(-12deg) scale(.6);

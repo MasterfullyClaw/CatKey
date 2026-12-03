@@ -94,7 +94,7 @@ pub fn guide(app: &AppHandle, list: &'static str) {
         let url = format!("guide.html?l={}", list.replace(' ', "%20").replace('&', "%26"));
         let b = WebviewWindowBuilder::new(&app, GUIDE, WebviewUrl::App(url.into()))
             .title("Cat Key")
-            .inner_size(400.0, 168.0)
+            .inner_size(440.0, 228.0)
             .decorations(false)
             .see_through()
             .shadow(false)
@@ -109,7 +109,7 @@ pub fn guide(app: &AppHandle, list: &'static str) {
         // Bottom middle of the main screen, over System Settings' lower edge.
         if let Ok(Some(m)) = w.primary_monitor() {
             let (mp, ms, k) = (m.position(), m.size(), m.scale_factor());
-            let (gw, gh) = ((400.0 * k) as i32, (168.0 * k) as i32);
+            let (gw, gh) = ((440.0 * k) as i32, (228.0 * k) as i32);
             let _ = w.set_position(PhysicalPosition::new(mp.x + (ms.width as i32 - gw) / 2, mp.y + ms.height as i32 - gh - (120.0 * k) as i32));
         }
         // Over System Settings (which comes to the front as it opens).

@@ -417,6 +417,7 @@ fn cat_tool(app: &AppHandle, tool: &str) {
     match tool.trim().trim_end_matches('/').to_lowercase().as_str() {
         "switch" | "switcher" => crate::switcher::from_shortcut(),
         "start" | "catstart" => crate::catstart::toggle(),
+        "finder" | "catfinder" => crate::finder::open(app, None),
         "catgpt" => crate::catgpt::from_shortcut(""),
         "island" => crate::island::open_from_shortcut(""),
         t if t.starts_with("island/") => crate::island::open_from_shortcut(&t[7..]),
@@ -424,6 +425,45 @@ fn cat_tool(app: &AppHandle, tool: &str) {
         "window" | "open" | "" => show_main(app),
         other => crate::log(&format!("no Cat Key tool called {other}")),
     }
+}
+
+/// Is this one of the names a Cat Key tool goes by ("start" and "catstart" are one)?
+fn same_tool(target: &str, tool: &str) -> bool {
+    let Some(t) = target.trim().strip_prefix("catkey://") else { return false };
+    let t = t.trim_end_matches('/').to_lowercase();
+    let want = tool.trim().trim_end_matches('/').to_lowercase();
+    let plain = |x: &str| x.strip_prefix("cat").filter(|r| matches!(*r, "start" | "finder")).map(str::to_string).unwrap_or_else(|| x.to_string());
+    plain(&t) == plain(&want)
+}
+
+/// The keys that open one of Cat Key's own tools ("start", "finder"…), for its own page to
+/// show ("⌘ ⌥ Space opens this"). Empty when none do, or Cat Key is napping.
+#[tauri::command]
+pub fn tool_keys(state: tauri::State<'_, AppState>, tool: String) -> Vec<String> {
+    let cfg = state.config.lock().unwrap();
+    if !cfg.enabled {
+        return Vec::new();
+    }
+    cfg.rules
+        .iter()
+        .filter(|r| r.enabled && matches!(&r.action, catkey_core::config::Action::Launch { target, .. } if same_tool(target, &tool)))
+        .map(|r| r.trigger.to_string())
+        .collect()
+}
+
+/// "Give it keys": Cat Key opens on a new shortcut that already opens this tool.
+#[tauri::command]
+pub fn tool_keys_set(app: AppHandle, tool: String, name: String) {
+    show_main(&app);
+    let target = format!("catkey://{}", tool.trim().trim_end_matches('/'));
+    let a = app.clone();
+    // The page may still be waking up: say it twice, it opens one editor.
+    std::thread::spawn(move || {
+        for wait in [150u64, 900] {
+            std::thread::sleep(Duration::from_millis(wait));
+            let _ = a.emit_to("main", "ck://new-rule", serde_json::json!({ "target": target, "name": name }));
+        }
+    });
 }
 
 fn start_dispatcher(app: AppHandle, rx: Receiver<Effect>) {
@@ -618,6 +658,8 @@ pub fn run(args: Vec<String>) {
             crate::commands::key_sound_preview,
             crate::updater::update_check,
             crate::switcher::bow_edge,
+            crate::switcher::switch_keys_live,
+            crate::switcher::switch_capture_key,
             crate::switcher::bow_alive,
             crate::switcher::switch_minimize,
             crate::switcher::switch_pin,
@@ -688,6 +730,8 @@ pub fn run(args: Vec<String>) {
             crate::finder::finder_list,
             crate::finder::finder_details,
             crate::finder::finder_places,
+            crate::finder::finder_search,
+            crate::finder::finder_drag_out,
             crate::finder::finder_launch,
             crate::finder::finder_reveal,
             crate::finder::finder_native,
@@ -710,6 +754,9 @@ pub fn run(args: Vec<String>) {
             crate::widgets::widgets_cursor,
             crate::widgets::widgets_todos,
             crate::widgets::widgets_todos_save,
+            crate::widgets::widgets_copy,
+            tool_keys,
+            tool_keys_set,
             crate::widgets::widgets_typing,
             crate::widgets::widgets_move,
             crate::widgets::widgets_open_settings,

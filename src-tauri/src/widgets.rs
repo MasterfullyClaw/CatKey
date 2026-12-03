@@ -400,3 +400,9 @@ pub fn widgets_open_settings(app: AppHandle) {
     crate::app::show_main(&app);
     let _ = app.emit_to("main", "ck://goto", "widgets");
 }
+
+/// Copy a to-do's words (the side peek's Copy button).
+#[tauri::command]
+pub fn widgets_copy(text: String) -> bool {
+    crate::win::clipboard_write_text(&text)
+}

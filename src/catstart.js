@@ -5,6 +5,7 @@
 
 import { Mascot } from './mascot.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume } from './sound.js';
+import { showToolKeys } from './nudge.js';
 
 const T = window.__TAURI__;
 const MOCK = !T;
@@ -341,6 +342,7 @@ function opened() {
   q.focus();
   refresh();
   loadApps();
+  showToolKeys($('#nudge'), { invoke, tool: 'start', name: 'Cat Start', mac: MAC, words: 'opens Cat Start' });
 }
 window.addEventListener('blur', () => { if (!MOCK) setTimeout(() => { if (!document.hasFocus()) invoke('catstart_hide').catch(() => {}); }, 60); });
 

@@ -209,3 +209,54 @@ svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor;
 .pk-info dt { color: var(--mu, rgba(255,255,255,.55)); }
 .pk-info dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .pk-card { transition: opacity .15s; } }
+
+/* ---------- the little key reminders */
+.cb .kh { font: 600 10px/1 'Geist Mono', ui-monospace, monospace; color: var(--mu); letter-spacing: .02em; padding: 2px 4px; border-radius: 4px; background: rgba(255,255,255,.05); }
+.cb.ic:has(.kh) { width: auto; padding: 0 8px 0 9px; gap: 5px; }
+.cb:hover .kh { color: var(--tx); }
+@media (max-width: 1020px) { .cb .kh { display: none; } .cb.ic:has(.kh) { width: 34px; padding: 0; } }
+.nudge { flex: none; display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 6px; border-radius: 9px; color: var(--mu); font-size: 11.5px; white-space: nowrap; transition: background .15s, color .15s; }
+.nudge:hover { background: var(--s2); color: var(--tx); }
+.nudge:empty { display: none; }
+.nudge.none { padding-left: 10px; color: var(--act); }
+.nk-caps { display: inline-flex; gap: 3px; }
+.nk-caps kbd { min-width: 19px; height: 19px; padding: 0 5px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font: 600 10.5px/1 Geist, system-ui, sans-serif; color: var(--tx); background: var(--s2); box-shadow: inset 0 0 0 1px var(--line), inset 0 -1.5px 0 rgba(0,0,0,.35); }
+@media (max-width: 1100px) { .nudge .nk-w { display: none; } }
+
+/* ---------- go to a folder */
+.goto { position: absolute; left: 50%; top: 64px; z-index: 40; width: min(560px, calc(100% - 40px)); transform: translateX(-50%); border-radius: 14px; background: #121215; box-shadow: inset 0 0 0 1px var(--line), 0 24px 60px -18px rgba(0,0,0,.9); overflow: hidden; animation: go-in .18s var(--ease) both; }
+@keyframes go-in { from { opacity: 0; transform: translate(-50%, -6px) scale(.98); } }
+.go-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.go-ic { color: var(--act); display: flex; }
+.go-ic svg.i { width: 18px; height: 18px; }
+.go-row input { flex: 1; min-width: 0; height: 30px; border: 0; background: none; color: var(--tx); font: 500 13.5px/1 'Geist Mono', ui-monospace, monospace; outline: none; }
+.go-row input::placeholder { color: var(--mu); font-family: Geist, system-ui, sans-serif; }
+.go-k { color: var(--mu); font: 600 10.5px/1 'Geist Mono', monospace; padding: 4px 6px; border-radius: 5px; background: var(--s2); }
+.go-list { max-height: 300px; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 1px; }
+.go-list:empty { display: none; }
+.go-note { color: var(--mu); font-size: 11.5px; padding: 6px 8px 4px; }
+.go-it { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; border-radius: 8px; text-align: left; color: var(--tx); }
+.go-it.on { background: var(--acs); }
+.go-fi { flex: none; width: 22px; height: 22px; display: flex; }
+.go-fi .ico, .go-fi svg { width: 22px; height: 22px; }
+.go-n { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.go-w { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mu); font: 500 11px/1 'Geist Mono', monospace; }
+.go-foot { display: flex; gap: 14px; padding: 7px 12px; border-top: 1px solid var(--line); color: var(--mu); font-size: 11px; }
+.side.drop { box-shadow: inset 0 0 0 1.5px var(--ac); background: color-mix(in srgb, var(--ac) 7%, transparent); }
+.dragging-out .it.sel { opacity: .55; }
+
+/* ---------- columns, like the Finder's */
+.items.mill { display: flex; align-items: stretch; height: 100%; min-height: 100%; padding: 0; gap: 0; }
+.pane:has(.items.mill) { overflow-x: auto; overflow-y: hidden; }
+.colv { flex: none; width: 250px; height: 100%; overflow-y: auto; padding: 6px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; }
+.colv.last { width: 280px; }
+.crow { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 8px; border-radius: 7px; cursor: default; flex: none; }
+.crow:hover { background: var(--s2); }
+.crow .ico, .crow .ico svg, .crow .ico img { width: 20px; height: 20px; flex: none; }
+.crow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.8px; }
+.crow .chev { flex: none; display: flex; color: var(--mu); }
+.crow .chev svg.i { width: 13px; height: 13px; }
+.crow.open { background: color-mix(in srgb, var(--ac) 16%, var(--s2)); }
+.crow.sel { background: var(--acs); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 40%, transparent); }
+.crow.sel .chev, .crow.open .chev { color: var(--act); }
+.colempty { color: var(--mu); font-size: 12px; padding: 10px 8px; }

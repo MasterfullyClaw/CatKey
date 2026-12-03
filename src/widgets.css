@@ -91,7 +91,11 @@ input { font: inherit; color: inherit; }
 
 /* ---------- to-do */
 .todo { width: 270px; }
-.todo ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 330px; overflow: auto; }
+/* Five lines at most; more scroll inside, so the card never grows past that. */
+.todo ul { list-style: none; margin: 0 -4px 0 0; padding: 0 4px 0 0; display: flex; flex-direction: column; gap: 2px; max-height: 172px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+.todo ul::-webkit-scrollbar { width: 4px; }
+.todo ul::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 2px; }
+.todo ul::-webkit-scrollbar-track { background: transparent; }
 .todo li { display: flex; align-items: center; gap: 9px; padding: 6px 4px; border-radius: 10px; }
 .todo li:hover { background: rgba(255,255,255,.04); }
 .todo .chk { width: 20px; height: 20px; flex: none; border-radius: 10px; box-shadow: inset 0 0 0 1.6px rgba(255,255,255,.28); display: flex; align-items: center; justify-content: center; transition: background .15s, box-shadow .15s, transform .25s var(--spring); }
@@ -100,7 +104,23 @@ input { font: inherit; color: inherit; }
 .todo .chk i { width: 12px; height: 11px; background: #000; opacity: 0; -webkit-mask: var(--paw) center/contain no-repeat; mask: var(--paw) center/contain no-repeat; transition: opacity .15s; }
 .todo li.done .chk { background: var(--tint); box-shadow: none; }
 .todo li.done .chk i { opacity: 1; }
-.todo li span { flex: 1; min-width: 0; font-size: 13px; word-break: break-word; }
+.todo li { flex: none; }
+.todo li span { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.todo li .more { display: none; width: 22px; height: 22px; flex: none; border-radius: 11px; align-items: center; justify-content: center; color: var(--mu); transition: color .15s, background .15s; }
+.todo li.long .more { display: flex; }
+.todo li .more:hover, .todo li .more:focus-visible { color: var(--tx); background: rgba(255,255,255,.08); }
+.todo li .more svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The whole of a long to-do, beside the widget. */
+.td-peek { z-index: 5; animation: pk-in .22s var(--ease) both; }
+.td-peek.l { animation-name: pk-in-l; }
+.td-peek .card { padding: 12px 14px 10px; border-radius: 16px; }
+.td-peek p { margin: 0 0 10px; max-height: 190px; overflow-y: auto; white-space: pre-wrap; word-break: break-word; font-size: 13px; line-height: 1.45; user-select: text; -webkit-user-select: text; cursor: text; scrollbar-width: thin; }
+.td-peek .pk-copy { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 11px 0 9px; border-radius: 13px; background: rgba(255,255,255,.07); color: var(--act); font-size: 12px; font-weight: 600; transition: background .15s; }
+.td-peek .pk-copy:hover { background: var(--acs); }
+.td-peek .pk-copy svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes pk-in { from { opacity: 0; transform: translateX(-8px) scale(.97); } }
+@keyframes pk-in-l { from { opacity: 0; transform: translateX(8px) scale(.97); } }
 .todo li.done span { color: var(--mu); text-decoration: line-through; text-decoration-color: rgba(255,255,255,.3); }
 .todo li .x { opacity: 0; width: 22px; height: 22px; }
 .todo li:hover .x { opacity: 1; }

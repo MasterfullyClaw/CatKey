@@ -837,7 +837,8 @@ pub fn appdock_open_settings(app: AppHandle) {
 /// "taskmgr", "settings", "volup", "voldown", "mute", or "tray" (Windows' taskbar for a
 /// moment, for its tray icons).
 #[tauri::command]
-pub fn appdock_system(what: String) -> Result<(), String> {
+pub fn appdock_system(app: AppHandle, what: String) -> Result<(), String> {
+    let _ = &app;
     #[cfg(windows)]
     {
         const WIN: u16 = 0x5B;
@@ -876,7 +877,7 @@ pub fn appdock_system(what: String) -> Result<(), String> {
     {
         match what.as_str() {
             "desktop" => {
-                std::thread::spawn(crate::mac_switch::show_desktop);
+                std::thread::spawn(move || show_desktop_mac(&app));
                 Ok(())
             }
             "taskmgr" => crate::win::launch("/System/Applications/Utilities/Activity Monitor.app", ""),
@@ -1218,5 +1219,32 @@ pub fn starter_pins() -> Vec<DockPin> {
     #[cfg(not(any(windows, target_os = "macos")))]
     {
         Vec::new()
+    }
+}
+
+/// Show Desktop on a Mac: the other apps hide, and Cat Key's own windows (settings, Cat
+/// Finder, the CatGPT hub) go with them; again, and they all come back.
+#[cfg(target_os = "macos")]
+fn show_desktop_mac(app: &AppHandle) {
+    static OWN_HID: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
+    const OWN: [&str; 3] = ["main", "finder", "catgpt-hub"];
+    let showing: Vec<&'static str> = OWN
+        .into_iter()
+        .filter(|l| app.get_webview_window(l).is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false)))
+        .collect();
+    let mut hid = OWN_HID.lock().unwrap_or_else(|e| e.into_inner());
+    if crate::mac_switch::show_desktop(!showing.is_empty(), !hid.is_empty()) {
+        for l in &showing {
+            if let Some(w) = app.get_webview_window(l) {
+                let _ = w.hide();
+            }
+        }
+        *hid = showing;
+    } else {
+        for l in hid.drain(..) {
+            if let Some(w) = app.get_webview_window(l) {
+                let _ = w.show();
+            }
+        }
     }
 }

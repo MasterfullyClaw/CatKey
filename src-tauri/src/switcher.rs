@@ -430,29 +430,102 @@ fn refresh() {
 /// that number, and the key goes no further.
 pub static NUMBERS: AtomicBool = AtomicBool::new(false);
 
+/// The keys the switcher's apps have right now ("1"…"0", "A"…"Z"), as their key codes.
+static LIVE_KEYS: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+/// Asking for an app's own key: the next letter or number pressed is its.
+static CAPTURE: AtomicBool = AtomicBool::new(false);
+/// A key swallowed going down: its way up is swallowed too.
+static SWALLOWED: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+/// A letter or number key's name ("7", "K"), number pad too.
+fn key_label(vk: u8) -> Option<char> {
+    match vk {
+        0x30..=0x39 => Some(vk as char),
+        0x60..=0x69 => Some((b'0' + vk - 0x60) as char),
+        0x41..=0x5A => Some(vk as char),
+        _ => None,
+    }
+}
+
+/// The page says which keys its apps have (only those are Cat Key's while it's out).
+#[tauri::command]
+pub fn switch_keys_live(keys: Vec<String>) {
+    let codes: Vec<u8> = keys
+        .iter()
+        .filter_map(|k| k.trim().chars().next())
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_uppercase() as u8)
+        .collect();
+    if let Ok(mut l) = LIVE_KEYS.lock() {
+        *l = codes;
+    }
+}
+
+/// The page is asking for an app's own key (or stopped asking).
+#[tauri::command]
+pub fn switch_capture_key(on: bool) {
+    CAPTURE.store(on, Ordering::SeqCst);
+}
+
+fn tell_switch(event: &'static str, what: String) {
+    std::thread::spawn(move || {
+        if let Some(w) = app_handle().and_then(|a| a.get_webview_window("switch")) {
+            let _ = w.emit_to("switch", event, what);
+        }
+    });
+}
+
+/// Is the switcher listening to the keyboard (or owes a key its way up)?
+pub fn keys_busy() -> bool {
+    NUMBERS.load(Ordering::Relaxed) || SWALLOWED.load(Ordering::Relaxed) != 0
+}
+
 /// From the keyboard hooks: is this key the switcher's? (`mods`: a modifier is held.)
 pub fn number_key(vk: u8, down: bool, mods: bool) -> bool {
-    if mods || !NUMBERS.load(Ordering::SeqCst) {
+    if !down && vk != 0 && SWALLOWED.load(Ordering::SeqCst) == vk {
+        SWALLOWED.store(0, Ordering::SeqCst);
+        return true;
+    }
+    if !NUMBERS.load(Ordering::SeqCst) {
         return false;
     }
-    let n = match vk {
-        0x31..=0x39 => vk - 0x30,
-        0x61..=0x69 => vk - 0x60,
-        0x30 | 0x60 => 10,
-        _ => return false,
-    };
+    // Asking for an app's own key: the next key is the answer (only letters and numbers do).
+    if CAPTURE.load(Ordering::SeqCst) {
+        // Modifiers alone go by.
+        if matches!(vk, 0x10..=0x12 | 0x14 | 0x5B | 0x5C | 0xA0..=0xA5) {
+            return false;
+        }
+        if down {
+            CAPTURE.store(false, Ordering::SeqCst);
+            SWALLOWED.store(vk, Ordering::SeqCst);
+            let what = match (vk, key_label(vk)) {
+                (_, Some(c)) if !mods => c.to_string(),
+                (0x1B, _) => "Escape".into(),
+                (0x08, _) | (0x2E, _) => "Backspace".into(),
+                _ => "other".into(),
+            };
+            tell_switch("ck://switch-capture", what);
+        }
+        return true;
+    }
+    if mods {
+        return false;
+    }
+    let Some(c) = key_label(vk) else { return false };
+    let mine = LIVE_KEYS.lock().map(|l| l.contains(&(c as u8))).unwrap_or(false);
+    if !mine {
+        return false;
+    }
     if down {
-        std::thread::spawn(move || {
-            if let Some(w) = app_handle().and_then(|a| a.get_webview_window("switch")) {
-                let _ = w.emit("ck://switch-number", n);
-            }
-        });
+        SWALLOWED.store(vk, Ordering::SeqCst);
+        tell_switch("ck://switch-number", c.to_string());
     }
     true
 }
 
 fn hide_panel() {
     NUMBERS.store(false, Ordering::SeqCst);
+    CAPTURE.store(false, Ordering::SeqCst);
     let Some(app) = app_handle() else { return };
     let was = with(|s| std::mem::replace(&mut s.open, false)).unwrap_or(false);
     if !was {
@@ -568,6 +641,13 @@ fn watch() {
         let on_bow = if s.bow { BOW.lock().ok().and_then(|b| b.iter().find(|(r, _, _)| r.contains(px, py)).map(|(_, _, sp)| sp.clone())) } else { None };
         let hit = geo::spot_at(&s.spot, scr.full, px, py, 2.0 * k).map(str::to_string).or(on_bow);
         let hot = s.on && hit.is_some();
+        // The paw at that spot bows (shows its toe beans) while the pointer rests there, and
+        // while the switcher it opened is out.
+        if s.bow {
+            let spot = if hot { hit.clone() } else if is_open && how == How::Spot { HIT.lock().ok().and_then(|g| g.clone()) } else { None };
+            let idx = spot.and_then(|sp| BOW.lock().ok().and_then(|b| b.iter().position(|(_, _, x)| *x == sp)));
+            bow_hover(idx);
+        }
         if let (Some(h), false) = (hit, is_open) {
             if let Ok(mut g) = HIT.lock() {
                 *g = Some(h);
@@ -739,6 +819,27 @@ fn place_bow() {
             keep_bow_alive(&w, &label);
         }
     }
+}
+
+/// Tell the paw under the pointer to bow, and the one that was to stand back up.
+fn bow_hover(now: Option<usize>) {
+    static LAST: Mutex<Option<usize>> = Mutex::new(None);
+    let Ok(mut last) = LAST.lock() else { return };
+    if *last == now {
+        return;
+    }
+    let Some(app) = app_handle() else { return };
+    if let Some(i) = *last {
+        if let Some(w) = app.get_webview_window(&bow_label(i)) {
+            let _ = w.emit_to(w.label(), "ck://bow-hover", false);
+        }
+    }
+    if let Some(i) = now {
+        if let Some(w) = app.get_webview_window(&bow_label(i)) {
+            let _ = w.emit_to(w.label(), "ck://bow-hover", true);
+        }
+    }
+    *last = now;
 }
 
 /// When each bow's page last answered (ms since the app started), by label.

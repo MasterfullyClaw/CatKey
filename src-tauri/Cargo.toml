@@ -64,6 +64,8 @@ features = [
 libc = "0.2"
 core-foundation = "0.10"
 objc2 = "0.6"
+# A block for macOS's microphone question (it adds Cat Key to the Microphone list).
+block2 = "0.6"
 objc2-foundation = { version = "0.3", features = ["NSString", "NSURL", "NSBundle", "NSProcessInfo", "NSArray", "NSDictionary", "NSValue", "NSGeometry", "NSFileManager", "NSError"] }
 objc2-app-kit = { version = "0.3", features = ["NSWorkspace", "NSRunningApplication", "NSPasteboard", "NSPasteboardItem", "NSScreen"] }
 

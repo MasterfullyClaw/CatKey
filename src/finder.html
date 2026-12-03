@@ -21,7 +21,9 @@
     <div class="seg" role="group" aria-label="View">
       <button id="v-grid" type="button" title="Icons" aria-label="Icons"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg></button>
       <button id="v-list" type="button" title="Details" aria-label="Details"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></button>
+      <button id="v-cols" type="button" title="Columns" aria-label="Columns"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.2 4.5v15M14.8 4.5v15"/></svg></button>
     </div>
+    <button class="nudge" id="nudge" type="button"></button>
     <div class="win">
       <button id="w-min" type="button" aria-label="Minimize"><svg class="i" viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
       <button id="w-max" type="button" aria-label="Maximize"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
@@ -31,11 +33,11 @@
   <div class="cmd" id="cmd" role="toolbar" aria-label="What to do">
     <button class="cb" id="c-new" type="button" title="New folder (Ctrl + Shift + N)"><svg class="i" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM12 10v6M9 13h6"/></svg><span class="tl">New folder</span></button>
     <span class="cdiv"></span>
-    <button class="cb ic" id="c-cut" type="button" title="Cut (Ctrl + X)" aria-label="Cut"><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 7.9L20 20M8.1 16.1L20 4"/></svg></button>
-    <button class="cb ic" id="c-copy" type="button" title="Copy (Ctrl + C)" aria-label="Copy"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
-    <button class="cb ic" id="c-paste" type="button" title="Paste (Ctrl + V)" aria-label="Paste"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/></svg></button>
-    <button class="cb ic" id="c-rename" type="button" title="Rename (F2)" aria-label="Rename"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1 10-10-3-3L5 16z"/></svg></button>
-    <button class="cb ic warn" id="c-del" type="button" title="Delete (Del)" aria-label="Delete"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
+    <button class="cb ic" id="c-cut" type="button" title="Cut (Ctrl + X)" aria-label="Cut"><svg class="i" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 7.9L20 20M8.1 16.1L20 4"/></svg><span class="kh" data-k="c-cut"></span></button>
+    <button class="cb ic" id="c-copy" type="button" title="Copy (Ctrl + C)" aria-label="Copy"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="kh" data-k="c-copy"></span></button>
+    <button class="cb ic" id="c-paste" type="button" title="Paste (Ctrl + V)" aria-label="Paste"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11h6M9 15h4"/></svg><span class="kh" data-k="c-paste"></span></button>
+    <button class="cb ic" id="c-rename" type="button" title="Rename (F2)" aria-label="Rename"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l4-1 10-10-3-3L5 16z"/></svg><span class="kh" data-k="c-rename"></span></button>
+    <button class="cb ic warn" id="c-del" type="button" title="Delete (Del)" aria-label="Delete"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span class="kh" data-k="c-del"></span></button>
     <span class="cdiv"></span>
     <button class="cb" id="c-sort" type="button" title="Sort and order" aria-haspopup="menu"><svg class="i" viewBox="0 0 24 24"><path d="M7 4v16M3.5 16.5 7 20l3.5-3.5M14 6h7M14 11h5M14 16h3"/></svg><span class="tl" id="c-sort-l">Sort</span><svg class="i dd" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></button>
     <span class="cflex"></span>

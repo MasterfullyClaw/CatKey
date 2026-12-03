@@ -485,6 +485,7 @@ dependencies = [
 name = "catkey"
 version = "2.13.2"
 dependencies = [
+ "block2",
  "catkey-core",
  "core-foundation",
  "drag",

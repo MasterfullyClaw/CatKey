@@ -86,8 +86,24 @@ fn is_hidden(name: &str, md: &std::fs::Metadata) -> bool {
     }
 }
 
+/// A path as you'd paste it: quotes off, "~" is your home folder, "file://" links work too.
+fn tidy_path(path: &str) -> PathBuf {
+    let t = path.trim().trim_matches(|c| c == '"' || c == '\'');
+    let t = t.strip_prefix("file://").map(|r| r.replace("%20", " ")).unwrap_or_else(|| t.to_string());
+    if t.is_empty() {
+        return home();
+    }
+    if t == "~" {
+        return home();
+    }
+    if let Some(rest) = t.strip_prefix("~/").or_else(|| t.strip_prefix("~\\")) {
+        return home().join(rest);
+    }
+    PathBuf::from(t)
+}
+
 fn list(path: &str) -> Result<Listing, String> {
-    let mut p = if path.is_empty() { home() } else { PathBuf::from(path) };
+    let mut p = tidy_path(path);
     // A file: its folder, with the file picked.
     let mut select = None;
     if p.is_file() {
@@ -336,8 +352,7 @@ fn open_now(app: &AppHandle, path: Option<String>) {
         .center()
         .visible(true)
         .focused(true);
-    #[cfg(windows)]
-    let b = b.disable_drag_drop_handler();
+    // Drops come through the system (Cat Finder's own drags too): where they land decides.
     if let Err(e) = b.build() {
         crate::log(&format!("cat finder window: {e}"));
     }
@@ -360,6 +375,119 @@ pub fn finder_open(app: AppHandle, path: Option<String>) {
 #[tauri::command]
 pub async fn finder_list(path: String) -> Result<Listing, String> {
     tauri::async_runtime::spawn_blocking(move || list(&path)).await.map_err(|e| e.to_string())?
+}
+
+/// Go to a file by its name: up to 60 things under `under` (your home folder when empty)
+/// whose names hold `query`. A Mac asks Spotlight; Windows (or no Spotlight) looks itself,
+/// briefly, skipping hidden folders.
+fn search(query: &str, under: &str) -> Vec<Entry> {
+    let q = query.trim().to_lowercase();
+    if q.chars().count() < 2 {
+        return Vec::new();
+    }
+    let root = if under.trim().is_empty() { home() } else { tidy_path(under) };
+    let entry = |p: &Path| -> Option<Entry> {
+        let md = std::fs::metadata(p).ok()?;
+        let name = p.file_name()?.to_string_lossy().to_string();
+        let dir = md.is_dir();
+        let ext = if dir { String::new() } else { p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default() };
+        let secs = |t: std::io::Result<std::time::SystemTime>| t.ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+        Some(Entry { hidden: is_hidden(&name, &md), name, path: p.to_string_lossy().to_string(), dir, size: if dir { 0 } else { md.len() }, modified: secs(md.modified()), created: secs(md.created()), ext })
+    };
+    #[cfg(target_os = "macos")]
+    {
+        let out = std::process::Command::new("/usr/bin/mdfind").arg("-onlyin").arg(&root).arg("-name").arg(query.trim()).output();
+        if let Ok(o) = out {
+            if o.status.success() {
+                let mut hits: Vec<Entry> = String::from_utf8_lossy(&o.stdout)
+                    .lines()
+                    .filter(|l| !l.contains("/Library/") && !l.split('/').any(|part| part.starts_with('.')))
+                    .take(60)
+                    .filter_map(|l| entry(Path::new(l)))
+                    .collect();
+                // The names that start with it first, then the newest.
+                hits.sort_by_key(|e| (!e.name.to_lowercase().starts_with(&q), std::cmp::Reverse(e.modified)));
+                return hits;
+            }
+        }
+    }
+    let skip = ["appdata", "node_modules", "library", "$recycle.bin", "windows", "program files", "program files (x86)", "programdata", "target"];
+    let started = std::time::Instant::now();
+    let mut queue = std::collections::VecDeque::from([root]);
+    let mut hits = Vec::new();
+    let mut seen = 0usize;
+    while let Some(dir) = queue.pop_front() {
+        if hits.len() >= 60 || seen > 6000 || started.elapsed() > std::time::Duration::from_millis(1600) {
+            break;
+        }
+        seen += 1;
+        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        for e in rd.flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            let low = name.to_lowercase();
+            if name.starts_with('.') {
+                continue;
+            }
+            let is_dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
+            if low.contains(&q) {
+                if let Some(x) = entry(&e.path()) {
+                    if !x.hidden {
+                        hits.push(x);
+                    }
+                }
+            }
+            if is_dir && !skip.contains(&low.as_str()) {
+                queue.push_back(e.path());
+            }
+        }
+    }
+    hits.sort_by_key(|e| (!e.name.to_lowercase().starts_with(&q), std::cmp::Reverse(e.modified)));
+    hits.truncate(60);
+    hits
+}
+
+#[tauri::command]
+pub async fn finder_search(query: String, under: Option<String>) -> Vec<Entry> {
+    tauri::async_runtime::spawn_blocking(move || search(&query, under.as_deref().unwrap_or(""))).await.unwrap_or_default()
+}
+
+static DRAG_ICON: &[u8] = include_bytes!("../icons/64x64.png");
+
+/// Drag the picked files out as real files: into a folder, the Finder or File Explorer, a
+/// chat window, an editor… (a copy; dropped back into Cat Finder, it moves them itself).
+#[tauri::command]
+pub async fn finder_drag_out(app: AppHandle, window: tauri::WebviewWindow, paths: Vec<String>) -> Result<bool, String> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        let files: Vec<PathBuf> = paths.iter().map(PathBuf::from).filter(|p| p.exists()).collect();
+        if files.is_empty() {
+            return Err("Those files aren't there any more.".into());
+        }
+        let (tx, rx) = std::sync::mpsc::channel::<bool>();
+        let w = window.clone();
+        app.run_on_main_thread(move || {
+            let done = tx.clone();
+            let r = drag::start_drag(
+                &w,
+                drag::DragItem::Files(files),
+                drag::Image::Raw(DRAG_ICON.to_vec()),
+                move |result, _| {
+                    let _ = done.send(matches!(result, drag::DragResult::Dropped));
+                },
+                drag::Options { skip_animatation_on_cancel_or_failure: false, mode: drag::DragMode::Copy },
+            );
+            if r.is_err() {
+                let _ = tx.send(false);
+            }
+        })
+        .map_err(|e| e.to_string())?;
+        Ok(tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(std::time::Duration::from_secs(600)).unwrap_or(false)).await.unwrap_or(false))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (app, window, paths);
+        Err("Not here.".into())
+    }
 }
 
 #[tauri::command]

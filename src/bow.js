@@ -10,6 +10,16 @@ export { beanFor };
 const T = window.__TAURI__;
 const EDGES = ['top', 'bottom', 'left', 'right'];
 let edge = 'top';
+let hov = false;
+const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : null);
+const rgbOf = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+/** A cat-bean red, warmed a little toward the accent colour. */
+function redBean(u) {
+  const red = [236, 72, 88];
+  const ac = hex(u?.vars?.['--ac']);
+  const mix = ac ? rgbOf(ac).map((v, i) => Math.round(red[i] * 0.82 + v * 0.18)) : red;
+  return `#${mix.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
 
 function face(e) {
   edge = EDGES.includes(e) ? e : 'top';
@@ -29,12 +39,13 @@ function dress() {
   set('.line-fill ellipse, .line-fill circle', 'stroke', line);
   set('.fur-stroke', 'stroke', fur);
   set('.line-stroke', 'stroke', line);
-  set('.bean', 'fill', bean);
+  // The paw's toe beans are red: a warm, soft red (a touch of your colour in it).
+  set('.bean', 'fill', redBean(u));
   set('.tip', 'fill', bean);
   set('.stripes', 'stroke', line);
   set('.stripes', 'opacity', stripes ? '.5' : '0');
   const style = u.peek === 'tail' ? 'style-tail' : 'style-paw';
-  document.body.className = `${edge} ${style}${u.calm ? ' calm' : ''}`;
+  document.body.className = `${edge} ${style}${u.calm ? ' calm' : ''}${hov ? ' hov' : ''}`;
 }
 
 dress();
@@ -46,4 +57,6 @@ if (T) {
   T.core.invoke('bow_edge').then(face).catch(() => {});
   // Several bows can be out at once: each asks which edge is its own.
   T.event.listen('ck://bow', () => T.core.invoke('bow_edge').then(face).catch(() => {}));
+  // The pointer rests at this paw's spot (the window itself lets clicks through).
+  T.event.listen('ck://bow-hover', (e) => { hov = !!e.payload; document.body.classList.toggle('hov', hov); });
 }

@@ -466,6 +466,7 @@ function spotPicker(cur, mac, onPick) {
 const CAT_TOOLS = {
   'catkey://switch': { name: 'App switcher', sub: 'Your open windows, with the keys' },
   'catkey://start': { name: 'Cat Start', sub: 'Your apps, recent files and search (press again to close)' },
+  'catkey://finder': { name: 'Cat Finder', sub: 'Your files, the cat way' },
   'catkey://catgpt': { name: 'CatGPT', sub: 'Opens CatGPT on the island: screenshot, draw, record, send to Claude or ChatGPT' },
   'catkey://catgpt/shot': { name: 'CatGPT screenshot', sub: 'Straight into the basket' },
   'catkey://catgpt/draw': { name: 'CatGPT canvas', sub: 'Draw and write on the screen' },
@@ -1732,6 +1733,17 @@ function wire() {
 
   backend.listen('ck://fired', (e) => onFired(e.payload));
   backend.listen('ck://goto', (e) => { if (typeof e.payload === 'string') { FIND = ''; setView(e.payload); } });
+  // Cat Start or Cat Finder: "give it keys". A new shortcut that already opens it.
+  let newRuleAt = 0;
+  backend.listen('ck://new-rule', (e) => {
+    const { target, name } = e.payload || {};
+    if (!target || performance.now() - newRuleAt < 2500) return;
+    newRuleAt = performance.now();
+    const had = rules().find((r) => r.action?.type === 'launch' && (r.action.target || '').trim().replace(/\/$/, '').toLowerCase() === target.toLowerCase());
+    if (had) { openEditor(had); return; }
+    FIND = ''; setView('shortcuts');
+    openEditor({ id: newId(), enabled: true, name: name || '', trigger: '', action: { type: 'launch', target, args: '' }, scope: { mode: 'all', apps: [] } }, { isNew: true });
+  });
   backend.listen('ck://enabled', (e) => { S.config = { ...S.config, enabled: !!e.payload }; renderHero(); renderList(); });
   backend.listen('ck://error', (e) => toast(String(e.payload), { kind: 'err', ms: 7000 }));
   backend.listen('ck://record', (e) => {
@@ -5712,7 +5724,7 @@ function permBanner() {
 function permRow(p) {
   const mac = PLAT() === 'mac';
   const light = p.state === 'on' ? 'on' : p.state === 'ask' ? 'ask' : 'off';
-  const status = p.state === 'on' ? 'Allowed' : p.state === 'ask' ? 'Asks when needed' : 'Not allowed';
+  const status = p.state === 'on' ? 'Allowed' : p.id === 'files' && p.state === 'ask' ? 'Optional' : p.state === 'ask' ? 'Asks when needed' : 'Not allowed';
   const act = async (cmd, done) => {
     try { await invoke(cmd, { id: p.id }); if (done) toast(done, { ms: 6000 }); } catch (e) { toast(String(e), { kind: 'warn' }); }
     setTimeout(() => permsLoad().then(() => { if (S.view === 'perms') renderPerms(); renderSide(); permBanner(); }), 1500);
@@ -5720,7 +5732,7 @@ function permRow(p) {
   const buttons = [];
   if (p.state !== 'on') {
     buttons.push(h('button', { class: `btn small${p.essential ? ' strong' : ''}`, type: 'button', text: p.id === 'admin' ? 'Allow once' : 'Allow',
-      onclick: () => (p.id === 'admin' ? setAdmin(true) : act('permission_allow', mac ? 'System Settings is open. Switch Cat Key on there: if it isn’t in the list, drag it in from the little card at the bottom of the screen.' : '')) }));
+      onclick: () => (p.id === 'admin' ? setAdmin(true) : act('permission_allow', mac ? (p.id === 'files' ? 'Full Disk Access is open in System Settings: press + under the list and pick Cat Key in Applications, or drag it in from the little card at the bottom of the screen.' : 'macOS asks first: answer its box. If System Settings opens, switch Cat Key on there (not in the list? press + under it, or drag Cat Key in from the little card at the bottom of the screen).') : '')) }));
   } else if (mac) {
     buttons.push(h('button', { class: 'btn small', type: 'button', text: 'Open Settings', onclick: () => act('permission_allow') }));
   }

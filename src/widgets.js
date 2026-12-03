@@ -24,6 +24,8 @@ const ICON = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>',
   stop: '<svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>',
+  chev: '<svg viewBox="0 0 24 24"><path d="M10 7l5 5-5 5"/></svg>',
+  copy: '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/></svg>',
 };
 
 function h(tag, props, ...kids) {
@@ -185,11 +187,42 @@ function timerW() {
 }
 
 function saveTodos() { invoke('widgets_todos_save', { todos: S.todos }).catch(() => {}); }
+
+// A to-do too long for its line: the whole of it, beside the widget, with Copy. It goes when
+// the pointer leaves it (and its line).
+let peekEl = null, peekTimer = 0;
+function peekClose() { clearTimeout(peekTimer); peekEl?.remove(); peekEl = null; shape.now(200); }
+function peekLater() { clearTimeout(peekTimer); peekTimer = setTimeout(peekClose, 420); }
+function peekOpen(t, li) {
+  peekClose();
+  const card = li.closest('.w');
+  const r = li.getBoundingClientRect(), c = card.getBoundingClientRect();
+  const W = 300;
+  const right = c.right + 12 + W < innerWidth;
+  const copy = h('button', { type: 'button', class: 'pk-copy', html: `${ICON.copy}<span>Copy</span>`,
+    onclick: () => invoke('widgets_copy', { text: t.text }).then((ok) => { copy.querySelector('span').textContent = ok ? 'Copied' : 'Couldn’t copy'; }).catch(() => {}) });
+  peekEl = h('div', { class: `w td-peek ${right ? 'r' : 'l'}`, style: { left: `${right ? c.right + 12 : c.left - 12 - W}px`, top: `${Math.max(8, Math.min(r.top - 10, innerHeight - 220))}px`, width: `${W}px` },
+    onpointerenter: () => clearTimeout(peekTimer), onpointerleave: peekLater },
+    h('div', { class: 'card' }, h('p', { text: t.text }), copy));
+  board.append(peekEl);
+  shape.now(300);
+}
 function todoW() {
-  const list = h('ul', {}, ...S.todos.map((t) => h('li', { class: t.done ? 'done' : '' },
-    h('button', { class: 'chk', type: 'button', 'aria-label': t.done ? 'Not done' : 'Done', onclick: () => { t.done = !t.done; saveTodos(); repaint('todo'); } }, h('i')),
-    h('span', { text: t.text }),
-    h('button', { class: 'ib x', type: 'button', 'aria-label': 'Remove', html: ICON.x, onclick: () => { S.todos = S.todos.filter((x) => x !== t); saveTodos(); repaint('todo'); } }))));
+  const list = h('ul', {}, ...S.todos.map((t) => {
+    const span = h('span', { text: t.text, title: '' });
+    const more = h('button', { class: 'ib more', type: 'button', title: 'Show all of it', 'aria-label': 'Show all of it', html: ICON.chev });
+    const li = h('li', { class: t.done ? 'done' : '' },
+      h('button', { class: 'chk', type: 'button', 'aria-label': t.done ? 'Not done' : 'Done', onclick: () => { t.done = !t.done; saveTodos(); repaint('todo'); } }, h('i')),
+      span, more,
+      h('button', { class: 'ib x', type: 'button', 'aria-label': 'Remove', html: ICON.x, onclick: () => { peekClose(); S.todos = S.todos.filter((x) => x !== t); saveTodos(); repaint('todo'); } }));
+    more.addEventListener('pointerenter', () => peekOpen(t, li));
+    more.addEventListener('click', () => peekOpen(t, li));
+    li.addEventListener('pointerleave', peekLater);
+    // Only the ones that don't fit their line get the arrow.
+    requestAnimationFrame(() => li.classList.toggle('long', span.scrollWidth > span.clientWidth + 1));
+    return li;
+  }));
+  list.addEventListener('scroll', () => { if (peekEl) peekClose(); }, { passive: true });
   const left = S.todos.filter((t) => !t.done).length;
   const done = S.todos.length - left;
   let input = null;
@@ -224,6 +257,7 @@ function repaint(kind) {
   const old = board.querySelector(`.w[data-kind="${kind}"]`);
   const it = S.settings?.items?.find((i) => i.kind === kind);
   if (!old || !it || S.dragging) return;
+  if (kind === 'todo') peekClose();
   const el = MAKE[kind]();
   el.classList.add('w');
   el.dataset.kind = kind;
@@ -242,6 +276,7 @@ function paint() {
   paint.t = setTimeout(() => board.classList.remove('first'), 800);
   const keep = board.querySelector('.todo input');
   const typed = keep ? keep.value : null;
+  peekClose();
   board.textContent = '';
   board.classList.toggle('locked', !!s.locked);
   if (!s.on) { shape.now(300); return; }

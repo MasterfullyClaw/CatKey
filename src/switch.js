@@ -125,39 +125,97 @@ function marked(text, q) {
   return out;
 }
 
-// ------------------------------------------------------------------ numbers
+// ------------------------------------------------------------------ numbers and keys
 
-// Every app gets a number the first time it shows up here (1, 2, 3… in the order you opened
-// them, then the pinned ones), and keeps it while it's open or pinned, whatever comes to the
-// front meanwhile. Press it while the switcher is open and you're there. A number frees up
-// when its app is gone, and the next new app takes the lowest free one. 0 is 10.
+// Every app gets a key the first time it shows up here (1, 2, 3… 9, 0 in the order you opened
+// them, then the pinned ones, then letters: A, B, C…), and keeps it while it's open or pinned,
+// whatever comes to the front meanwhile. Press it while the switcher is open and you're there.
+// A key frees up when its app is gone, and the next new app takes the first free one.
+// Or give an app a key of its own for good (the little key on its row): a letter or a number,
+// that no other app gets, open or not; pressed when the app isn't open, it opens.
 const NUM_KEY = 'catkey.switch.numbers';
+const OWN_KEY = 'catkey.switch.keys';
+const ORDER = [...'1234567890', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 const appKey = (it) => String(it.path || it.app || it.title || '').toLowerCase();
+const load = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* fine */ } };
+/** The keys you gave apps for good: { app: { key: 'K', path, name } }. */
+function ownKeys() { return load(OWN_KEY); }
 function numbers(items) {
-  let map = {};
-  try { map = JSON.parse(localStorage.getItem(NUM_KEY) || '{}') || {}; } catch { map = {}; }
+  const own = ownKeys();
+  const mine = new Set(Object.values(own).map((o) => o.key));
+  let map = load(NUM_KEY);
+  // Before letters, the numbers were 1–10 (10 for the 0 key).
+  for (const [k, v] of Object.entries(map)) if (typeof v === 'number') map[k] = v === 10 ? '0' : String(v);
   const here = new Set(items.map(appKey));
-  for (const k of Object.keys(map)) if (!here.has(k)) delete map[k];
-  const used = new Set(Object.values(map));
+  for (const k of Object.keys(map)) if (!here.has(k) || own[k] || mine.has(map[k])) delete map[k];
+  const used = new Set([...Object.values(map), ...mine]);
   // The open ones first, the longest-open first (the list has the latest on top), then pinned.
   const order = [...items.filter((it) => !it.closed).reverse(), ...items.filter((it) => it.closed)];
   for (const it of order) {
     const k = appKey(it);
-    if (!k || map[k]) continue;
-    let n = 1;
-    while (used.has(n)) n++;
-    if (n > 10) break;
-    map[k] = n;
-    used.add(n);
+    if (!k || map[k] || own[k]) continue;
+    const free = ORDER.find((x) => !used.has(x));
+    if (!free) break;
+    map[k] = free;
+    used.add(free);
   }
-  try { localStorage.setItem(NUM_KEY, JSON.stringify(map)); } catch { /* fine */ }
-  return map;
+  save(NUM_KEY, map);
+  const out = { ...map };
+  for (const [k, o] of Object.entries(own)) out[k] = o.key;
+  // Cat Key's keyboard swallows only these while the switcher is out under the pointer.
+  invoke('switch_keys_live', { keys: [...new Set(Object.values(out))] }).catch(() => {});
+  return out;
 }
-const numOf = (it) => S.nums?.[appKey(it)] || 0;
-const numText = (n) => (n === 10 ? '0' : String(n));
-function jumpNumber(n) {
-  const it = S.items.find((x) => numOf(x) === n);
-  if (it) jump(it);
+const numOf = (it) => S.nums?.[appKey(it)] || '';
+const isOwn = (it) => !!ownKeys()[appKey(it)];
+const numText = (n) => String(n);
+function jumpKey(key) {
+  const k = String(key).toUpperCase();
+  const it = S.items.find((x) => numOf(x) === k);
+  if (it) { jump(it); return; }
+  // An app with a key of its own that isn't open: open it.
+  const own = Object.values(ownKeys()).find((o) => o.key === k && o.path);
+  if (own) { close(); invoke('switch_open_pin', { path: own.path }); }
+}
+const jumpNumber = (n) => jumpKey(n === 10 ? '0' : String(n));
+
+// Giving an app its own key: its little key turns into a question, and the next letter or
+// number you press is the one. Esc leaves it; Backspace gives it back to the automatic ones.
+let asking = null;
+function askKey(it, badge) {
+  if (asking) stopAsking();
+  asking = { it, badge };
+  badge.classList.add('asking');
+  badge.textContent = '?';
+  $('#sub').textContent = `Press a letter or a number for ${plain(it.app) || plain(it.title)} · Esc: leave it · ⌫: automatic`;
+  invoke('switch_capture_key', { on: true }).catch(() => {});
+}
+function stopAsking() {
+  if (!asking) return;
+  invoke('switch_capture_key', { on: false }).catch(() => {});
+  asking = null;
+  render();
+}
+function gotKey(key) {
+  if (!asking) return;
+  const { it, badge } = asking;
+  const own = ownKeys();
+  const k = appKey(it);
+  if (key === 'Escape') { stopAsking(); return; }
+  if (key === 'Backspace' || key === 'Delete') { delete own[k]; save(OWN_KEY, own); stopAsking(); return; }
+  if (!/^[A-Z0-9]$/i.test(key)) {
+    badge.classList.remove('nope'); void badge.offsetWidth; badge.classList.add('nope');
+    $('#sub').textContent = 'Only a letter or a number (no ⌘, ⌥, ⌃, ⇧, Space, F-keys or Esc)';
+    invoke('switch_capture_key', { on: true }).catch(() => {});
+    return;
+  }
+  const K = key.toUpperCase();
+  // Yours now: whoever had it lets it go.
+  for (const [x, o] of Object.entries(own)) if (o.key === K && x !== k) delete own[x];
+  own[k] = { key: K, path: it.path || '', name: plain(it.app) || plain(it.title) || '' };
+  save(OWN_KEY, own);
+  stopAsking();
 }
 
 // ------------------------------------------------------------------ drawing
@@ -203,7 +261,10 @@ function render() {
     iconEl(it),
     h('span', { class: 'sw-tx' }, h('b', {}, marked(main, S.q)), sub ? h('small', {}, marked(sub, S.q)) : null),
     it.front ? h('span', { class: 'sw-badge', text: 'In front' }) : null,
-    numOf(it) ? h('span', { class: 'sw-key', title: `Press ${numText(numOf(it))} while this is open`, text: numText(numOf(it)) }) : null,
+    h('button', { type: 'button', class: `sw-key${isOwn(it) ? ' own' : ''}${numOf(it) ? '' : ' none'}`,
+      title: numOf(it) ? `Press ${numText(numOf(it))} while this is open${isOwn(it) ? ' (its own key)' : ''}. Click to give it a key of its own.` : 'Click to give it a key of its own',
+      text: numOf(it) ? numText(numOf(it)) : '+',
+      onclick: (e) => { e.stopPropagation(); askKey(it, e.currentTarget); } }),
     h('span', { html: PAW, style: { display: 'contents' } }),
     !isMac() && !it.closed && !it.min ? tool('sw-min', MIN, `Minimise ${main}`, () => { row.classList.add('min'); invoke('switch_minimize', { id: it.id }); }) : null,
     !isMac() && it.path ? tool(`sw-pin${it.pinned ? ' on' : ''}`, PIN, it.pinned ? `Unpin ${plain(it.app)} from the taskbar` : `Pin ${plain(it.app)} to the taskbar`,
@@ -216,7 +277,7 @@ function render() {
   if (keys) {
     foot.append(h('kbd', { text: '↑' }), h('kbd', { text: '↓' }), ' pick ·', h('kbd', { text: 'Enter' }), ' jump ·', h('kbd', { text: 'Esc' }), ' close');
   } else {
-    foot.append(isMac() ? 'Click, or press its number · move away to close' : 'Click, or press its number · minimise, pin or close on the right · move away to close');
+    foot.append(isMac() ? 'Click, or press its key · click a key to give it one for good' : 'Click, or press its key · click a key to give it one for good · move away to close');
   }
 }
 
@@ -279,6 +340,7 @@ function addIcons(map) {
 }
 
 function close() {
+  if (asking) { invoke('switch_capture_key', { on: false }).catch(() => {}); asking = null; }
   root.classList.remove('on');
   root.classList.add('off');
 }
@@ -304,6 +366,8 @@ search.addEventListener('input', () => {
 });
 
 document.addEventListener('keydown', (e) => {
+  // Asking for an app's own key (and this window has the keyboard).
+  if (asking) { e.preventDefault(); e.stopPropagation(); if (!['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) gotKey(e.key.length === 1 && /[a-z0-9]/i.test(e.key) && !(e.metaKey || e.ctrlKey || e.altKey) ? e.key : e.key.length === 1 ? 'other' : e.key); return; }
   if (S.how !== 'keys') return;
   const n = S.shown.length;
   if (e.key === 'Escape') {
@@ -320,7 +384,7 @@ document.addEventListener('keydown', (e) => {
     jump(S.shown[Math.max(0, S.sel)]);
   } else if (/^[0-9]$/.test(e.key) && !S.q) {
     e.preventDefault();
-    jumpNumber(e.key === '0' ? 10 : Number(e.key));
+    jumpKey(e.key);
   } else if (e.key === 'Delete' && S.shown[S.sel]?.canClose && !S.q) {
     e.preventDefault();
     closeIt(S.shown[S.sel], list.querySelectorAll('.sw-row')[S.sel]);
@@ -334,7 +398,9 @@ listen('ck://switch-items', (e) => update(e.payload));
 listen('ck://switch-icons', (e) => addIcons(e.payload));
 listen('ck://switch-close', () => close());
 // A number key while the switcher is open under the pointer (Cat Key's keyboard hears it).
-listen('ck://switch-number', (e) => jumpNumber(Number(e.payload)));
+listen('ck://switch-number', (e) => (typeof e.payload === 'number' ? jumpNumber(e.payload) : jumpKey(e.payload)));
+// The key you pressed for an app's own key (Cat Key's keyboard heard it).
+listen('ck://switch-capture', (e) => gotKey(String(e.payload)));
 invoke('switch_state').then((p) => { if (p) { open(p); } });
 
 // Show the desktop, or Cat Finder, from the panel's header (Windows).

@@ -50,6 +50,7 @@ extern "C" {
     static kCGWindowName: CFTypeRef;
     static kCGWindowBounds: CFTypeRef;
     static kCGWindowAlpha: CFTypeRef;
+    static kCGWindowOwnerName: CFTypeRef;
 }
 
 #[link(name = "CoreFoundation", kind = "framework")]
@@ -451,8 +452,10 @@ pub fn front_fills_screen() -> bool {
     windows_on_screen(pid).iter().any(|&(_, wx, wy, ww, wh)| wx <= s.full.x + 2.0 && wy <= s.full.y + 40.0 && ww >= sw - 4.0 && wh >= sh - 44.0)
 }
 
-/// Show the desktop: every app hides; again, and the ones that hid come back.
-pub fn show_desktop() {
+/// Show the desktop: every app hides; again, and the ones that hid come back. `own_showing`:
+/// Cat Key has a window of its own out; `own_hidden`: it put some away last time. True when
+/// this hid things (Cat Key's own go too), false when it brought them back.
+pub fn show_desktop(own_showing: bool, own_hidden: bool) -> bool {
     static HID: std::sync::Mutex<Vec<i32>> = std::sync::Mutex::new(Vec::new());
     let mut hid = HID.lock().unwrap_or_else(|e| e.into_inner());
     let visible: Vec<i32> = running().into_iter().filter(|a| !a.hidden).map(|a| a.pid).collect();
@@ -460,7 +463,7 @@ pub fn show_desktop() {
         let on = windows_on_screen(0);
         visible.into_iter().filter(|p| on.iter().any(|w| w.0 == *p)).collect()
     };
-    if with_windows.is_empty() && !hid.is_empty() {
+    if with_windows.is_empty() && !own_showing && (!hid.is_empty() || own_hidden) {
         autoreleasepool(|_| {
             for pid in hid.drain(..) {
                 if let Some(a) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) {
@@ -468,12 +471,13 @@ pub fn show_desktop() {
                 }
             }
         });
-        return;
+        return false;
     }
     for pid in &with_windows {
         hide_app(*pid);
     }
     *hid = with_windows;
+    true
 }
 
 // ------------------------------------------------------------------ room for the Cat Dock
@@ -743,4 +747,48 @@ pub fn menu_bar_room(notch_left: f64, notch_right: f64, bar_h: f64) -> (Option<f
         }
     }
     (left.map(|e| (notch_left - e).max(0.0)), right.map(|x| (x - notch_right).max(0.0)))
+}
+
+// ------------------------------------------------------------------ macOS's own permission boxes
+
+/// The app showing a permission box of macOS's own right now ("Cat Key would like to…"), if
+/// one is on screen: its process id.
+pub fn permission_prompt() -> Option<i32> {
+    const OWNERS: [&str; 5] = ["universalAccessAuthWarn", "UserNotificationCenter", "tccd", "SecurityAgent", "CoreServicesUIAgent"];
+    unsafe {
+        let list = CGWindowListCopyWindowInfo(ON_SCREEN_ONLY, 0);
+        if list.is_null() {
+            return None;
+        }
+        let mut found = None;
+        for i in 0..CFArrayGetCount(list) {
+            let d = CFArrayGetValueAtIndex(list, i);
+            if d.is_null() {
+                continue;
+            }
+            let Some(owner) = string(d, kCGWindowOwnerName) else { continue };
+            if !OWNERS.contains(&owner.as_str()) || float(d, kCGWindowAlpha).unwrap_or(1.0) <= 0.01 {
+                continue;
+            }
+            let mut r = CGRect::default();
+            let b = CFDictionaryGetValue(d, kCGWindowBounds);
+            if b.is_null() || !CGRectMakeWithDictionaryRepresentation(b, &mut r) || r.size.width < 120.0 || r.size.height < 80.0 {
+                continue;
+            }
+            found = number(d, kCGWindowOwnerPID).map(|p| p as i32);
+            break;
+        }
+        CFRelease(list);
+        found
+    }
+}
+
+/// Bring macOS's permission box to the front (over Cat Key and anything else).
+pub fn raise_prompt(pid: i32) {
+    autoreleasepool(|_| {
+        if let Some(a) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) {
+            #[allow(deprecated)]
+            a.activateWithOptions(NSApplicationActivationOptions::ActivateIgnoringOtherApps);
+        }
+    });
 }
