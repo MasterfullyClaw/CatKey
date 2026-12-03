@@ -85,6 +85,12 @@ jobs:
           Start-Process -Wait -FilePath $exe -ArgumentList '--list-apps', "$PWD\apps.json"
           $apps = Get-Content apps.json -Raw | ConvertFrom-Json
           "Your apps would list $($apps.Count) apps, like: $(($apps | Select-Object -First 12 | ForEach-Object { $_.name + ' (' + $_.exe + ')' }) -join ', ')"
+          # The CatGPT app's terminal: PowerShell in a pseudo-terminal answers an echo.
+          $t = Start-Process -FilePath $exe -ArgumentList '--term-check' -PassThru
+          if (-not $t.WaitForExit(45000)) { Stop-Process -Id $t.Id -Force; throw "The terminal check didn't finish" }
+          Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'terminal check' } | ForEach-Object { "::notice title=Terminal check::$_" }
+          if ($t.ExitCode -ne 0) { throw "The terminal check failed (exit code $($t.ExitCode))" }
+          Start-Sleep -Seconds 2
           $p = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 15
           if ($p.HasExited) { Get-Content "$env:APPDATA\CatKey\catkey.log" -ErrorAction SilentlyContinue; throw "Cat Key stopped by itself (exit code $($p.ExitCode))" }

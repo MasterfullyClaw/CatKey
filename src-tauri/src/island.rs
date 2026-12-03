@@ -332,8 +332,8 @@ pub async fn island_catgpt(app: AppHandle, what: String) -> Result<(), String> {
 /// The island's CatGPT card: "Open the basket" shows CatGPT in Cat Key's window.
 #[tauri::command]
 pub fn island_open_catgpt(app: AppHandle) {
-    crate::app::show_main(&app);
-    let _ = app.emit_to("main", "ck://catgpt-open", ());
+    // The CatGPT app (its own window), on what you made.
+    crate::term::open_hub(&app, Some("captures"));
 }
 
 /// The island is on and on screen.

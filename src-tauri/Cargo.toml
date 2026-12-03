@@ -22,6 +22,8 @@ tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 png = "0.17"
+# The CatGPT app's terminals: a real shell in a pseudo-terminal (ConPTY on Windows).
+portable-pty = "0.9"
 # Mixes the cat keyboard sounds (no decoders: the WAVs are read by hand).
 rodio = { version = "0.20", default-features = false }
 

@@ -17,6 +17,7 @@ mod systray;
 mod taskbar;
 mod catstart;
 mod finder;
+mod term;
 mod control;
 mod islandweb;
 mod widgets;

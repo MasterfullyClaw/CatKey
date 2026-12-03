@@ -61,6 +61,17 @@ jobs:
           set -e
           grep "finder check" "$HOME/Library/Application Support/CatKey/catkey.log" | sed 's/^/::notice title=Finder check::/' || true
           if [ $code -ne 0 ]; then echo "::error title=Cat Finder::It stopped (code $code) on the last file in the log above"; exit 1; fi
+      - name: The CatGPT app's terminal (a real shell answers)
+        run: |
+          APP="$PWD/target/aarch64-apple-darwin/release/bundle/macos/Cat Key.app"
+          set +e
+          ( "$APP/Contents/MacOS/CatKey" --term-check ) & pid=$!
+          for i in $(seq 1 40); do kill -0 $pid 2>/dev/null || break; sleep 1; done
+          kill -0 $pid 2>/dev/null && { echo "::warning title=Terminal::still running after 40 s"; kill $pid; }
+          wait $pid; code=$?
+          set -e
+          grep "terminal check" "$HOME/Library/Application Support/CatKey/catkey.log" | sed 's/^/::notice title=Terminal check::/' || true
+          if [ $code -ne 0 ]; then echo "::error title=Terminal::the shell didn't answer (code $code)"; exit 1; fi
       - name: Start it with the Cat Dock, the island and widgets, and take pictures
         run: |
           APP="$PWD/target/aarch64-apple-darwin/release/bundle/macos/Cat Key.app"

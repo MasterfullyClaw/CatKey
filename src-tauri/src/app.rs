@@ -418,6 +418,7 @@ fn cat_tool(app: &AppHandle, tool: &str) {
         "switch" | "switcher" => crate::switcher::from_shortcut(),
         "start" | "catstart" => crate::catstart::toggle(),
         "finder" | "catfinder" => crate::finder::open(app, None),
+        "hub" | "catgpt-app" | "terminal" => crate::term::open_hub(app, if tool == "terminal" { Some("terminal") } else { None }),
         "catgpt" => crate::catgpt::from_shortcut(""),
         "island" => crate::island::open_from_shortcut(""),
         t if t.starts_with("island/") => crate::island::open_from_shortcut(&t[7..]),
@@ -732,6 +733,19 @@ pub fn run(args: Vec<String>) {
             crate::finder::finder_places,
             crate::finder::finder_search,
             crate::finder::finder_drag_out,
+            crate::term::term_shells,
+            crate::term::term_open,
+            crate::term::term_attach,
+            crate::term::term_write,
+            crate::term::term_resize,
+            crate::term::term_close,
+            crate::term::term_rename,
+            crate::term::term_list,
+            crate::term::term_pick_folder,
+            crate::term::hub_open,
+            crate::term::hub_ai_windows,
+            crate::term::hub_focus,
+            crate::term::hub_window,
             crate::finder::finder_launch,
             crate::finder::finder_reveal,
             crate::finder::finder_native,
@@ -876,6 +890,14 @@ pub fn run(args: Vec<String>) {
             crate::ambience::start(&handle);
             crate::island::start(&handle, &settings.island);
             crate::perms::watch(handle.clone());
+            // For the release checks: a real shell in the CatGPT app's terminal answers; then quit.
+            if std::env::args().any(|a| a == "--term-check") {
+                std::thread::spawn(|| {
+                    std::thread::sleep(std::time::Duration::from_secs(3));
+                    let ok = crate::term::self_check();
+                    std::process::exit(if ok { 0 } else { 3 });
+                });
+            }
             // For the Mac checks: once the app is up, what Cat Finder asks about each file in a
             // folder, on the threads Cat Finder itself uses; then quit.
             #[cfg(target_os = "macos")]
@@ -1015,6 +1037,7 @@ pub fn run(args: Vec<String>) {
             crate::ambience::stop_all();
             crate::wallpaper::stop();
             crate::appdock::stop();
+            crate::term::close_all();
             std::thread::sleep(Duration::from_millis(60));
         }
         // Mac: clicking Cat Key in the Dock brings the window back.
