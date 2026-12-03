@@ -100,6 +100,17 @@ pub fn set_settings(s: &WidgetSettings) {
 }
 
 fn build(app: &AppHandle) -> Option<WebviewWindow> {
+    // One at a time: settings that arrive while it's being made use the window this makes.
+    static BUILDING: AtomicBool = AtomicBool::new(false);
+    if BUILDING.swap(true, Ordering::SeqCst) {
+        return None;
+    }
+    let made = build_now(app);
+    BUILDING.store(false, Ordering::SeqCst);
+    made
+}
+
+fn build_now(app: &AppHandle) -> Option<WebviewWindow> {
     let b = WebviewWindowBuilder::new(app, "widgets", WebviewUrl::App("widgets.html".into()))
         .title("Cat Key widgets")
         .inner_size(1200.0, 800.0)

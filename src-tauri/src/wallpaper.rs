@@ -22,6 +22,8 @@ static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static NOW: Mutex<Option<WallpaperSettings>> = Mutex::new(None);
 static WATCHING: AtomicBool = AtomicBool::new(false);
 static PAUSED: AtomicBool = AtomicBool::new(false);
+/// The window is being made: settings that arrive meanwhile use the window this makes.
+static BUILDING: AtomicBool = AtomicBool::new(false);
 /// What the wallpaper is doing, for its settings page: "off", "starting", "showing",
 /// "covered" (another app's wallpaper sits over ours) or "no-layer" (no desktop layer found).
 static STATUS: Mutex<(&'static str, String)> = Mutex::new(("off", String::new()));
@@ -88,7 +90,7 @@ pub fn set_settings(s: &WallpaperSettings) {
     if s.on {
         let app2 = app.clone();
         std::thread::spawn(move || {
-            if app2.get_webview_window("wallpaper").is_none() {
+            if app2.get_webview_window("wallpaper").is_none() && !BUILDING.load(Ordering::SeqCst) {
                 set_status("starting", String::new());
                 if let Some(w) = build(&app2) {
                     #[cfg(windows)]
@@ -131,6 +133,17 @@ pub fn stop() {
 }
 
 fn build(app: &AppHandle) -> Option<WebviewWindow> {
+    if BUILDING.swap(true, Ordering::SeqCst) {
+        return None;
+    }
+    let made = build_now(app);
+    BUILDING.store(false, Ordering::SeqCst);
+    made
+}
+
+/// The window is being made: settings that arrive meanwhile use the window this makes.
+
+fn build_now(app: &AppHandle) -> Option<WebviewWindow> {
     let b = WebviewWindowBuilder::new(app, "wallpaper", WebviewUrl::App("wallpaper.html".into()))
         .title("Cat Key wallpaper")
         .inner_size(1280.0, 720.0)

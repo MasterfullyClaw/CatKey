@@ -137,7 +137,6 @@ pub fn set_settings(s: &AppDockSettings) {
     }
     if s.on {
         let app2 = app.clone();
-        let s2 = s.clone();
         std::thread::spawn(move || {
             let w = match app2.get_webview_window("appdock") {
                 Some(w) => w,
@@ -146,6 +145,8 @@ pub fn set_settings(s: &AppDockSettings) {
                     None => return,
                 },
             };
+            // The newest settings (more may have come while the window was being made).
+            let s2 = settings();
             // The taskbar's place first, so the bar lands at the very edge of the screen.
             let k = w.scale_factor().unwrap_or(1.0);
             let room = (!s2.autohide).then(|| (s2.edge.clone(), (ROOM * k).round() as i32));
@@ -196,6 +197,17 @@ fn reveal(w: &WebviewWindow) {
 }
 
 fn build(app: &AppHandle) -> Option<WebviewWindow> {
+    // One at a time: settings that arrive while it's being made use the window this makes.
+    static BUILDING: AtomicBool = AtomicBool::new(false);
+    if BUILDING.swap(true, Ordering::SeqCst) {
+        return None;
+    }
+    let made = build_now(app);
+    BUILDING.store(false, Ordering::SeqCst);
+    made
+}
+
+fn build_now(app: &AppHandle) -> Option<WebviewWindow> {
     let b = WebviewWindowBuilder::new(app, "appdock", WebviewUrl::App("appdock.html".into()))
         .title("Cat Dock")
         .inner_size(900.0, DEPTH)
@@ -535,7 +547,23 @@ fn watch() {
                     continue;
                 }
                 #[cfg(target_os = "macos")]
-                crate::mac_switch::note_front();
+                {
+                    crate::mac_switch::note_front();
+                    // A new screen arrangement or resolution: back to the bottom of the main screen.
+                    static SCREEN: Mutex<Option<(f64, f64)>> = Mutex::new(None);
+                    if n % 20 == 7 {
+                        if let Some(nn) = crate::mac_win::notch() {
+                            let now = (nn.screen_w, nn.screen_h);
+                            let before = SCREEN.lock().unwrap_or_else(|e| e.into_inner()).replace(now);
+                            if before.is_some() && before != Some(now) {
+                                if let Some(w) = app_handle().and_then(|a| a.get_webview_window("appdock")) {
+                                    crate::log("cat dock: the screen changed; back along its edge");
+                                    place(&w);
+                                }
+                            }
+                        }
+                    }
+                }
                 crate::taskbar::tick();
                 if crate::systray::take_dirty() {
                     if let Some(app) = app_handle() {

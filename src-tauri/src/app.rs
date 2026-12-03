@@ -826,6 +826,25 @@ pub fn run(args: Vec<String>) {
             }
             crate::catgpt::start(&handle);
             watch_answers(handle.clone());
+            // For the Mac checks' pictures: "--show-off" puts the desktop on show after a while
+            // (this window hidden, the widgets and the wallpaper on), then opens Cat Start.
+            if std::env::args().any(|a| a == "--show-off") {
+                let h = handle.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(36));
+                    if let Some(w) = h.get_webview_window("main") {
+                        let _ = w.hide();
+                    }
+                    crate::log("show-off: the desktop, with the widgets and the wallpaper");
+                    let ws: catkey_core::config::WidgetSettings = serde_json::from_value(serde_json::json!({})).unwrap_or_default();
+                    crate::widgets::set_settings(&ws);
+                    let wp: catkey_core::config::WallpaperSettings = serde_json::from_value(serde_json::json!({ "on": true })).unwrap_or_default();
+                    crate::wallpaper::set_settings(&wp);
+                    std::thread::sleep(Duration::from_secs(14));
+                    crate::log("show-off: Cat Start");
+                    crate::catstart::toggle();
+                });
+            }
             if dock_test {
                 let h = handle.clone();
                 std::thread::spawn(move || {

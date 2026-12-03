@@ -1,32 +1,24 @@
-## Cat Key 2.12: a keyboard that always hears you, your voice in recordings, a lighter Cat Key
+## Cat Key 2.13: the Mac gets its Cat Dock, an island in the notch, Cat Start, widgets and a live wallpaper
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/latest/download/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+).
 
-**The keyboard**
-- **"Can't hear your keyboard" is fixed.** Cat Key's back-up ear on the keyboard had been taken over by the window library when the app started, so when Windows stopped calling the keyboard hook nothing noticed for a while. It hears the keyboard again, puts the hook back within a second of a missed key, and if that doesn't help, starts the keyboard part over by itself. Typing into an app that runs as administrator no longer counts as a problem.
-- **Recording a shortcut works even if Windows has stopped handing keys to Cat Key**: the window listens to its own keys too.
-- The recorder says plainly: **Cat Key only records keys while the box is listening, and never saves or sends what you type.**
-- The log now has the time on every line, and says how long Windows waits for keyboard hooks, to find the next problem faster.
+**The Cat Dock, on a Mac**
+- **In the Dock's place.** Apple's Dock hides itself while the Cat Dock is on (its own "Automatically hide and show the Dock" setting, with a long wait so it never pops up), and comes straight back as it was when you turn the Cat Dock off or quit Cat Key, even after a crash.
+- **The apps in Apple's Dock come along**, in the same order, with Finder first. Open apps show up after them with a paw print under each, the one you're in lit up.
+- **Click an app** to open it or bring it forward; click the one you're in and it hides (click again for it back). Right-click to keep it, open a new window or quit it. Drag kept apps into a new order.
+- **The cat's nose opens Cat Start**, a folder with cat's ears opens **Cat Finder**, and **CatGPT** sits beside them. **The litter box at the end is the Bin**: click to open it, drop files on it to throw them away. Drop files on an app to open them with it. **Click the tail to show the desktop.**
+- A Mac keeps no room for a dock, so **it slides away when the app you're in has a window over it**, and comes back when you point at the bottom of the screen. Or keep it always there, or always tucked away.
 
-**Recording**
-- **The microphone switch sits in the controls beside the island**: turn it on or off part way through a recording, with its level moving live. Turned on, it's on for the next recordings too.
-- **If Windows (or macOS) keeps the microphone from apps**, a small window says so and takes you straight to the right setting.
+**The Cat Island, in your notch**
+- **It sits in the notch itself**, over the menu bar, sized from your Mac's own notch: at rest it's exactly as tall as the notch and only a little wider, with the cat's eyes on the left and the time on the right. Nothing hangs below it until you point at it.
+- Notes drop just under the notch to say what happened; opened, its cards start below the notch. A Mac without a notch gets a notch-sized island in the middle of the menu bar.
 
-**Lighter and smoother**
-- **Hidden windows sleep.** Cat Start, Cat Finder, the switcher, the recording controls and Cat Key's own window (in the tray) kept drawing while out of sight; now they cost next to nothing until they show again. Spare windows that haven't been used for a few minutes close, and open again when needed.
-- **The Cat Island is smooth again**: it no longer redraws itself every second (that restarted its blink and equalizer), and working out its shape costs a hundredth of what it did.
-- **Changing your cat no longer makes the widgets flash** or every window on the screen redraw: settings only touch what changed.
-- The **3D wallpaper scenes are gone** (they kept the graphics card busy). Our paintings and your own pictures and videos stay.
-- The **computer widget shows the graphics card** too.
+**Cat Start, widgets and the live wallpaper, on a Mac**
+- **Cat Start**: your apps from Applications, the files you opened lately, search, and Lock, Sleep, Log Out, Restart and Shut Down (macOS asks before the last three).
+- **Widgets** sit just over the desktop icons and under every app, on every Space. The computer widget shows the graphics too.
+- **The live wallpaper** plays under the desktop icons, on every Space, and pauses while an app fills the screen. **Sync wallpaper** beside the cats works on a Mac too.
 
-**The app**
-- **Silent** and **Support** are in the title bar, beside the purr. Support's list of ways to help is never cut off, and the sidebar no longer scrolls sideways.
-- **Sync wallpaper**, beside the cats on your Profile: on, your cat's painting is the wallpaper and changes with your cat; off, change cats and the wallpaper stays.
-
-**Cat Taskbar and Cat Start**
-- **Task Manager** is on the taskbar's right-click menu and at the bottom of Cat Start.
-- Tooltips and the tray panel on the right side no longer leave pieces of themselves behind.
-- The switcher's paws check where they are and put themselves back if something moved them.
-
-**Cat Finder**
-- **Review**, on the right: pick something and see it up close, a picture or video's preview with everything about it (kind, size, resolution, length, created, modified, opened, where). Pick several to see how many, what kinds and how big. Fold it away with its button or Alt + P.
+**Smoother on a Mac**
+- The island, the Cat Dock and the widgets **let clicks through** wherever they draw nothing, and **notice the pointer** even while you're in another app (a Mac only tells the window you're typing in otherwise).
+- **Cat Finder shows real thumbnails** (Quick Look) and everything Spotlight knows about a file in Review.
+- **The Accessibility permission**: if Allow doesn't take (an older Cat Key's switch is still in the list), the Checkup says exactly how to clear it.

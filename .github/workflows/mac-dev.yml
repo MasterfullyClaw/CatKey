@@ -44,7 +44,7 @@ jobs:
           LOG="$HOME/Library/Application Support/CatKey/catkey.log"
           mkdir -p pics "$HOME/Library/Application Support/CatKey"
           defaults read com.apple.dock autohide > pics/dock-before.txt 2>&1 || echo "autohide not set" > pics/dock-before.txt
-          open "$APP"
+          open "$APP" --args --show-off
           sleep 30
           pgrep -x CatKey > /dev/null && echo "running" || { cat "$LOG"; echo "Cat Key stopped by itself"; exit 1; }
           screencapture -x pics/1-start.png || echo "no screen pictures here"
@@ -57,8 +57,12 @@ jobs:
           let e = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)
           e?.post(tap: .cghidEventTap)
           EOF
-          H=$(system_profiler SPDisplaysDataType | awk -F'x' '/Resolution/ {print $2; exit}' | awk '{print $1}')
-          W=$(system_profiler SPDisplaysDataType | awk '/Resolution/ {print $2; exit}')
+          cat > size.swift <<'EOF'
+          import CoreGraphics
+          let b = CGDisplayBounds(CGMainDisplayID())
+          print("\(Int(b.width)) \(Int(b.height))")
+          EOF
+          read W H < <(swift size.swift)
           echo "screen: ${W}x${H}"
           swift move.swift $((W / 2)) $((H - 30)) || true
           sleep 2
@@ -66,6 +70,11 @@ jobs:
           swift move.swift $((W / 2)) 8 || true
           sleep 2
           screencapture -x pics/3-pointing-at-island.png || true
+          swift move.swift $((W / 2)) $((H / 2)) || true
+          sleep 9
+          screencapture -x pics/4-widgets-and-wallpaper.png || true
+          sleep 8
+          screencapture -x pics/5-cat-start.png || true
           defaults read com.apple.dock autohide > pics/dock-during.txt 2>&1 || true
           defaults read com.apple.dock autohide-delay >> pics/dock-during.txt 2>&1 || true
           cp "$LOG" pics/catkey.log || true

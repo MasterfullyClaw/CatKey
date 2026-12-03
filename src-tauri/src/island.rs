@@ -93,6 +93,17 @@ fn reveal(w: &WebviewWindow) {
 }
 
 fn build(app: &AppHandle) -> Option<WebviewWindow> {
+    // One at a time: settings that arrive while it's being made use the window this makes.
+    static BUILDING: AtomicBool = AtomicBool::new(false);
+    if BUILDING.swap(true, Ordering::SeqCst) {
+        return None;
+    }
+    let made = build_now(app);
+    BUILDING.store(false, Ordering::SeqCst);
+    made
+}
+
+fn build_now(app: &AppHandle) -> Option<WebviewWindow> {
     let b = WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
         .title("Cat Island")
         .inner_size(W, H)
