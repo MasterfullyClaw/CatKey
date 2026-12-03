@@ -519,6 +519,15 @@ fn should_tuck(s: &AppDockSettings) -> bool {
 #[cfg(target_os = "macos")]
 static BAR_ROOM: Mutex<f64> = Mutex::new(0.0);
 
+/// Where the Cat Dock is and how much of that edge it takes (points), while it's shown there
+/// (not tucked away all the time): panels that open near it (the app switcher) stay clear.
+#[cfg(target_os = "macos")]
+pub fn room_now() -> Option<(String, f64)> {
+    let s = settings();
+    let room = *BAR_ROOM.lock().unwrap_or_else(|e| e.into_inner());
+    (s.on && !s.autohide && s.hide != "always" && room > 8.0).then(|| (s.edge.clone(), room))
+}
+
 /// How much of its edge the bar takes (points, from the page): with "Tuck it away: Never",
 /// maximized windows stop there (Mac).
 #[tauri::command]

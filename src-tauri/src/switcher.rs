@@ -301,12 +301,27 @@ fn work_area(app: &AppHandle, scr: &Screen, px: f64, py: f64) -> Rect {
                 let full = Rect::new(p.x as f64 / k, p.y as f64 / k, s.width as f64 / k, s.height as f64 / k);
                 if full.contains(px, py) {
                     let wa = m.work_area();
-                    return Rect::new(
+                    let mut r = Rect::new(
                         wa.position.x as f64 / k,
                         wa.position.y as f64 / k,
                         wa.size.width as f64 / k,
                         wa.size.height as f64 / k,
                     );
+                    // The Cat Dock on the main screen: the switcher opens clear of it.
+                    #[cfg(target_os = "macos")]
+                    if full.x == 0.0 && full.y == 0.0 {
+                        if let Some((edge, room)) = crate::appdock::room_now() {
+                            match edge.as_str() {
+                                "left" => {
+                                    let cut = (full.x + room - r.x).max(0.0);
+                                    r = Rect::new(r.x + cut, r.y, r.w - cut, r.h);
+                                }
+                                "right" => r = Rect::new(r.x, r.y, r.w.min(full.right() - room - r.x), r.h),
+                                _ => r = Rect::new(r.x, r.y, r.w, r.h.min(full.bottom() - room - r.y)),
+                            }
+                        }
+                    }
+                    return r;
                 }
             }
         }
@@ -374,6 +389,8 @@ fn open_inner(app: &AppHandle, how: How) {
         return;
     }
     show(&w, how == How::Keys);
+    // Open under the pointer (not with the keyboard): the number keys go to it.
+    NUMBERS.store(how != How::Keys, Ordering::SeqCst);
     if !missing.is_empty() {
         fetch_icons(missing);
     }
@@ -409,7 +426,33 @@ fn refresh() {
     }
 }
 
+/// The switcher is open under the pointer: a number key (1–9, 0 for 10) goes to the app with
+/// that number, and the key goes no further.
+pub static NUMBERS: AtomicBool = AtomicBool::new(false);
+
+/// From the keyboard hooks: is this key the switcher's? (`mods`: a modifier is held.)
+pub fn number_key(vk: u8, down: bool, mods: bool) -> bool {
+    if mods || !NUMBERS.load(Ordering::SeqCst) {
+        return false;
+    }
+    let n = match vk {
+        0x31..=0x39 => vk - 0x30,
+        0x61..=0x69 => vk - 0x60,
+        0x30 | 0x60 => 10,
+        _ => return false,
+    };
+    if down {
+        std::thread::spawn(move || {
+            if let Some(w) = app_handle().and_then(|a| a.get_webview_window("switch")) {
+                let _ = w.emit("ck://switch-number", n);
+            }
+        });
+    }
+    true
+}
+
 fn hide_panel() {
+    NUMBERS.store(false, Ordering::SeqCst);
     let Some(app) = app_handle() else { return };
     let was = with(|s| std::mem::replace(&mut s.open, false)).unwrap_or(false);
     if !was {

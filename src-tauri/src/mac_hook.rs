@@ -431,6 +431,11 @@ fn handle(kind: u32, event: CGEventRef) -> bool {
     }
     let logging = diag_on();
 
+    // The app switcher open under the pointer: a number key goes to its app.
+    if !from_program && modifier.is_none() && crate::switcher::number_key(vk, down, ctx.phys != 0) {
+        return true;
+    }
+
     // Training: while a round runs and Cat Key is in front, keys go to the trainer only.
     if !from_program {
         let i = vk as usize;

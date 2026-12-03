@@ -563,10 +563,21 @@ pub fn check(dir: &str) {
     let mut paths: Vec<String> = rd.filter_map(|e| e.ok()).map(|e| e.path().to_string_lossy().to_string()).collect();
     paths.sort();
     for p in paths {
-        crate::log(&format!("finder check: {p}"));
+        // Printed as it goes: a crash stops right after the step it was in.
+        eprintln!("finder check: {p}: metadata");
+        let _ = std::fs::metadata(&p);
+        eprintln!("finder check: {p}: kind");
+        let k = crate::mac_meta::kind(&p);
+        eprintln!("finder check: {p}: kind {k:?}; media");
+        let m = crate::mac_meta::media(&p);
+        eprintln!("finder check: {p}: media {m:?}; quick look (own thread)");
+        let p2 = p.clone();
+        let t = std::thread::spawn(move || crate::mac_meta::quick_look(&p2, 256).map(|u| u.len())).join();
+        eprintln!("finder check: {p}: quick look {t:?}; icon");
+        let i = crate::win::icon_data_url_sized(&p, 256.0).map(|u| u.len());
+        eprintln!("finder check: {p}: icon {i:?}; details");
         let d = details(&p).map(|d| format!("{} {:?}x{:?} {:?}s", d.kind, d.width, d.height, d.secs));
-        let t = crate::mac_meta::thumbnail(&p, 256).map(|u| u.len()).unwrap_or(0);
-        crate::log(&format!("finder check: {p} → {d:?}, picture {t} bytes"));
+        eprintln!("finder check: {p}: done {d:?}");
     }
 }
 

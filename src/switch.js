@@ -125,6 +125,41 @@ function marked(text, q) {
   return out;
 }
 
+// ------------------------------------------------------------------ numbers
+
+// Every app gets a number the first time it shows up here (1, 2, 3… in the order you opened
+// them, then the pinned ones), and keeps it while it's open or pinned, whatever comes to the
+// front meanwhile. Press it while the switcher is open and you're there. A number frees up
+// when its app is gone, and the next new app takes the lowest free one. 0 is 10.
+const NUM_KEY = 'catkey.switch.numbers';
+const appKey = (it) => String(it.path || it.app || it.title || '').toLowerCase();
+function numbers(items) {
+  let map = {};
+  try { map = JSON.parse(localStorage.getItem(NUM_KEY) || '{}') || {}; } catch { map = {}; }
+  const here = new Set(items.map(appKey));
+  for (const k of Object.keys(map)) if (!here.has(k)) delete map[k];
+  const used = new Set(Object.values(map));
+  // The open ones first, the longest-open first (the list has the latest on top), then pinned.
+  const order = [...items.filter((it) => !it.closed).reverse(), ...items.filter((it) => it.closed)];
+  for (const it of order) {
+    const k = appKey(it);
+    if (!k || map[k]) continue;
+    let n = 1;
+    while (used.has(n)) n++;
+    if (n > 10) break;
+    map[k] = n;
+    used.add(n);
+  }
+  try { localStorage.setItem(NUM_KEY, JSON.stringify(map)); } catch { /* fine */ }
+  return map;
+}
+const numOf = (it) => S.nums?.[appKey(it)] || 0;
+const numText = (n) => (n === 10 ? '0' : String(n));
+function jumpNumber(n) {
+  const it = S.items.find((x) => numOf(x) === n);
+  if (it) jump(it);
+}
+
 // ------------------------------------------------------------------ drawing
 
 function render() {
@@ -133,6 +168,7 @@ function render() {
   $('#search-wrap').hidden = !keys;
   $('#title').textContent = isMac() ? 'Your apps' : 'Your windows';
   $('#acts').hidden = isMac();
+  S.nums = numbers(S.items);
   const shown = S.items.filter((it) => matches(it, S.q));
   S.shown = shown;
   $('#count').textContent = String(shown.filter((it) => !it.closed).length);
@@ -167,7 +203,7 @@ function render() {
     iconEl(it),
     h('span', { class: 'sw-tx' }, h('b', {}, marked(main, S.q)), sub ? h('small', {}, marked(sub, S.q)) : null),
     it.front ? h('span', { class: 'sw-badge', text: 'In front' }) : null,
-    keys && i < 9 && !S.q ? h('span', { class: 'sw-key', text: String(i + 1) }) : null,
+    numOf(it) ? h('span', { class: 'sw-key', title: `Press ${numText(numOf(it))} while this is open`, text: numText(numOf(it)) }) : null,
     h('span', { html: PAW, style: { display: 'contents' } }),
     !isMac() && !it.closed && !it.min ? tool('sw-min', MIN, `Minimise ${main}`, () => { row.classList.add('min'); invoke('switch_minimize', { id: it.id }); }) : null,
     !isMac() && it.path ? tool(`sw-pin${it.pinned ? ' on' : ''}`, PIN, it.pinned ? `Unpin ${plain(it.app)} from the taskbar` : `Pin ${plain(it.app)} to the taskbar`,
@@ -180,7 +216,7 @@ function render() {
   if (keys) {
     foot.append(h('kbd', { text: '↑' }), h('kbd', { text: '↓' }), ' pick ·', h('kbd', { text: 'Enter' }), ' jump ·', h('kbd', { text: 'Esc' }), ' close');
   } else {
-    foot.append(isMac() ? 'Click to bring it forward · move away to close' : 'Click to jump · minimise, pin or close on the right · move away to close');
+    foot.append(isMac() ? 'Click, or press its number · move away to close' : 'Click, or press its number · minimise, pin or close on the right · move away to close');
   }
 }
 
@@ -282,9 +318,9 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'Enter') {
     e.preventDefault();
     jump(S.shown[Math.max(0, S.sel)]);
-  } else if (/^[1-9]$/.test(e.key) && !S.q) {
+  } else if (/^[0-9]$/.test(e.key) && !S.q) {
     e.preventDefault();
-    jump(S.shown[Number(e.key) - 1]);
+    jumpNumber(e.key === '0' ? 10 : Number(e.key));
   } else if (e.key === 'Delete' && S.shown[S.sel]?.canClose && !S.q) {
     e.preventDefault();
     closeIt(S.shown[S.sel], list.querySelectorAll('.sw-row')[S.sel]);
@@ -297,6 +333,8 @@ listen('ck://switch-open', (e) => open(e.payload));
 listen('ck://switch-items', (e) => update(e.payload));
 listen('ck://switch-icons', (e) => addIcons(e.payload));
 listen('ck://switch-close', () => close());
+// A number key while the switcher is open under the pointer (Cat Key's keyboard hears it).
+listen('ck://switch-number', (e) => jumpNumber(Number(e.payload)));
 invoke('switch_state').then((p) => { if (p) { open(p); } });
 
 // Show the desktop, or Cat Finder, from the panel's header (Windows).

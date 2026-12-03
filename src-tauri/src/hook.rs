@@ -967,6 +967,15 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
                 }
             }
         }
+        // The app switcher open under the pointer: a number key goes to its app.
+        if !really_injected && crate::switcher::NUMBERS.load(Ordering::Relaxed) {
+            use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+            let held = |vk: i32| GetAsyncKeyState(vk) as u16 & 0x8000 != 0;
+            let mods = held(0x10) || held(0x11) || held(0x12) || held(0x5B) || held(0x5C);
+            if crate::switcher::number_key(ev.vk, ev.down, mods) {
+                return true;
+            }
+        }
         let held = if logging { held_now() } else { String::new() };
         let mut swallow = ctx.engine.handle(ev, &mut ctx.env);
         if !really_injected {

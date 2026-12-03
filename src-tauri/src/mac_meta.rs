@@ -167,6 +167,11 @@ pub fn recent(limit: usize) -> Vec<(String, f64, bool)> {
 /// A thumbnail of a file from Quick Look (a picture, a video's frame, a document's first
 /// page), `px` pixels across at most, as a PNG data URL. Falls back to the file's icon.
 pub fn thumbnail(path: &str, px: u32) -> Option<String> {
+    quick_look(path, px).or_else(|| crate::win::icon_data_url_sized(path, px as f64))
+}
+
+/// Quick Look's own picture of a file, or None.
+pub fn quick_look(path: &str, px: u32) -> Option<String> {
     type Make = unsafe extern "C" fn(CFTypeRef, CFTypeRef, Size, CFTypeRef) -> CFTypeRef;
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -199,5 +204,5 @@ pub fn thumbnail(path: &str, px: u32) -> Option<String> {
         CFRelease(img);
         out
     });
-    png.or_else(|| crate::win::icon_data_url_sized(path, px as f64))
+    png
 }
