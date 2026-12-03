@@ -1,7 +1,11 @@
-## Cat Key 2.13.5: the new paw pad and ring
+## Cat Key 2.13.6: Mac settings open again
 
-**⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it (one click: the window shows how it's going).
+**⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- Mac: **the settings pages open again** (App Switcher, Cat Island, Widgets and the rest). One row on the Cat Dock page (the keys that open Cat Start) tripped, and that stopped every settings page from opening. If a page ever trips again, it says so instead of leaving you stuck.
+
+### Also in 2.13.5
 **New**
 - **Coming soon**: the paw pad now has ten keys, each with a little screen showing what it opens (your apps, and CatGPT on its own key), and the cat-tail ring is a slim titanium band with the tail running round the outside, flush. New concept renders of both; the old desk-cat concept is gone (the paw pad takes its place).
 
@@ -10,8 +14,6 @@
 - **Updating takes one click.** The window now says how it's going (downloading, unpacking, opening the new version), and another click while it works just waits instead of failing and asking you to click again.
 - Mac: **macOS's permission questions come to the front**, also the one Cat Key asks when it opens after an update (or a recording's Screen Recording question), instead of hiding behind Cat Key's window. System Settings only opens when no question came up.
 - Mac: if an update can't put the new version in place, the Cat Key that opens tells you why (App Management), instead of nothing happening.
-
-**New**
 
 ### Also in 2.13.3
 **New**
