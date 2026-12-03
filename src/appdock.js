@@ -330,6 +330,8 @@ function openMenu(a, el) {
     menu.append(item('plus', 'Open a new window', () => invoke('appdock_new', { path: a.path }).catch(() => {})));
   }
   if (a.windows.length) menu.append(item('x', a.windows.length > 1 ? `Close ${a.windows.length} windows` : 'Close', () => invoke('appdock_close', { key: a.key })));
+  // The bar itself (not an app): what Windows' own taskbar offers there.
+  if (a.bar && tb()) menu.append(item('task', 'Task Manager', () => sysDo('taskmgr')), item('desk', 'Show the desktop', () => sysDo('desktop')));
   menu.append(h('hr'), item('gear', `${dockName()} settings`, () => invoke('appdock_open_settings')));
   placeMenu(el);
 }
@@ -347,7 +349,7 @@ document.addEventListener('pointerdown', (e) => {
   if (menu._opener && menu._opener.isConnected && menu._opener.contains(e.target)) return;
   closeMenu();
 });
-bar.addEventListener('contextmenu', (e) => { if (e.target === bar || e.target === appsEl || e.target.classList?.contains('track')) { e.preventDefault(); openMenu({ name: tb() ? 'Cat Taskbar' : 'Cat Dock', windows: [], path: '' }, bar); } });
+bar.addEventListener('contextmenu', (e) => { if (e.target === bar || e.target === appsEl || e.target.classList?.contains('track')) { e.preventDefault(); openMenu({ name: tb() ? 'Cat Taskbar' : 'Cat Dock', windows: [], path: '', bar: true }, bar); } });
 
 // ------------------------------------------------------------------ Start, the system icons and the clock (in the taskbar's place)
 

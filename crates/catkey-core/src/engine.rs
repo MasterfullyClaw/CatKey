@@ -176,6 +176,11 @@ impl Engine {
         self.enabled
     }
 
+    /// The rules in use (to start a fresh engine with them).
+    pub fn compiled(&self) -> Arc<Compiled> {
+        self.compiled.clone()
+    }
+
     pub fn is_recording(&self) -> bool {
         self.rec.is_some()
     }

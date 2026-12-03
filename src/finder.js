@@ -19,6 +19,8 @@ const S = {
   foldersFirst: (localStorage.getItem('finder.foldersFirst') ?? (MAC ? '0' : '1')) === '1',
   pins: (() => { try { return JSON.parse(localStorage.getItem('finder.pins')) || []; } catch { return []; } })(),
   hidden: localStorage.getItem('finder.hidden') === '1', q: '', cut: new Set(), places: [], thumbs: new Map(), icons: new Map(), renaming: null,
+  // Review: the pane on the right with what you pick, up close. Open unless you closed it.
+  review: localStorage.getItem('finder.review') !== '0', big: new Map(), facts: new Map(), rvKey: '',
 };
 const NATIVE = MAC ? 'Mac Finder' : 'File Explorer';
 const items = $('#items');
@@ -354,6 +356,7 @@ function renderSide() {
 }
 
 function status() {
+  renderReview();
   const n = S.shown.length;
   const sel = S.shown.filter((e) => S.sel.has(e.path));
   const bytes = sel.reduce((a, e) => a + (e.dir ? 0 : e.size), 0);
@@ -424,6 +427,135 @@ $('#c-sort').addEventListener('click', (e) => { const r = e.currentTarget.getBou
 $('#c-pin').addEventListener('click', () => { const pt = pinTarget(); if (pt) setPin(pt, !isPinned(pt)); });
 $('#c-path').addEventListener('click', () => copyPath());
 $('#c-native').addEventListener('click', nativeHere);
+
+// ------------------------------------------------------------------ Review
+
+const SPOT = { image: 'Pictures', video: 'Videos', audio: 'Sounds', pdf: 'PDFs', doc: 'Documents', sheet: 'Spreadsheets', slides: 'Slides', code: 'Code', archive: 'Archives', text: 'Text', font: 'Fonts', app: 'Apps', model: '3D models', folder: 'Folders', other: 'Other files' };
+const ONE = { image: 'picture', video: 'video', audio: 'sound', pdf: 'PDF', doc: 'document', sheet: 'spreadsheet', slides: 'slides', code: 'code file', archive: 'archive', text: 'text file', font: 'font', app: 'app', model: '3D model', folder: 'folder', other: 'file' };
+const plural = (n, k) => `${n} ${n === 1 ? ONE[k] : (SPOT[k] || 'files').toLowerCase()}`;
+const dur = (sec) => { const t = Math.round(sec); const hh = Math.floor(t / 3600), mm = Math.floor((t % 3600) / 60), ss = t % 60; return hh ? `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${mm}:${String(ss).padStart(2, '0')}`; };
+const day = (s) => (s ? new Date(s * 1000).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const folderOf = (p) => p.replace(/[\\/][^\\/]*$/, '') || p;
+
+function setReview(on) {
+  S.review = !!on;
+  localStorage.setItem('finder.review', S.review ? '1' : '0');
+  $('#app').classList.toggle('no-review', !S.review);
+  $('#c-review').setAttribute('aria-pressed', String(S.review));
+  S.rvKey = '';
+  renderReview();
+}
+$('#c-review').addEventListener('click', () => setReview(!S.review));
+$('#rv-x').addEventListener('click', () => setReview(false));
+$('#app').classList.toggle('no-review', !S.review);
+$('#c-review').setAttribute('aria-pressed', String(S.review));
+
+// The big preview: Windows' own thumbnail (pictures, videos, documents), else the cat icon.
+function bigArt(e, box) {
+  const k = kindOf(e);
+  const icon = () => { const b = h('span', { class: 'big' }); b.append(iconFor(e, false)); return b; };
+  if (e.dir || !['image', 'video', 'pdf', 'doc', 'slides', 'sheet', 'font', 'model'].includes(k)) { box.append(icon()); return; }
+  const got = S.big.get(e.path);
+  if (got) { box.classList.add('pic'); box.append(h('img', { class: 'pic', src: got, alt: '' })); return; }
+  box.append(icon());
+  if (got === null) return;
+  S.big.set(e.path, null);
+  invoke('finder_thumb', { path: e.path, size: 256 }).then((url) => {
+    if (!url) return;
+    S.big.set(e.path, url);
+    if (S.rvKey.startsWith(`1|${e.path}|`)) { S.rvKey = ''; renderReview(); }
+  }).catch(() => {});
+}
+
+// Details from the system (its kind of file, a picture's size, a video's length, what's in a
+// folder): asked once per thing and remembered while it doesn't change.
+function factsFor(e) {
+  const key = `${e.path}|${e.modified}|${e.size}`;
+  const got = S.facts.get(key);
+  if (got !== undefined) return got;
+  S.facts.set(key, null);
+  invoke('finder_details', { path: e.path }).then((d) => {
+    S.facts.set(key, d || false);
+    if (S.rvKey.includes(`|${e.path}|`)) { S.rvKey = ''; renderReview(); }
+  }).catch(() => S.facts.set(key, false));
+  return null;
+}
+
+function renderReview() {
+  if (!S.review) return;
+  const body = $('#rv-body');
+  const sel = selected();
+  const here = { name: baseName(S.path) || S.path, path: S.path, dir: true, size: 0, modified: 0, created: 0, ext: '' };
+  const subject = sel.length === 1 ? sel[0] : sel.length ? null : here;
+  const key = subject ? `1|${subject.path}|${subject.modified}|${subject.size}|${sel.length}|${S.shown.length}` : `n|${sel.map((x) => x.path).join('|')}`;
+  if (key === S.rvKey) return;
+  S.rvKey = key;
+  body.textContent = '';
+  const fact = (dt, dd, cls) => (dd == null || dd === '' ? null : [h('dt', { text: dt }), h('dd', { class: cls || null }, dd)]);
+  if (subject) {
+    const e = subject;
+    const k = kindOf(e);
+    const d = e === here ? null : factsFor(e);
+    const wait = h('span', { class: 'wait' });
+    const art = h('div', { class: 'rv-art' });
+    bigArt(e, art);
+    if (d && d.secs) art.append(h('span', { class: 'badge', text: dur(d.secs) }));
+    const kind = (d && d.kind) || typeName(e);
+    const sub = e === here
+      ? `Folder · ${S.entries.length} ${S.entries.length === 1 ? 'thing' : 'things'} in it`
+      : e.dir ? `Folder${d && d.items != null ? ` · ${d.items}${d.more ? '+' : ''} ${d.items === 1 ? 'thing' : 'things'} inside` : ''}`
+        : `${kind} · ${size(e.size)}`;
+    const dims = d && d.width && d.height ? `${d.width} × ${d.height}` : null;
+    const facts = h('dl', { class: 'rv-facts' },
+      fact('Kind', e === here ? 'Folder' : d ? kind : wait),
+      e.dir ? null : fact('Size', `${size(e.size)}${e.size >= 1024 ? ` (${e.size.toLocaleString()} bytes)` : ''}`),
+      fact(k === 'video' ? 'Resolution' : 'Dimensions', dims),
+      fact('Length', d && d.secs ? dur(d.secs) : null),
+      e.dir && e !== here ? fact('Inside', d ? (d.items != null ? `${d.items}${d.more ? '+' : ''} ${d.items === 1 ? 'thing' : 'things'}` : '') : wait) : null,
+      fact('Created', e === here ? null : (e.created || d?.created) ? when(e.created || d.created) : d ? '' : wait),
+      fact('Modified', e === here ? null : when(e.modified)),
+      fact('Opened', d && d.accessed ? when(d.accessed) : null),
+      d && (d.hidden || d.readOnly) ? fact('Marked', [d.hidden ? 'Hidden' : '', d.readOnly ? 'Read-only' : ''].filter(Boolean).join(' · ')) : null,
+      e === here && S.listing?.total ? fact('Free', `${size(S.listing.free)} of ${size(S.listing.total)}`) : null,
+      fact('Where', e === here ? e.path : folderOf(e.path), 'path'));
+    const acts = e === here
+      ? h('div', { class: 'rv-acts' },
+        h('button', { type: 'button', class: 'go', html: `${MI.out}<span>Open in ${NATIVE}</span>`, onclick: () => openNative(S.path, false) }),
+        h('button', { type: 'button', html: `${MI.path}<span>Copy path</span>`, onclick: () => copyPath([S.path]) }))
+      : h('div', { class: 'rv-acts' },
+        h('button', { type: 'button', class: 'go', html: `${MI.open}<span>Open</span>`, onclick: () => openEntry(e) }),
+        h('button', { type: 'button', html: `${MI.path}<span>Copy path</span>`, onclick: () => copyPath([e.path]) }),
+        h('button', { type: 'button', html: `${MI.out}<span>Show in ${NATIVE}</span>`, onclick: () => openNative(e.path, true) }));
+    body.append(art, h('div', { class: 'rv-name', text: e.name }), h('div', { class: 'rv-sub', text: sub }), facts, acts);
+    return;
+  }
+  // Several picked: how many, what kinds, how big, and when.
+  const art = h('div', { class: 'rv-art stack' });
+  for (const e of sel.slice(0, 3)) {
+    const card = h('span', { class: 'card' });
+    const t = S.big.get(e.path) || S.thumbs.get(e.path);
+    if (t) card.append(h('img', { src: t, alt: '' })); else card.append(iconFor(e, false));
+    art.append(card);
+  }
+  const count = {};
+  for (const e of sel) { const k = kindOf(e); count[k] = (count[k] || 0) + 1; }
+  const kinds = Object.entries(count).sort((a, b) => b[1] - a[1]);
+  const files = sel.filter((e) => !e.dir);
+  const bytes = files.reduce((a, e) => a + e.size, 0);
+  const times = sel.map((e) => e.modified).filter(Boolean).sort((a, b) => a - b);
+  const span = times.length ? (day(times[0]) === day(times[times.length - 1]) ? day(times[0]) : `${day(times[0])} – ${day(times[times.length - 1])}`) : '';
+  body.append(art,
+    h('div', { class: 'rv-name', text: `${sel.length} things picked` }),
+    h('div', { class: 'rv-sub', text: kinds.map(([k, n]) => plural(n, k)).join(' · ') }),
+    h('div', { class: 'rv-kinds' }, ...kinds.map(([k, n]) => h('span', {}, h('i', { style: { background: k === 'folder' ? 'var(--ac)' : TONE[k] || TONE.other } }), `${SPOT[k] || 'Files'} ${n}`))),
+    h('dl', { class: 'rv-facts' },
+      fact('Size', files.length ? `${size(bytes)}${sel.length > files.length ? ' (folders not counted)' : ''}` : null),
+      fact('Modified', span),
+      fact('Where', folderOf(sel[0].path), 'path')),
+    h('div', { class: 'rv-acts' },
+      h('button', { type: 'button', html: `${MI.path}<span>Copy the paths</span>`, onclick: () => copyPath(sel.map((x) => x.path)) }),
+      h('button', { type: 'button', html: `${MI.out}<span>Show in ${NATIVE}</span>`, onclick: () => openNative(sel[0].path, true) })));
+}
 
 // ------------------------------------------------------------------ choosing
 
@@ -693,6 +825,7 @@ document.addEventListener('keydown', (e) => {
   if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#find').focus(); return; }
   if (mod && e.key.toLowerCase() === 'l') { e.preventDefault(); editPath(); return; }
   if (typing) return;
+  if (e.altKey && !mod && e.key.toLowerCase() === 'p') { e.preventDefault(); setReview(!S.review); return; }
   if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); backward(); return; }
   if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); forward(); return; }
   if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); upward(); return; }

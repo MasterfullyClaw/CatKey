@@ -677,7 +677,20 @@ fn place_bow() {
             set_rect(&w, *rect);
             let _ = w.emit("ck://bow", *edge);
             show(&w, false);
+            if !same {
+                crate::log(&format!("switcher: the {label} paw at {} ({:.0},{:.0} {:.0}x{:.0})", wanted[i].2, rect.x, rect.y, rect.w, rect.h));
+            }
         } else {
+            // Out where it should be? (Something moved it, or Windows put it back somewhere else
+            // after the screen changed: then it's set right again.)
+            #[cfg(windows)]
+            if let (Ok(p), Ok(sz)) = (w.outer_position(), w.outer_size()) {
+                let off = (p.x as f64 - rect.x).abs() > 2.0 || (p.y as f64 - rect.y).abs() > 2.0 || (sz.width as f64 - rect.w).abs() > 2.0 || (sz.height as f64 - rect.h).abs() > 2.0;
+                if off {
+                    crate::log(&format!("switcher: the {label} paw had moved to {},{} {}x{}; putting it back", p.x, p.y, sz.width, sz.height));
+                    set_rect(&w, *rect);
+                }
+            }
             keep_bow_alive(&w, &label);
         }
     }

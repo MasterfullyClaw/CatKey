@@ -404,8 +404,12 @@ pub async fn open_system_page(page: String) -> Result<(), String> {
         "accessibility" => win::launch("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility", ""),
         #[cfg(target_os = "macos")]
         "input-monitoring" => win::launch("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent", ""),
+        #[cfg(target_os = "macos")]
+        "microphone" => win::launch("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone", ""),
         #[cfg(not(target_os = "macos"))]
         "startup" => win::launch("ms-settings:startupapps", ""),
+        #[cfg(not(target_os = "macos"))]
+        "microphone" => win::launch("ms-settings:privacy-microphone", ""),
         "powertoys" => {
             let path = win::find_process_path("PowerToys.exe")
                 .or_else(|| {

@@ -1,14 +1,11 @@
-// The live wallpaper: Cat Key's own scenes (with your cat in them), one of our paintings (or
-// the one of the cat you picked, when it follows your cat), or a video or picture of yours. A picture comes to life (scenes/life.js): a slow drift, its lights breathing, rain
+// The live wallpaper: one of our paintings (or the one of your cat, when it follows your
+// cat), or a video or picture of yours. A picture comes to life (scenes/life.js): a slow drift, its lights breathing, rain
 // over it and a little grain. Rust puts this window behind the desktop icons and says when
 // to pause.
-
-import { catColours } from './scenes/kit.js';
 
 const T = window.__TAURI__;
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__wallMock?.(cmd, args) ?? null));
 const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : null);
-export const SCENES = ['moonroof', 'fireflies', 'alley'];
 // Our paintings (assets/art). The meme cats each have their own; the others get the crew.
 export const ART = ['moon', 'crew', 'squad', 'memes', 'sonbol', 'khalid', 'khidir', 'yaqub', 'ismail', 'usman', 'jasmine', 'mochi', 'teary', 'wawa'];
 const CAT_ART = ART.slice(4);
@@ -31,13 +28,15 @@ async function show() {
   const s = S.settings;
   if (!s) return;
   const u = look();
-  const follows = s.source === 'art:cat';
-  const key = `${s.source}|${s.quality}|${s.rain}|${s.life}|${s.grain}|${follows ? catArt(u.id) : JSON.stringify(catColours(u))}`;
+  // The old 3D scenes are gone: one that was picked becomes the painting that follows your cat.
+  let [kind, name] = String(s.source || 'art:cat').split(/:(.*)/s);
+  if (!name || (kind !== 'file' && kind !== 'art')) { kind = 'art'; name = 'cat'; }
+  const follows = kind === 'art' && name === 'cat';
+  const key = `${kind}:${name}|${s.quality}|${s.rain}|${s.life}|${s.grain}|${follows ? catArt(u.id) : ''}`;
   if (key === S.key) return;
   S.key = key;
   clear();
-  const [kind, name] = String(s.source || 'scene:moonroof').split(/:(.*)/s);
-  if ((kind === 'file' || kind === 'art') && name) {
+  {
     const url = kind === 'art'
       ? `assets/art/${name === 'cat' ? catArt(u.id) : ART.includes(name) ? name : 'crew'}.webp`
       : `http://ckwall.localhost/${encodeURIComponent(name)}`;
@@ -68,19 +67,6 @@ async function show() {
     } else {
       still(url);
     }
-    return;
-  }
-  const id = SCENES.includes(name) ? name : 'moonroof';
-  const canvas = document.createElement('canvas');
-  canvas.className = 'fade';
-  document.body.append(canvas);
-  try {
-    const mod = await import(`./scenes/${id}.js`);
-    if (S.key !== key) return;
-    S.live = mod.start(canvas, { quality: s.quality, rain: s.rain !== false, colours: catColours(u) });
-    if (S.paused) S.live.pause();
-  } catch (e) {
-    console.error('wallpaper scene', e);
   }
 }
 

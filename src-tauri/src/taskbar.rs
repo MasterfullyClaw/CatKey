@@ -40,11 +40,19 @@ pub fn apply(replace: bool, room: Option<(String, i32)>, bar: isize) {
         }
         return;
     }
-    *ROOM.lock().unwrap() = room;
-    if bar != 0 {
-        BAR.store(bar, Ordering::SeqCst);
+    // Only a new room (or a new bar window) is worth telling Windows about: each time it's
+    // told, every window on the screen hears the work area changed and redraws.
+    let mut changed = {
+        let mut r = ROOM.lock().unwrap();
+        let c = *r != room;
+        *r = room;
+        c
+    };
+    if bar != 0 && BAR.swap(bar, Ordering::SeqCst) != bar {
+        changed = true;
     }
     if !ON.swap(true, Ordering::SeqCst) {
+        changed = true;
         #[cfg(windows)]
         let was = unsafe { imp::autohide_now() };
         #[cfg(not(windows))]
@@ -55,8 +63,10 @@ pub fn apply(replace: bool, room: Option<(String, i32)>, bar: isize) {
     #[cfg(windows)]
     unsafe {
         imp::ensure_autohide();
-        imp::sync_bar(true);
+        imp::sync_bar(changed);
     }
+    #[cfg(not(windows))]
+    let _ = changed;
     crate::systray::start();
     tick();
 }

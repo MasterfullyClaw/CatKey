@@ -903,6 +903,11 @@ fn record_start() -> Result<(), String> {
     if let Some(why) = &job.mic_note {
         notify_as("warn", why);
     }
+    if job.mic_blocked {
+        if let Some(a) = app() {
+            crate::permit::show(&a, "mic");
+        }
+    }
     let item = Item {
         id: new_id(),
         kind: "rec".into(),
@@ -950,6 +955,12 @@ fn mb(b: u64) -> String {
     }
 }
 
+/// A recording is running.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn recording_now() -> bool {
+    RECORDING.lock().map(|r| r.is_some()).unwrap_or(false)
+}
+
 /// What the recording's controls show.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -957,10 +968,10 @@ pub struct RecState {
     on: bool,
     /// When it started (ms since 1970).
     started: u64,
+    /// The microphone is on in the recording.
     mic: bool,
-    muted: bool,
-    /// Muting works part way through (Windows; a Mac records the microphone throughout).
-    can_mute: bool,
+    /// It can be switched on and off part way (Windows; a Mac sets it for the whole recording).
+    can_mic: bool,
     /// "split", "left" or "right": where the controls sit beside the island.
     spot: String,
     /// How wide the island is drawn (CSS pixels; 0: no island on this screen).
@@ -982,9 +993,8 @@ fn rec_state() -> RecState {
     RecState {
         on: rec.is_some(),
         started: rec.as_ref().map(|r| now_ms().saturating_sub(r.started.elapsed().as_millis() as u64)).unwrap_or(0),
-        mic: rec.as_ref().map(|r| r.job.mic).unwrap_or(false),
-        muted: rec.as_ref().map(|r| r.job.muted()).unwrap_or(false),
-        can_mute: cfg!(windows),
+        mic: rec.as_ref().map(|r| r.job.mic_on()).unwrap_or(false),
+        can_mic: rec.as_ref().map(|r| r.job.can_switch_mic()).unwrap_or(false),
         spot,
         island,
         style,
@@ -1036,6 +1046,10 @@ fn pill_raise() {
 fn pill(on: bool) {
     let Some(a) = app() else { return };
     if !on {
+        // Finished: the controls stop their clock and the microphone's level before going.
+        if let Some(w) = a.get_webview_window("rec") {
+            let _ = w.emit("ck://rec", rec_state());
+        }
         hide_window("rec");
         return;
     }
@@ -1149,13 +1163,62 @@ pub fn catgpt_rec_state() -> RecState {
     rec_state()
 }
 
-/// Silence the microphone for a while, or let it back in.
-#[tauri::command]
-pub fn catgpt_rec_mute(muted: bool) {
-    if let Some(r) = RECORDING.lock().unwrap().as_ref() {
-        r.job.set_muted(muted);
+/// The microphone button beside the island: on or off, part way through a recording (and
+/// from then on, for the next ones too). If the system keeps the microphone away, a small
+/// window shows the way to let it in. Returns whether it's on now.
+#[tauri::command(async)]
+pub fn catgpt_rec_mic(app: AppHandle, on: bool) -> Result<bool, String> {
+    let result = {
+        let rec = RECORDING.lock().unwrap();
+        match rec.as_ref() {
+            Some(r) => Some((r.job.set_mic(on), r.job.can_switch_mic())),
+            None => None,
+        }
+    };
+    let mut remember = true;
+    let out = match result {
+        Some((Ok(()), _)) => Ok(on),
+        Some((Err(e), switchable)) => {
+            if e.blocked {
+                crate::permit::show(&app, "mic");
+            } else {
+                notify_as("warn", &e.text);
+            }
+            crate::log(&format!("recording: microphone {}: {}", if on { "on" } else { "off" }, e.text));
+            // A Mac can't add it part way: it's still the choice for the next recording.
+            remember = !e.blocked && !switchable;
+            Err(e.text)
+        }
+        None => {
+            if on {
+                if let Some(why) = crate::cg::mic_privacy_blocked() {
+                    crate::permit::show(&app, "mic");
+                    return Err(why);
+                }
+            }
+            Ok(on)
+        }
+    };
+    // Remember it for the next recording, unless the system said no.
+    if remember {
+        let state = app.state::<crate::app::AppState>();
+        let cfg = state.config.lock().map_err(|e| e.to_string())?.clone();
+        if cfg.settings.rec.mic != on {
+            let mut cfg = cfg;
+            cfg.settings.rec.mic = on;
+            if let Ok(cfg) = crate::app::apply_config(&app, cfg) {
+                let _ = app.emit("ck://settings", &cfg.settings);
+            }
+        }
     }
     pill_update();
+    out
+}
+
+/// How loud the microphone is right now, 0–100 (for the level beside the island).
+#[tauri::command]
+pub fn catgpt_rec_level() -> u8 {
+    RECORDING.lock().unwrap().as_ref().map(|r| r.job.level()).unwrap_or(0)
 }
 
 /// Recording settings from the island or Cat Key: the microphone, where the controls sit.
@@ -1164,7 +1227,23 @@ pub fn catgpt_rec_set(app: AppHandle, mic: Option<bool>, spot: Option<String>) -
     let state = app.state::<crate::app::AppState>();
     let mut cfg = state.config.lock().map_err(|e| e.to_string())?.clone();
     if let Some(m) = mic {
+        // Switched on while the system keeps the microphone away: show the way to let it in.
+        if m && !cfg.settings.rec.mic {
+            if crate::cg::mic_privacy_blocked().is_some() {
+                crate::permit::show(&app, "mic");
+            }
+        }
         cfg.settings.rec.mic = m;
+        // Recording now: the microphone comes in (or goes) straight away.
+        if let Some(r) = RECORDING.lock().unwrap().as_ref() {
+            if r.job.can_switch_mic() {
+                if let Err(e) = r.job.set_mic(m) {
+                    if e.blocked {
+                        crate::permit::show(&app, "mic");
+                    }
+                }
+            }
+        }
     }
     if let Some(s) = spot.filter(|s| ["split", "left", "right"].contains(&s.as_str())) {
         cfg.settings.rec.spot = s;
@@ -1619,7 +1698,7 @@ fn ci_clicks() {
     // Each page says whether it can still reach the app, and whether a picture still loads.
     let pulse = |tag: &str| {
         for label in ["main", "appdock"] {
-            page(label, &format!("(() => {{ const I = window.__TAURI__.core.invoke; I('page_log', {{ msg: 'clicks: {tag}: this page reaches the app' }}); const im = new Image(); im.onload = () => I('page_log', {{ msg: 'clicks: {tag}: a picture loaded' }}); im.onerror = () => I('page_log', {{ msg: 'clicks: {tag}: a picture did NOT load' }}); im.src = 'assets/wall/moonroof.jpg?' + Date.now(); }})()"));
+            page(label, &format!("(() => {{ const I = window.__TAURI__.core.invoke; I('page_log', {{ msg: 'clicks: {tag}: this page reaches the app' }}); const im = new Image(); im.onload = () => I('page_log', {{ msg: 'clicks: {tag}: a picture loaded' }}); im.onerror = () => I('page_log', {{ msg: 'clicks: {tag}: a picture did NOT load' }}); im.src = 'assets/art/thumbs/crew.webp?' + Date.now(); }})()"));
         }
     };
     pulse("before");

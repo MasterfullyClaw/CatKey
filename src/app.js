@@ -529,7 +529,7 @@ const SETTINGS_NAV = [
   ['island', 'Cat Island', 'island', 'A little black notch with cat ears, hanging from the top of your screen: what’s playing, ambience, your shelf, what you copied, the focus timer and how hard your computer works.'],
   ['appdock', 'Cat Taskbar', 'dockbar', 'In the Windows taskbar’s place: Start (a cat’s eye), your apps with a cat’s ears and tail, then the network, sound, battery and clock. Slide along it and the icons rise in a wave.'],
   ['widgets', 'Widgets', 'widgets', 'On your desktop: the date and time in big letters, a calendar, how hard your computer works, the focus timer and a to-do list. Drag them anywhere.'],
-  ['wallpaper', 'Live wallpaper', 'image', 'A living wallpaper behind your desktop icons: Cat Key’s own scenes with your cat (3D, or drawn anime style), our paintings of the meme cats (one can follow your cat), any picture brought to life with rain, glow and grain, or any video you like (Lively’s 4K cat videos, say).'],
+  ['wallpaper', 'Live wallpaper', 'image', 'A living wallpaper behind your desktop icons: our paintings of the meme cats (one follows your cat), any picture brought to life with rain, glow and grain, or any video you like (Lively’s 4K cat videos, say).'],
   ['ambience', 'Ambience', 'waves', 'Sounds to work to: the purr, rain, a storm, a fire, wind, waves and a summer night. Mix as many as you like.'],
   ['switcher', 'App Switcher', 'paw', 'Rest the pointer in a corner, or on the paw, and your open windows show up.'],
   ['pointer', 'Pointer & Paws', 'select', 'Animated pointers, and the paw prints where you click, right-click and scroll.'],
@@ -575,25 +575,75 @@ function renderSide() {
         h('span', { class: 'switch', 'aria-checked': String(on) }, h('span', { class: 'knob' }))),
       h('button', { class: 'side-mini', type: 'button', title: 'What sleeps with the cat', 'aria-label': 'What sleeps with the cat', html: icon('more'), onclick: (e) => sleepMenu(e.currentTarget) })),
     h('div', { class: 'side-row' },
-      h('button', { class: `side-mini wide${silent ? ' on' : ''}`, type: 'button', 'aria-pressed': String(silent),
-        title: silent ? 'Cat Key is silent: press for its sounds again' : 'Silence the cat’s sounds (clicks, switching, the cat’s voice, the keyboard). Ambience keeps playing.',
-        html: `${icon(silent ? 'mute' : 'sound')}<span>${silent ? 'Silent' : 'Sounds'}</span>`, onclick: () => commitSettings({ sounds: silent }) }),
-      h('button', { class: 'side-mini wide quit', type: 'button', title: 'Quit Cat Key: everything stops until you open it again', html: `${icon('power')}<span>Quit</span>`, onclick: quitApp })));
+      h('button', { class: 'side-mini wide quit', type: 'button', title: 'Quit Cat Key: everything stops until you open it again', html: `${icon('power')}<span>Quit Cat Key</span>`, onclick: quitApp })));
   if (hadFocus) { const f = $('#side-find'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+  renderTitleBits(silent);
 }
 
-/** Support, pinned at the top of the sidebar: rest on it for the ways to support Cat Key;
- *  click it for the Support page (and who makes it). */
+/** The title bar's own buttons beside the purr: Support, and Cat Key's sounds (Silent). */
+function renderTitleBits(silent = S.config.settings.sounds === false) {
+  const sb = $('#btn-silent');
+  if (sb) {
+    sb.innerHTML = `${icon(silent ? 'mute' : 'sound')}<span>${silent ? 'Silent' : 'Sounds'}</span>`;
+    sb.classList.toggle('on', silent);
+    sb.setAttribute('aria-pressed', String(silent));
+    sb.title = silent ? 'Cat Key is silent: press for its sounds again' : 'Silence Cat Key’s own sounds (clicks, switching, the cat’s voice, the cat keyboard). The purr and ambience keep playing.';
+    sb.onclick = () => commitSettings({ sounds: silent });
+  }
+  const sp = $('#btn-support');
+  if (sp && !sp.dataset.ready) {
+    sp.dataset.ready = '1';
+    sp.innerHTML = `${icon('heart')}<span>Support</span>`;
+    sp.onclick = () => { supHide(true); FIND = ''; setView('support'); };
+    supHover(sp, 'below');
+  }
+  sp?.setAttribute('aria-pressed', String(S.view === 'support'));
+}
+
+/** Support, pinned at the top of the sidebar (and in the title bar): rest on it for the ways
+ *  to support Cat Key; click it for the Support page (and who makes it). */
 function supportPin() {
-  const pop = h('div', { class: 'sup-pop', role: 'menu' },
+  const pin = h('button', { class: 'sup-pin', type: 'button', 'aria-current': S.view === 'support' ? 'page' : null, title: 'Support Cat Key', onclick: () => { supHide(true); FIND = ''; setView('support'); } },
+    h('span', { class: 'ic', html: icon('heart') }), h('span', { text: 'Support' }), h('span', { class: 'by', text: `by ${AUTHOR.name}` }));
+  supHover(pin, 'side');
+  return h('div', { class: 'side-sup' }, pin);
+}
+
+// The ways to support Cat Key, shown beside whichever Support button the pointer rests on. It
+// lives on the page itself (not inside the sidebar), so nothing clips it or makes the sidebar scroll.
+const SUP = { pop: null, t: 0, at: null };
+function supPop() {
+  if (SUP.pop?.isConnected) return SUP.pop;
+  SUP.pop = h('div', { class: 'sup-pop', role: 'menu', onpointerenter: () => clearTimeout(SUP.t), onpointerleave: () => supHide() },
     h('b', { text: 'Support Cat Key' }),
     h('span', { class: 'hint', text: 'Free and open source. If it saves you time, buy the cat a coffee:' }),
-    ...SUPPORT_WAYS.map((w) => h('button', { class: 'sup-way', type: 'button', role: 'menuitem', onclick: (e) => { e.stopPropagation(); invoke('open_link', { url: w.url }).catch((err) => toast(String(err), { kind: 'warn' })); } },
+    ...SUPPORT_WAYS.map((w) => h('button', { class: 'sup-way', type: 'button', role: 'menuitem', onclick: (e) => { e.stopPropagation(); supHide(true); invoke('open_link', { url: w.url }).catch((err) => toast(String(err), { kind: 'warn' })); } },
       h('span', { class: 'ic', html: icon(w.icon) }), h('span', { class: 'txt' }, h('b', { text: w.title }), h('span', { text: w.sub })))));
-  return h('div', { class: 'side-sup' },
-    h('button', { class: 'sup-pin', type: 'button', 'aria-current': S.view === 'support' ? 'page' : null, title: 'Support Cat Key', onclick: () => { FIND = ''; setView('support'); } },
-      h('span', { class: 'ic', html: icon('heart') }), h('span', { text: 'Support' }), h('span', { class: 'by', text: `by ${AUTHOR.name}` })),
-    pop);
+  layer().append(SUP.pop);
+  return SUP.pop;
+}
+function supShow(anchor, where) {
+  clearTimeout(SUP.t);
+  const pop = supPop();
+  SUP.at = anchor;
+  const r = anchor.getBoundingClientRect();
+  const w = pop.offsetWidth || 250;
+  const left = where === 'side' ? r.left : Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(r.bottom + 6)}px`;
+  pop.classList.add('show');
+  anchor.closest('.side-sup')?.classList.add('hot');
+}
+function supHide(now) {
+  clearTimeout(SUP.t);
+  const go = () => { SUP.pop?.classList.remove('show'); document.querySelectorAll('.side-sup.hot').forEach((e) => e.classList.remove('hot')); };
+  if (now) go(); else SUP.t = setTimeout(go, 220);
+}
+function supHover(el, where) {
+  el.addEventListener('pointerenter', () => supShow(el, where));
+  el.addEventListener('pointerleave', () => supHide());
+  el.addEventListener('focus', () => supShow(el, where));
+  el.addEventListener('blur', () => setTimeout(() => { if (!SUP.pop?.contains(document.activeElement)) supHide(); }, 0));
 }
 
 const SLEEP_PARTS = [
@@ -748,9 +798,10 @@ function renderCatStrip() {
   if (!el || typeof allCats !== 'function') return;
   const me = myCat();
   const key = allCats().map((c) => `${c.id}:${JSON.stringify(myLook(c).gear || [])}`).join(',');
-  if (key === STRIP.key && el.childElementCount) {
+  if (key === STRIP.key && el.querySelector('.cs-row')) {
     for (const b of el.querySelectorAll('[data-cat]')) { const on = b.dataset.cat === me.id; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
     el.querySelector('.cs-cat.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    renderCatSync(el);
     return;
   }
   STRIP.key = key;
@@ -765,7 +816,31 @@ function renderCatStrip() {
   row.append(h('button', { class: 'cs-more', type: 'button', html: `${icon('wand')}<span>Make your own</span>`, onclick: () => { W.editor = true; setView('warrior'); setTimeout(() => $('#wr-cats')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300); } }));
   row.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); row.scrollLeft += e.deltaY; } }, { passive: false });
   el.append(row);
+  renderCatSync(el);
   requestAnimationFrame(() => row.querySelector('.cs-cat.on')?.scrollIntoView({ block: 'nearest', inline: 'center' }));
+}
+
+/** Beside the cats: "Sync wallpaper". On, your cat's painting is the wallpaper and changes
+ *  with your cat; off, the wallpaper stays as it is when you change cats. (Windows only.) */
+function renderCatSync(el) {
+  if (PLAT() === 'mac') return;
+  let b = el.querySelector('.cs-sync');
+  if (!b) {
+    b = h('button', { class: 'cs-sync', type: 'button', role: 'switch', onclick: () => {
+      if (wallSynced()) {
+        setWall({ source: `art:${catArtId()}` }).then(() => toast('The wallpaper stays as it is when you change cats.'));
+      } else {
+        setWall({ on: true, source: 'art:cat' }).then(() => toast(`${catTitle(myCat())}’s painting is your wallpaper now. Change cats and it changes too.`));
+      }
+    } });
+    el.append(b);
+  }
+  const on = wallSynced();
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-checked', String(on));
+  b.title = on ? 'Your cat’s painting is the wallpaper, and changes when you change cats. Press to keep the wallpaper as it is.' : 'Make your cat’s painting the wallpaper, changing with your cat';
+  b.innerHTML = `${icon('image')}<span>Sync wallpaper</span><span class="switch small" aria-hidden="true"><span class="knob"></span></span>`;
+  b.querySelector('.switch').setAttribute('aria-checked', String(on));
 }
 
 function catQuickPicker(anchor) {
@@ -1495,7 +1570,7 @@ function wire() {
     const { phase, shortcut } = e.payload || {};
     if (!REC) return;
     const target = REC;
-    if (phase === 'update') target.onUpdate?.(shortcut);
+    if (phase === 'update') { domRecStop(); target.onUpdate?.(shortcut); } // the engine hears the keys: it records
     else if (phase === 'done') { domRecStop(); REC = null; target.onDone?.(shortcut); }
     else if (phase === 'cancel') { if (DOMREC) return; REC = null; target.onCancel?.(); toast('Stopped listening. Nothing was pressed.', { kind: 'warn' }); }
   });
@@ -1536,15 +1611,15 @@ function wire() {
 async function startRecording(target) {
   await stopRecording();
   REC = target;
-  // The keyboard engine records keys anywhere. When it can't hear them (a Mac before
-  // Accessibility is allowed), this window listens to its own keys meanwhile.
-  if (S.status?.engineRunning === false || (PLAT() === 'mac' && S.status?.keyboardAllowed === false)) domRecStart();
+  // The keyboard engine records keys anywhere, and keeps them from reaching anything else
+  // while it does. This window listens to its own keys too, so recording still works if the
+  // engine can't hear the keyboard right now (Windows stopped calling it, or a Mac before
+  // Accessibility is allowed): whichever hears the shortcut first fills it in.
+  domRecStart({ alone: S.status?.engineRunning === false || (PLAT() === 'mac' && S.status?.keyboardAllowed === false) });
   try {
     await invoke('start_recording');
   } catch (err) {
-    domRecStop();
-    REC = null;
-    toast(String(err), { kind: 'err' });
+    if (!DOMREC) { REC = null; toast(String(err), { kind: 'err' }); }
   }
 }
 async function stopRecording() {
@@ -1599,7 +1674,7 @@ function domRecStop() {
   clearTimeout(DOMREC.timer);
   DOMREC = null;
 }
-function domRecStart() {
+function domRecStart({ alone = true } = {}) {
   domRecStop();
   const held = {}; // Win/Ctrl/Alt/Shift -> 'L' | 'R'
   let lastMod = '';
@@ -1637,13 +1712,14 @@ function domRecStart() {
     e.preventDefault();
     e.stopPropagation();
     const m = /^(L|R)(Win|Ctrl|Alt|Shift)$/.exec(domKeyName(e.code));
-    if (!m) return;
+    if (!m || !held[m[2]]) return; // a key held from before recording started
     delete held[m[2]];
     if (!Object.keys(held).length) end((t) => t.onDone?.(presses === 1 ? lastMod : null));
   };
   window.addEventListener('keydown', down, true);
   window.addEventListener('keyup', up, true);
-  DOMREC = { down, up, timer: setTimeout(() => end((t) => { t.onCancel?.(); toast('Stopped listening. Nothing was pressed.', { kind: 'warn' }); }), 10000) };
+  // On its own (the engine can't listen at all), stop after a while like the engine would.
+  DOMREC = { down, up, timer: alone ? setTimeout(() => end((t) => { t.onCancel?.(); toast('Stopped listening. Nothing was pressed.', { kind: 'warn' }); }), 10000) : 0 };
 }
 
 // ------------------------------------------------------------------ editor
@@ -1790,12 +1866,20 @@ function recorderEl(kind) {
   return btn;
 }
 
+/** Said wherever keys are recorded: when Cat Key listens, and what it never does. */
+function recPrivacyEl(listening) {
+  return h('div', { class: `rec-privacy${listening ? ' on' : ''}`, html: `${icon('lock')}<span>${listening
+    ? 'Listening only until you let go. Nothing you type is saved or sent anywhere.'
+    : 'Cat Key only records keys while this box is listening. It never saves or sends what you type.'}</span>` });
+}
+
 function renderRecorderSection(kind) {
   if (!E) return;
   const box = kind === 'trigger' ? $('#ed-trigger') : $('#ed-keys');
   if (!box) return;
   box.textContent = '';
   box.append(recorderEl(kind));
+  if (kind === 'trigger' || E.rec === kind) box.append(recPrivacyEl(E.rec === kind));
   box.append(h('div', { class: 'row-between' },
     h('span', { class: 'hint', text: kind === 'trigger' ? (PLAT() === 'mac' ? 'macOS keeps ⌘ Tab for itself.' : 'Windows keeps Win + L and Ctrl + Alt + Del for itself.') : (PLAT() === 'mac' ? 'What your apps will see instead.' : 'What Windows will see instead.') }),
     h('button', { class: 'link', type: 'button', 'aria-expanded': String(E.manual[kind]), text: E.manual[kind] ? 'Hide fine-tuning' : 'Fine-tune by hand',
@@ -2773,12 +2857,7 @@ function widgetsSection() {
         h('button', { class: 'acc-sw', type: 'button', role: 'radio', 'aria-checked': String(w.color === v), title: t, style: { '--c': c }, onclick: () => setWidgets({ color: v }) })))));
 }
 
-// ---- Live wallpaper (Windows)
-const WALL_SCENES = [
-  ['moonroof', 'Moon roof', 'Your cat on a rooftop under a big moon, the city glowing below.', 'linear-gradient(160deg,#0b1430,#1d2340 55%,#3a2a3a)'],
-  ['fireflies', 'Firefly glade', 'Your cat asleep on a mossy rock, fireflies drifting in the moonlight.', 'linear-gradient(160deg,#03100c,#0d2a22 55%,#2f4a2a)'],
-  ['alley', 'Rainy alley', 'Drawn, anime style: your cat on a step under an awning, watching the rain fall down a lit-up alley.', 'linear-gradient(160deg,#0b1020,#1d2a4a 55%,#3a1a2a)'],
-];
+// ---- Live wallpaper (Windows): our paintings (one follows your cat), or your own videos and pictures
 // Our paintings, for the wallpaper (assets/art). The meme cats each have their own.
 const WALL_ART = [
   ['moon', 'Rooftop moon', 'A caped cat on a roof, the city and the rain below.'],
@@ -2799,7 +2878,10 @@ const WALL_ART = [
 const artTitle = (id) => WALL_ART.find(([k]) => k === id)?.[1] || (() => { const c = CATS.find((k) => k.id === id); return c ? catTitle(c) : id; })();
 const catArtId = () => (WALL_ART.slice(4).some(([k]) => k === myCat().id) ? myCat().id : 'crew');
 const WALL = { files: null, busy: '' };
-const wallNow = () => ({ on: false, source: 'scene:moonroof', quality: 'auto', pauseCovered: true, rain: true, life: true, grain: true, ...(S.config.settings.wallpaper || {}) });
+// The 3D scenes are gone (they kept the graphics card busy): a wallpaper that was one follows your cat now.
+const wallNow = () => { const w = { on: false, source: 'art:cat', quality: 'auto', pauseCovered: true, rain: true, life: true, grain: true, ...(S.config.settings.wallpaper || {}) }; if (/^scene:/.test(w.source)) w.source = 'art:cat'; return w; };
+/** Your cat's painting is the wallpaper, and it changes when you change cats. */
+const wallSynced = () => { const w = wallNow(); return w.on && w.source === 'art:cat'; };
 const setWall = (p) => commitSettings({ wallpaper: { ...wallNow(), ...p } });
 async function wallFiles(force) {
   if (WALL.files && !force) return WALL.files;
@@ -2840,7 +2922,7 @@ function wallpaperSection() {
     h('span', { class: 'wall-thumb' }, h('img', { src: img, alt: '' })), h('b', { text: title }), h('span', { class: 'hint', text: sub }));
   const mine = (WALL.files || []).map((f) => h('div', { class: `wall-file${w.source === `file:${f.name}` ? ' on' : ''}` },
     h('button', { class: 'wall-file-main', type: 'button', onclick: () => pick(`file:${f.name}`) }, h('span', { class: 'ic', html: icon(f.video ? 'video' : 'image') }), h('span', { class: 'nm', text: f.name }), h('span', { class: 'hint', text: `${(f.bytes / 1048576).toFixed(1)} MB` })),
-    h('button', { class: 'tbtn', type: 'button', title: 'Remove', 'aria-label': `Remove ${f.name}`, html: icon('trash'), onclick: async () => { await invoke('wallpaper_remove', { name: f.name }).catch((e) => toast(String(e), { kind: 'warn' })); if (w.source === `file:${f.name}`) setWall({ source: 'scene:moonroof' }); wallFiles(true); } })));
+    h('button', { class: 'tbtn', type: 'button', title: 'Remove', 'aria-label': `Remove ${f.name}`, html: icon('trash'), onclick: async () => { await invoke('wallpaper_remove', { name: f.name }).catch((e) => toast(String(e), { kind: 'warn' })); if (w.source === `file:${f.name}`) setWall({ source: 'art:cat' }); wallFiles(true); } })));
   const link = h('input', { class: 'field', type: 'url', placeholder: 'https://… a link straight to an .mp4 or .webm', style: { width: '380px', maxWidth: '100%' } });
   const add = async (fn, label) => {
     WALL.busy = label; renderSettings();
@@ -2854,7 +2936,6 @@ function wallpaperSection() {
     settingRow('Live wallpaper', 'Plays behind your desktop icons, where the wallpaper is. Turned off, your own wallpaper comes straight back.',
       switchEl(w.on, 'Live wallpaper', () => setWall({ on: !w.on }))),
     status,
-    h('div', { class: 'wall-grid' }, ...WALL_SCENES.map(([id, t, sub]) => card(`scene:${id}`, t, sub, `assets/wall/${id}.jpg`))),
     h('div', { class: 'setting', style: { display: 'block' } },
       h('div', { class: 't1', text: 'Our paintings', style: { marginBottom: '4px' } }),
       h('div', { class: 't2', text: 'Every cat from the memes has its own painting. Pick “Follows your cat” and the wallpaper changes when you change cats (the others get the crew). Pick one painting to keep it whatever your cat is.' }),
@@ -2871,10 +2952,10 @@ function wallpaperSection() {
         h('button', { class: 'btn small', type: 'button', html: `${icon('folder')}<span>Open the folder</span>`, onclick: () => invoke('wallpaper_open_folder').catch(() => {}) })),
       h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, link,
         h('button', { class: 'btn small', type: 'button', disabled: !!WALL.busy, text: WALL.busy === 'link' ? 'Downloading…' : 'Download', onclick: () => link.value.trim() && add(() => invoke('wallpaper_download', { url: link.value.trim() }), 'link') }))),
-    settingRow('Sharpness', 'For Cat Key’s scenes and living pictures. Sharper looks finer and works the graphics card a little harder.',
+    settingRow('Sharpness', 'For living pictures. Sharper looks finer and works the graphics card a little harder.',
       seg('Sharpness', w.quality, [['high', 'Sharp'], ['auto', 'Balanced'], ['low', 'Light']], (v) => setWall({ quality: v }))),
     settingRow('Bring pictures to life', 'Your pictures drift slowly, their lights breathe and flicker, and rain falls over them. Off: they stay still.', switchEl(w.life !== false, 'Bring pictures to life', () => setWall({ life: w.life === false }))),
-    settingRow('Rain', 'Rain over pictures brought to life, and in the scenes that have it (Moon roof, Rainy alley).', switchEl(w.rain !== false, 'Rain', () => setWall({ rain: w.rain === false }))),
+    settingRow('Rain', 'Rain falling over pictures brought to life.', switchEl(w.rain !== false, 'Rain', () => setWall({ rain: w.rain === false }))),
     settingRow('Film grain', 'A subtle grain over pictures brought to life, like film.', switchEl(w.grain !== false, 'Film grain', () => setWall({ grain: w.grain === false }))),
     settingRow('Pause behind full windows', 'While a window is maximized or a game fills the screen, the wallpaper stops, so it never takes the graphics card from you.',
       switchEl(w.pauseCovered !== false, 'Pause behind full windows', () => setWall({ pauseCovered: w.pauseCovered === false }))));

@@ -123,10 +123,13 @@ pub fn set_settings(s: &AppDockSettings) {
             #[cfg(not(windows))]
             let bar = 0;
             crate::taskbar::apply(s2.replace, room, bar);
-            if moved || replaced || !w.is_visible().unwrap_or(false) {
+            let hidden = !w.is_visible().unwrap_or(false);
+            if moved || replaced || hidden {
                 place(&w);
             }
-            reveal(&w);
+            if hidden {
+                reveal(&w);
+            }
             push(true);
         });
         watch();
@@ -603,7 +606,11 @@ pub fn appdock_system(what: String) -> Result<(), String> {
             "menu" => crate::taskbar::chord(&[WIN, 0x58]),
             "search" => crate::taskbar::chord(&[WIN, 0x53]),
             "desktop" => crate::taskbar::chord(&[WIN, 0x44]),
-            "taskmgr" => crate::taskbar::chord(&[0x11, 0x10, 0x1B]),
+            "taskmgr" => {
+                if crate::win::launch("taskmgr.exe", "").is_err() {
+                    crate::taskbar::chord(&[0x11, 0x10, 0x1B]);
+                }
+            }
             "volup" => crate::taskbar::chord(&[0xAF]),
             "voldown" => crate::taskbar::chord(&[0xAE]),
             "mute" => crate::taskbar::chord(&[0xAD]),

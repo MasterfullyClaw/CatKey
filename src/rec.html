@@ -47,11 +47,12 @@ body.mac .piece.R { left: 12px; } body.mac .piece.L { right: 12px; left: auto; }
 .stop:active { transform: scale(.94); }
 .stop i { width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
 .stop:disabled { opacity: .7; }
-.lvl { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
-.lvl i { width: 2.5px; height: 4px; border-radius: 2px; background: var(--ac); animation: lv .8s ease-in-out infinite; }
-.lvl i:nth-child(2) { animation-delay: -.25s; } .lvl i:nth-child(3) { animation-delay: -.5s; }
-.lvl.mute i { animation: none; opacity: .35; }
-@keyframes lv { 0%, 100% { height: 3px; } 50% { height: 12px; } }
+/* how loud the microphone is, live */
+.lvl { display: inline-flex; align-items: center; gap: 2px; height: 14px; }
+.lvl i { width: 3px; height: 3px; border-radius: 2px; background: var(--ac); transition: height .09s linear; }
+.b.wait svg { animation: blink .8s infinite; }
+.b.mic-off { color: #6c6c74; }
+.b.mic-off:hover { color: #fff; background: #1c1c20; }
 </style>
 </head>
 <body>
@@ -72,8 +73,8 @@ const IC = {
 };
 const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 
-let S = { on: true, started: Date.now(), mic: false, muted: false, canMute: true, spot: 'split', island: 0, style: 'none', draw: 0 };
-let timer = 0, stopping = false, drawn = '';
+let S = { on: true, started: Date.now(), mic: false, canMic: true, spot: 'split', island: 0, style: 'none', draw: 0 };
+let timer = 0, stopping = false, drawn = '', micBusy = false, lvTimer = 0;
 
 function dress() {
   let u = {};
@@ -91,17 +92,43 @@ function place() {
   document.body.classList.toggle('float', S.style === 'island');
 }
 
-function render() {
-  const key = JSON.stringify([S.spot, S.mic, S.muted, S.canMute, S.draw, S.mac, stopping]);
+// The microphone's level, a few times a second while it's on.
+function levels() {
+  clearInterval(lvTimer);
+  lvTimer = 0;
+  if (!S.on || !S.mic || !S.canMic) return;
+  lvTimer = setInterval(async () => {
+    const v = Number(await invoke('catgpt_rec_level').catch(() => 0)) || 0;
+    const bars = document.querySelectorAll('.lvl i');
+    bars.forEach((b, i) => { b.style.height = `${Math.max(3, Math.min(14, 3 + v * (0.08 + (i === 1 ? 0.04 : 0)) - (i === 1 ? 0 : 1)))}px`; });
+  }, 110);
+}
+
+async function toggleMic() {
+  if (micBusy) return;
+  micBusy = true;
+  render(true);
+  try {
+    const on = await invoke('catgpt_rec_mic', { on: !S.mic });
+    if (typeof on === 'boolean' && S.canMic) S.mic = on;
+  } catch { /* the island or a small window says why */ }
+  micBusy = false;
+  render(true);
+  levels();
+}
+
+function render(force) {
+  const key = JSON.stringify([S.spot, S.mic, S.canMic, S.draw, S.mac, stopping, micBusy]);
   place();
-  if (key === drawn) return;
+  if (key === drawn && !force) return;
   const first = !drawn;
   drawn = key;
   const time = `<span class="dot" aria-hidden="true"></span><span class="t">${fmt(Date.now() - S.started)}</span>`;
-  const micTitle = !S.mic ? 'No microphone in this recording (switch it on in CatGPT’s settings or on the island, before you record)'
-    : !S.canMute ? 'The microphone is recording' : S.muted ? 'The microphone is off: press to let it in again' : 'The microphone is recording: press to silence it';
-  const mic = `<button class="b ${S.mic ? (S.muted ? 'off' : 'on') : 'off'}" id="mic" type="button" title="${micTitle}" aria-label="${micTitle}" ${S.mic && S.canMute ? '' : 'disabled'}>${svg(S.mic && !S.muted ? 'mic' : 'micOff')}</button>`;
-  const lvl = S.mic ? `<span class="lvl${S.muted ? ' mute' : ''}" aria-hidden="true"><i></i><i></i><i></i></span>` : '';
+  const micTitle = micBusy ? 'Starting the microphone…'
+    : !S.canMic ? (S.mic ? 'The microphone is in this recording' : 'No microphone in this recording: press to have it in the next one')
+    : S.mic ? 'Microphone on: press to turn it off' : 'Microphone off: press to turn it on';
+  const mic = `<button class="b ${micBusy ? 'wait ' : ''}${S.mic ? 'on' : 'mic-off'}" id="mic" type="button" title="${micTitle}" aria-label="${micTitle}" aria-pressed="${S.mic}">${svg(S.mic ? 'mic' : 'micOff')}</button>`;
+  const lvl = S.mic && S.canMic ? '<span class="lvl" aria-hidden="true"><i></i><i></i><i></i></span>' : '';
   const penTitle = S.draw === 1 ? 'Drawing: press to keep the drawing and click your apps again' : S.draw === 2 ? 'Press to draw again' : 'Draw on the screen while it records';
   const pen = `<button class="b ${S.draw ? 'on' : ''}" id="pen" type="button" title="${penTitle}" aria-label="${penTitle}">${svg(S.draw === 1 ? 'hand' : 'pen')}</button>`;
   const stop = `<button class="stop" id="stop" type="button" title="Stop and keep it in the basket" ${stopping ? 'disabled' : ''}><i></i>${stopping ? 'Saving…' : 'Stop'}</button>`;
@@ -113,7 +140,7 @@ function render() {
   L.innerHTML = l ? SH('l') + l + SH('r') : '';
   R.innerHTML = r ? SH('l') + r + SH('r') : '';
   if (first) for (const p of [L, R]) p.classList.add('in');
-  $('#mic')?.addEventListener('click', () => invoke('catgpt_rec_mute', { muted: !S.muted }).catch(() => {}));
+  $('#mic')?.addEventListener('click', toggleMic);
   $('#pen')?.addEventListener('click', () => invoke('catgpt_annotate').catch(() => {}));
   $('#stop')?.addEventListener('click', () => {
     stopping = true;
@@ -133,8 +160,9 @@ function take(st) {
   if (restart) { stopping = false; drawn = ''; }
   dress();
   render();
+  levels();
   clearInterval(timer);
-  timer = setInterval(tick, 500);
+  timer = S.on ? setInterval(tick, 500) : 0;
   tick();
 }
 

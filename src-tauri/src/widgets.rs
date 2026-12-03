@@ -51,13 +51,21 @@ pub fn start(app: &AppHandle, s: &WidgetSettings) {
 }
 
 pub fn set_settings(s: &WidgetSettings) {
-    NOW.lock().unwrap().replace(s.clone());
+    let before = NOW.lock().unwrap().replace(s.clone());
     let Some(app) = app_handle() else { return };
     if !cfg!(windows) {
         return;
     }
     let _ = app.emit_to("widgets", "ck://widgets-settings", s);
     let any = s.on && s.items.iter().any(|i| i.on);
+    let was = before.map(|b| b.on && b.items.iter().any(|i| i.on)).unwrap_or(false);
+    // Already on the desktop: the page takes the new settings by itself. Placing and showing it
+    // again (on every saved setting, a new cat say) made it flash in front of your windows.
+    let showing = app.get_webview_window("widgets").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
+    if any && was && showing {
+        watch();
+        return;
+    }
     if any {
         let app2 = app.clone();
         std::thread::spawn(move || {

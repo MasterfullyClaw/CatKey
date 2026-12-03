@@ -82,10 +82,13 @@ mod win_impl {
                     let mut q: PDH_HQUERY = null_mut();
                     let mut c: PDH_HCOUNTER = null_mut();
                     let path = crate::win::wide("\\GPU Engine(*engtype_3D)\\Utilization Percentage");
-                    if PdhOpenQueryW(null(), 0, &mut q) != 0 || PdhAddEnglishCounterW(q, path.as_ptr(), 0, &mut c) != 0 {
+                    let open = PdhOpenQueryW(null(), 0, &mut q);
+                    let add = if open == 0 { PdhAddEnglishCounterW(q, path.as_ptr(), 0, &mut c) } else { open };
+                    if open != 0 || add != 0 {
                         if !q.is_null() {
                             PdhCloseQuery(q);
                         }
+                        crate::log(&format!("vitals: Windows has no graphics counter here (error {add:#x})"));
                         self.gpu_failed = true;
                         return None;
                     }

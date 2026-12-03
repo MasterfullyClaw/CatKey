@@ -50,7 +50,13 @@ function userToPage(svg) {
 }
 
 // Exactly what an SVG inside `el` paints: filled shapes row by row, thick lines as a string
-// of circles along them.
+// of circles along them. The points along each shape are measured once, in its own units
+// (that's the slow part), and only moved to where the shape is now; a shape that hasn't
+// moved gives its last answer straight back. So a swishing tail costs little, and the ears
+// next to it nothing.
+const SAMPLES = new WeakMap();
+const DONE = new WeakMap();
+const GEO_ATTRS = ['d', 'points', 'x', 'y', 'width', 'height', 'cx', 'cy', 'r', 'rx', 'ry', 'x1', 'y1', 'x2', 'y2'];
 function fineShapes(el) {
   const out = [];
   const maps = new Map();
@@ -64,25 +70,35 @@ function fineShapes(el) {
     let m = maps.get(svg);
     const own = g.transform?.baseVal?.consolidate?.();
     if (own) m = m.multiply(DOMMatrix.fromMatrix(own.matrix));
-    let len = 0;
-    try { len = g.getTotalLength(); } catch { continue; }
-    if (!(len > 0)) continue;
+    const geo = GEO_ATTRS.map((a) => g.getAttribute(a) ?? '').join('|');
+    const look = `${cs.fill}|${cs.fillOpacity}|${cs.stroke}|${cs.strokeWidth}|${cs.strokeOpacity}`;
+    const key = `${geo}#${look}#${[m.a, m.b, m.c, m.d].map((v) => v.toFixed(4)).join(',')},${m.e.toFixed(2)},${m.f.toFixed(2)}`;
+    const done = DONE.get(g);
+    if (done && done.key === key) { for (const r of done.rects) out.push(r); continue; }
     const k = Math.hypot(m.a, m.b) || 1;
-    const at = (d) => { const p = g.getPointAtLength(d); const q = new DOMPoint(p.x, p.y).matrixTransform(m); return [q.x, q.y]; };
     const filled = cs.fill !== 'none' && Number(cs.fillOpacity) > 0.02;
     const sw = (parseFloat(cs.strokeWidth) || 0) * k;
     const stroked = cs.stroke !== 'none' && sw >= 2 && Number(cs.strokeOpacity) > 0.02;
-    if (filled) {
-      const n = Math.max(24, Math.min(180, Math.ceil((len * k) / 2)));
-      const pts = [];
-      for (let i = 0; i < n; i++) pts.push(at((len * i) / n));
-      scan(pts, out);
+    const half = sw / 2 + 0.5;
+    let smp = SAMPLES.get(g);
+    if (!smp || smp.geo !== geo || Math.abs(smp.k - k) / k > 0.25 || Math.abs(smp.half - half) > 0.6) {
+      let len = 0;
+      try { len = g.getTotalLength(); } catch { continue; }
+      if (!(len > 0)) continue;
+      const pt = (d) => { const p = g.getPointAtLength(d); return [p.x, p.y]; };
+      const nf = Math.max(24, Math.min(180, Math.ceil((len * k) / 2)));
+      const ns = Math.max(2, Math.ceil((len * k) / Math.max(1.5, half * 0.8)));
+      smp = { geo, k, half, fill: [], line: [] };
+      for (let i = 0; i < nf; i++) smp.fill.push(pt((len * i) / nf));
+      for (let i = 0; i <= ns; i++) smp.line.push(pt(Math.min(len, (len * i) / ns)));
+      SAMPLES.set(g, smp);
     }
-    if (stroked) {
-      const half = sw / 2 + 0.5;
-      const n = Math.max(2, Math.ceil((len * k) / Math.max(1.5, half * 0.8)));
-      for (let i = 0; i <= n; i++) { const [x, y] = at(Math.min(len, (len * i) / n)); out.push({ x: x - half, y: y - half, w: half * 2, h: half * 2, r: half }); }
-    }
+    const at = ([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];
+    const rects = [];
+    if (filled) scan(smp.fill.map(at), rects);
+    if (stroked) for (const p of smp.line) { const [x, y] = at(p); rects.push({ x: x - half, y: y - half, w: half * 2, h: half * 2, r: half }); }
+    DONE.set(g, { key, rects });
+    for (const r of rects) out.push(r);
   }
   return out;
 }
@@ -116,18 +132,45 @@ function shapesOf(parts) {
 // For checking a page in a browser: what the window would be clipped to.
 window.__shapesOf = shapesOf;
 
+// Make the page draw these parts again: a see-through sheet over them for two frames.
+function redraw(parts) {
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  for (const p of parts) { l = Math.min(l, p.x); t = Math.min(t, p.y); r = Math.max(r, p.x + p.w); b = Math.max(b, p.y + p.h); }
+  if (!(r > l && b > t)) return;
+  let el = document.getElementById('__redraw');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = '__redraw';
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;background:rgba(0,0,0,.004);contain:strict';
+    document.documentElement.append(el);
+  }
+  Object.assign(el.style, { left: `${l - 1}px`, top: `${t - 1}px`, width: `${r - l + 2}px`, height: `${b - t + 2}px`, display: 'block' });
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.display = 'none'; }, 60);
+}
+
+// One count for the whole page (a page can shape itself from more than one place).
+let SEQ = Date.now() * 1000; // a reloaded page starts above where it left off
 export function autoShape(parts, { follow = false, fps = 30 } = {}) {
   if (!ON) return { now() {} };
   let last = '';
   let until = 0;
   let raf = 0;
   let prev = 0;
+  let before = [];
   const send = (shapes) => {
     const key = JSON.stringify(shapes);
     if (key === last) return;
     last = key;
+    // Parts that weren't in the window's shape a moment ago get drawn again on the way in:
+    // what WebView2 last drew there (a menu since closed) must never show through.
+    const fresh = shapes.filter((n) => !before.some((p) => n.x >= p.x - 0.5 && n.y >= p.y - 0.5 && n.x + n.w <= p.x + p.w + 0.5 && n.y + n.h <= p.y + p.h + 0.5));
+    if (fresh.length && before.length) redraw(fresh);
+    before = shapes;
     window.__shapes = shapes;
-    T.core.invoke('shape_window', { shapes }).catch(() => {});
+    // Numbered: Cat Key puts them in side by side, so a late one must not undo a newer one.
+    T.core.invoke('shape_window', { shapes, seq: (SEQ = SEQ * 1 + 1) }).catch(() => {});
   };
   const frame = (t) => {
     raf = 0;

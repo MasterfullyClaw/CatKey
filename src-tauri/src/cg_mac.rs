@@ -120,10 +120,24 @@ pub const NEEDS_PERMISSION: &str = "macOS needs your OK first: allow Cat Key in 
 
 // ------------------------------------------------------------------ light screen recording
 
+/// Why the microphone didn't come on.
+pub struct MicError {
+    /// macOS's privacy settings said no: the way to fix it is in System Settings.
+    pub blocked: bool,
+    pub text: String,
+}
+
+/// macOS asks about the microphone itself, the first time: nothing to read beforehand.
+pub fn mic_privacy_blocked() -> Option<String> {
+    None
+}
+
 pub struct Recording {
     /// The microphone is in the recording (macOS's screencapture records it with -g).
-    pub mic: bool,
+    mic: bool,
     pub mic_note: Option<String>,
+    /// macOS's privacy settings kept the microphone away (show the way to let it in).
+    pub mic_blocked: bool,
     child: Child,
     raw: PathBuf,
     out: PathBuf,
@@ -191,15 +205,30 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
         }
         out
     });
-    Ok(Recording { mic, mic_note, child, raw, out: out.to_path_buf(), started: Instant::now(), stop_stills, stills })
+    let mic_blocked = want_mic && !mic;
+    Ok(Recording { mic, mic_note, mic_blocked, child, raw, out: out.to_path_buf(), started: Instant::now(), stop_stills, stills })
 }
 
 impl Recording {
-    /// macOS's screencapture can't be muted part way: the microphone stays on.
-    pub fn set_muted(&self, _muted: bool) {}
+    /// The microphone is on in the recording.
+    pub fn mic_on(&self) -> bool {
+        self.mic
+    }
 
-    pub fn muted(&self) -> bool {
+    /// macOS's screencapture takes the microphone for the whole recording or not at all.
+    pub fn can_switch_mic(&self) -> bool {
         false
+    }
+
+    pub fn level(&self) -> u8 {
+        0
+    }
+
+    pub fn set_mic(&self, on: bool) -> Result<(), MicError> {
+        if on == self.mic {
+            return Ok(());
+        }
+        Err(MicError { blocked: false, text: if on { "On a Mac the microphone joins from the next recording.".into() } else { "On a Mac the microphone stays on until this recording stops.".into() } })
     }
 
     pub fn stop(mut self) -> Result<RecDone, String> {

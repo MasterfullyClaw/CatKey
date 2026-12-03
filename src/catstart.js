@@ -312,6 +312,7 @@ $('#power').addEventListener('click', (e) => {
 $('#files').addEventListener('click', () => open('catkey:finder'));
 $('#files').addEventListener('contextmenu', (e) => { e.preventDefault(); open('explorer.exe'); });
 $('#settings').addEventListener('click', () => open('ms-settings:'));
+$('#taskmgr').addEventListener('click', () => open('taskmgr.exe'));
 $('#me').addEventListener('click', () => invoke('catstart_settings').catch(() => {}));
 
 // ------------------------------------------------------------------ opening and closing

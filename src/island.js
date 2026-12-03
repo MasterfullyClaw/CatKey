@@ -202,9 +202,12 @@ function ring(frac) {
   return h('span', { html: `<svg class="ring" viewBox="0 0 16 16"><circle class="tr" cx="8" cy="8" r="6"/><circle class="dn" cx="8" cy="8" r="6" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - frac)}"/></svg>` });
 }
 
+// The resting island is drawn again every second (the clock, a timer): only what really
+// changed is put in, so the eyes' blink, the equalizer and the tail never restart (that
+// looked like stutter) and the window's shape isn't worked out again for nothing.
 function renderRest() {
-  const L = $('#r-left'), M = $('#r-mid'), R = $('#r-right');
-  L.textContent = ''; M.textContent = ''; R.textContent = '';
+  const live = { L: $('#r-left'), M: $('#r-mid'), R: $('#r-right') };
+  const L = h('span'), M = h('span'), R = h('span');
   let mode = 'idle';
   if (S.note && Date.now() < S.noteUntil) mode = 'note';
   else if (S.timer && S.timer.state !== 'idle') mode = 'timer';
@@ -237,9 +240,12 @@ function renderRest() {
   } else {
     L.append(eyes());
     R.textContent = clock();
-    R.style.color = 'var(--mu)';
   }
-  if (mode !== 'idle') R.style.color = '';
+  const color = mode === 'idle' ? 'var(--mu)' : '';
+  if (live.R.style.color !== color) live.R.style.color = color;
+  for (const [k, next] of [['L', L], ['M', M], ['R', R]]) {
+    if (live[k].innerHTML !== next.innerHTML) live[k].replaceChildren(...next.childNodes);
+  }
 }
 
 const NOTE_ICON = { drop: 'down', copy: 'clip', shot: 'camera', warn: 'warn', mic: 'mic', paw: 'paw' };
@@ -410,8 +416,8 @@ function aiPane() {
       act('files', 'Files', 'files', 'Add some')),
     h('div', { class: 'ai-row' }, ask, ...list.map((a) => h('button', { class: 'ai-send', type: 'button', title: `Open a new ${a.name} chat with it, as a draft`, html: `${icon('send')}<span>${AI_NAMES[a.id] || a.name}</span>`, onclick: () => aiSend(a.id, ask.value.trim()) }))),
     h('div', { class: 'ai-foot' }, h('span', { class: 'ai-n', text: fresh ? `${fresh} in the basket` : 'Empty basket: sending takes a screenshot' }),
-      h('button', { class: `ai-mic${info.recMic ? ' on' : ''}`, type: 'button', disabled: info.recording || null,
-        title: info.recording ? 'Change it before the next recording' : info.recMic ? 'Recordings take the microphone too: press to record without it' : 'Press to record the microphone too',
+      h('button', { class: `ai-mic${info.recMic ? ' on' : ''}`, type: 'button',
+        title: info.recMic ? 'Recordings take the microphone too: press to record without it' : 'Press to record the microphone too (it comes in straight away if you’re recording)',
         html: `${icon(info.recMic ? 'mic' : 'micOff')}<span>${info.recMic ? 'Mic on' : 'Mic off'}</span>`,
         onclick: () => invoke('catgpt_rec_set', { mic: !info.recMic }).then(() => { S.ai = { ...info, recMic: !info.recMic }; renderCard(); }).catch((e) => note('warn', String(e))) }),
       h('button', { class: 'ai-link', type: 'button', text: 'Open the basket', onclick: () => invoke('island_open_catgpt').catch(() => {}) })));

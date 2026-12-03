@@ -482,6 +482,71 @@ pub fn finder_new_folder(at: String) -> Result<String, String> {
     Err("Couldn't make a folder here.".into())
 }
 
+/// Everything the Review pane says about one thing, beyond what the list already knows.
+#[derive(Serialize, Default, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Details {
+    /// What the system calls this kind of file ("PNG File", "MP4 Video", "File folder").
+    pub kind: String,
+    /// Seconds since 1970 (0: the disk doesn't keep it).
+    pub created: u64,
+    pub modified: u64,
+    pub accessed: u64,
+    pub size: u64,
+    /// A folder: how many things are in it (counted up to 10,000; `more` past that).
+    pub items: Option<u64>,
+    pub more: bool,
+    /// A picture or a video: its size in pixels.
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    /// A video or a sound: how long, in seconds.
+    pub secs: Option<f64>,
+    pub read_only: bool,
+    pub hidden: bool,
+}
+
+fn details(path: &str) -> Result<Details, String> {
+    let md = std::fs::metadata(path).map_err(|e| format!("Couldn't read it: {e}"))?;
+    let secs = |t: std::io::Result<std::time::SystemTime>| t.ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+    let name = Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let mut d = Details {
+        created: secs(md.created()),
+        modified: secs(md.modified()),
+        accessed: secs(md.accessed()),
+        size: if md.is_dir() { 0 } else { md.len() },
+        read_only: md.permissions().readonly(),
+        hidden: is_hidden(&name, &md),
+        ..Default::default()
+    };
+    if md.is_dir() {
+        let mut n = 0u64;
+        if let Ok(rd) = std::fs::read_dir(path) {
+            for _ in rd {
+                n += 1;
+                if n >= 10_000 {
+                    d.more = true;
+                    break;
+                }
+            }
+        }
+        d.items = Some(n);
+    }
+    #[cfg(windows)]
+    {
+        d.kind = crate::win::type_name(path);
+        if !md.is_dir() {
+            (d.width, d.height, d.secs) = crate::win::media_props(path);
+        }
+    }
+    Ok(d)
+}
+
+/// The Review pane: what one picked thing is (off the main thread: a network drive can be slow).
+#[tauri::command]
+pub async fn finder_details(path: String) -> Result<Details, String> {
+    tauri::async_runtime::spawn_blocking(move || details(&path)).await.map_err(|e| e.to_string())?
+}
+
 /// A picture's (or video's, or document's) thumbnail, as a PNG data URL.
 #[tauri::command]
 pub async fn finder_thumb(path: String, size: Option<u32>) -> Option<String> {

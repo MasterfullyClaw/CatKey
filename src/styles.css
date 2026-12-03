@@ -1218,7 +1218,7 @@ select.field { padding: 0 10px; }
 /* ---------------------------------------------------------------- the new layout: a sidebar of sections */
 .shell { flex: 1; min-height: 0; display: flex; }
 .shell > .scroll { flex: 1; min-width: 0; }
-.side { flex: none; width: 212px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px; background: var(--s1); border-right: 1px solid var(--line); overflow-y: auto; }
+.side { flex: none; width: 212px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 14px 12px; background: var(--s1); border-right: 1px solid var(--line); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
 .side-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--mu); font: 700 14px Nunito, sans-serif; cursor: pointer; text-align: left; transition: background .15s, color .15s; }
 .side-item .ic { display: inline-flex; }
 .side-item .ic svg { width: 18px; height: 18px; }
@@ -1255,11 +1255,12 @@ select.field { padding: 0 10px; }
 .sup-pin .ic svg { width: 17px; height: 17px; fill: color-mix(in srgb, var(--ac) 35%, transparent); }
 .sup-pin .by { margin-left: auto; color: var(--mu); font: 500 11px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sup-pin:hover, .sup-pin[aria-current="page"] { border-color: var(--ac); box-shadow: 0 0 0 3px var(--acs); }
-.side-sup:hover .sup-pin .ic svg { animation: sup-beat .9s ease-in-out infinite; }
+.side-sup.hot .sup-pin .ic svg, .tbtn.sup:hover .i { animation: sup-beat .9s ease-in-out infinite; }
 @keyframes sup-beat { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.22); } 55% { transform: scale(.96); } }
-.sup-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; width: 250px; display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 16px;
-  background: var(--s1); border: 1px solid var(--line); box-shadow: 0 18px 40px -14px rgba(0,0,0,.6); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .15s, transform .2s; }
-.side-sup:hover .sup-pop, .side-sup:focus-within .sup-pop { opacity: 1; transform: none; pointer-events: auto; }
+.sup-pop { position: fixed; left: 0; top: 0; z-index: 60; width: 250px; display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 16px;
+  background: var(--s1); border: 1px solid var(--line); box-shadow: 0 18px 40px -14px rgba(0,0,0,.6); opacity: 0; transform: translateY(-4px); pointer-events: none; visibility: hidden;
+  transition: opacity .15s, transform .2s, visibility 0s .2s; }
+.sup-pop.show { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition: opacity .15s, transform .2s; }
 .sup-pop > b { font: 600 13.5px var(--sans); }
 .sup-pop .hint { font-size: 12px; margin: 0 0 4px; }
 .sup-way { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--s2); color: var(--tx); cursor: pointer; text-align: left; }
@@ -1525,7 +1526,15 @@ body, .ck { font-family: var(--sans); }
 .wall-file-main .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 
 /* Every cat under the hero cat: click one and it's yours */
-.cat-strip { flex: 1 0 100%; min-width: 0; margin: -6px -6px -4px; }
+.cat-strip { flex: 1 0 100%; min-width: 0; margin: -6px -6px -4px; display: flex; align-items: center; gap: 8px; }
+.cat-strip .cs-row { flex: 1; min-width: 0; }
+/* Sync wallpaper: your cat's painting is the wallpaper, and follows your cat */
+.cs-sync { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 8px 0 12px; margin-right: 6px; border-radius: 19px; border: 1px solid var(--line);
+  background: var(--s2); color: var(--mu); font: 700 12.5px Nunito, sans-serif; white-space: nowrap; cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
+.cs-sync svg.i { width: 16px; height: 16px; }
+.cs-sync:hover { color: var(--tx); border-color: color-mix(in srgb, var(--ac) 45%, var(--line)); }
+.cs-sync.on { color: var(--act); background: var(--acs); border-color: color-mix(in srgb, var(--ac) 50%, var(--line)); }
+.cs-sync .switch.small { transform: scale(.8); margin-left: -2px; }
 .cs-row { display: flex; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 6px 6px 4px; scrollbar-width: none; scroll-behavior: smooth;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 28px), transparent); }
 .cs-row::-webkit-scrollbar { display: none; }
@@ -1578,3 +1587,18 @@ body, .ck { font-family: var(--sans); }
 .mac-offer .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12.8px; color: var(--mu); }
 .mac-offer .txt b { font: 600 14px var(--sans); color: var(--tx); }
 .mac-offer .acts { flex: none; display: flex; gap: 8px; }
+
+/* Recording: when Cat Key listens, and what it never does */
+.rec-privacy { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12.5px; color: var(--mu); line-height: 1.35; }
+.rec-privacy svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rec-privacy.on { color: var(--tx); }
+.rec-privacy.on svg { color: var(--ac); }
+
+/* The title bar's Support and Silent, beside the purr */
+.tbtn.sup, .tbtn.silent { width: auto; padding: 0 10px; gap: 6px; display: inline-flex; align-items: center; font: 600 12.5px var(--sans); }
+.tbtn.sup .i, .tbtn.silent .i { width: 17px; height: 17px; }
+.tbtn.sup { color: var(--act); }
+.tbtn.sup .i { fill: color-mix(in srgb, var(--ac) 35%, transparent); color: var(--ac); }
+.tbtn.sup[aria-pressed="true"] { background: var(--acs); }
+.tbtn.silent.on { color: var(--act); background: var(--acs); }
+@media (max-width: 1100px) { .tbtn.sup span, .tbtn.silent span { display: none; } }

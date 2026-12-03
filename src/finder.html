@@ -42,6 +42,8 @@
     <button class="cb" id="c-pin" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3v1H7v-1l3-3z"/><path d="M12 14v6"/></svg><span class="tl" id="c-pin-l">Pin</span></button>
     <button class="cb" id="c-path" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span class="tl">Copy path</span></button>
     <button class="cb out" id="c-native" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg><span class="tl" id="c-native-l">Open in File Explorer</span></button>
+    <span class="cdiv"></span>
+    <button class="cb" id="c-review" type="button" title="Review: what you pick, up close (Alt + P)" aria-pressed="true" aria-controls="review"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M14.5 4.5v15M17 9h1M17 12h1"/></svg><span class="tl">Review</span></button>
   </div>
   <div class="body">
     <nav class="side" id="side" aria-label="Places"></nav>
@@ -52,6 +54,10 @@
       <div class="items" id="items" role="listbox" aria-multiselectable="true"></div>
       <div class="band" id="band" hidden></div>
     </main>
+    <aside class="review" id="review" aria-label="Review">
+      <div class="rv-head"><span>Review</span><button class="ib" id="rv-x" type="button" title="Hide the review (Alt + P)" aria-label="Hide the review"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div>
+      <div class="rv-body" id="rv-body"></div>
+    </aside>
   </div>
   <footer class="status" id="status"><span id="st-l"></span><span id="st-r"></span></footer>
   <div class="menu" id="menu" role="menu" hidden></div>

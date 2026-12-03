@@ -33,6 +33,9 @@ mod cursors;
 mod mcp;
 mod shape;
 mod paws;
+mod permit;
+#[cfg(windows)]
+mod nap;
 mod switcher;
 mod island;
 mod media;
@@ -73,7 +76,7 @@ pub fn log(msg: &str) {
         let _ = std::fs::remove_file(&path);
     }
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
-        let _ = writeln!(f, "[{}] {}", win::local_date(), msg);
+        let _ = writeln!(f, "[{}] {}", win::local_clock(), msg);
     }
 }
 

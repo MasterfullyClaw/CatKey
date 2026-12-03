@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cat Key</title>
+<style>
+@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: fallback; }
+@font-face { font-family: 'Fredoka'; src: url('assets/fonts/fredoka.woff2') format('woff2'); font-weight: 300 700; font-display: fallback; }
+/* When the system keeps something from Cat Key: what, and one button to the place that lets it in. */
+:root { --ac: #FF8CC6; --act: #FFC6E2; --acs: rgba(255,140,198,.16); --glow: rgba(255,140,198,.35); --spring: cubic-bezier(.34,1.42,.64,1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; cursor: default;
+  font: 500 13.5px/1.45 Geist, 'Segoe UI', system-ui, sans-serif; color: #F5F5F6; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.card { position: absolute; inset: 8px; display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 18px; border-radius: 22px; background: #111114;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); animation: pop .45s var(--spring) both; }
+@keyframes pop { from { transform: translateY(-14px) scale(.96); opacity: 0; } }
+.top { display: flex; align-items: center; gap: 12px; }
+.ico { width: 44px; height: 44px; border-radius: 14px; flex: none; display: grid; place-items: center; background: var(--acs); color: var(--act); position: relative; }
+.ico svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ico .lock { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 7px; background: #111114; display: grid; place-items: center; color: #FFB86B; }
+.ico .lock svg { width: 13px; height: 13px; }
+h1 { margin: 0; font: 600 17px/1.2 Fredoka, Geist, sans-serif; letter-spacing: .1px; }
+.sub { margin: 2px 0 0; font-size: 12px; color: #9a9aa3; }
+p { margin: 0; color: #C9C9CF; }
+.steps { margin: 0; padding: 10px 12px; border-radius: 12px; background: #1a1a1f; font-size: 12.5px; color: #e6e6ea; }
+.steps b { color: var(--act); font-weight: 600; }
+.row { display: flex; gap: 8px; justify-content: flex-end; margin-top: auto; }
+.btn { height: 34px; padding: 0 14px; border-radius: 12px; font-weight: 600; transition: transform .2s var(--spring), filter .15s, background .15s; }
+.btn:active { transform: scale(.95); }
+.btn.go { background: var(--ac); color: #000; }
+.btn.go:hover { filter: brightness(1.08); }
+.btn.no { color: #C9C9CF; }
+.btn.no:hover { background: #1c1c20; color: #fff; }
+</style>
+</head>
+<body>
+<div class="card" role="dialog" aria-labelledby="t" aria-describedby="d">
+  <div class="top">
+    <div class="ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>
+      <span class="lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+    </div>
+    <div>
+      <h1 id="t">Let Cat Key hear your microphone</h1>
+      <p class="sub" id="who"></p>
+    </div>
+  </div>
+  <p id="d"></p>
+  <p class="steps" id="steps"></p>
+  <div class="row">
+    <button class="btn no" id="no" type="button">Not now</button>
+    <button class="btn go" id="go" type="button"></button>
+  </div>
+</div>
+<script type="module">
+import { autoShape } from './shape.js';
+const T = window.__TAURI__;
+const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__permitMock?.(cmd, args) ?? null));
+const $ = (s) => document.querySelector(s);
+const MAC = /Macintosh|Mac OS X/i.test(navigator.userAgent);
+
+const TEXT = {
+  mic: MAC ? {
+    who: 'macOS keeps the microphone until you say yes',
+    d: 'Until you allow it, recordings carry on without sound.',
+    steps: 'In <b>System Settings → Privacy &amp; Security → Microphone</b>, switch <b>Cat Key</b> on. The next recording has your voice.',
+    go: 'Open microphone settings',
+  } : {
+    who: 'Windows has the microphone switched off for apps',
+    d: 'Until Windows lets Cat Key use it, recordings carry on without sound.',
+    steps: 'In <b>Settings → Privacy &amp; security → Microphone</b>, turn on <b>Microphone access</b> and <b>Let desktop apps access your microphone</b>. Then press the microphone again.',
+    go: 'Open microphone settings',
+  },
+};
+
+let kind = new URLSearchParams(location.search).get('k') || 'mic';
+function show(k) {
+  kind = TEXT[k] ? k : 'mic';
+  const t = TEXT[kind];
+  $('#who').textContent = t.who;
+  $('#d').textContent = t.d;
+  $('#steps').innerHTML = t.steps;
+  $('#go').textContent = t.go;
+}
+window.__permit = (k) => { show(k); $('#go').focus(); };
+
+function dress() {
+  let u = {};
+  try { u = JSON.parse(localStorage.getItem('catkey.ui.now') || 'null') || {}; } catch { /* default colours */ }
+  for (const k of ['--ac', '--act', '--acs', '--glow']) if (u.vars?.[k]) document.documentElement.style.setProperty(k, u.vars[k]);
+}
+
+const close = () => invoke('permit_close').catch(() => {});
+$('#go').addEventListener('click', async () => {
+  await invoke('open_system_page', { page: kind === 'mic' ? 'microphone' : kind }).catch(() => {});
+  close();
+});
+$('#no').addEventListener('click', close);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+
+dress();
+show(kind);
+autoShape([['.card', 0]]);
+// Ready to show (not after a frame: a window that's still hidden draws no frames).
+invoke('permit_ready').catch(() => {});
+$('#go').focus();
+</script>
+</body>
+</html>

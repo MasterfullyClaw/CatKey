@@ -546,6 +546,17 @@ pub fn run(args: Vec<String>) {
     };
 
     let app = tauri::Builder::default()
+        // The window library would take the raw keyboard and mouse for its own window (for
+        // events Cat Key never uses), away from the keyboard watchdog and the paws: it doesn't
+        // need them, and every mouse move it handled cost a little.
+        .device_event_filter(tauri::DeviceEventFilter::Always)
+        // Every window's page naps while its window is hidden or minimized (see nap.rs).
+        .on_page_load(|_webview, _payload| {
+            #[cfg(windows)]
+            if _payload.event() == tauri::webview::PageLoadEvent::Finished {
+                crate::nap::watch(_webview);
+            }
+        })
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             if !argv.iter().any(|a| a == "--autostart") {
                 show_main(app);
@@ -663,6 +674,7 @@ pub fn run(args: Vec<String>) {
             crate::catstart::catstart_settings,
             crate::finder::finder_open,
             crate::finder::finder_list,
+            crate::finder::finder_details,
             crate::finder::finder_places,
             crate::finder::finder_launch,
             crate::finder::finder_reveal,
@@ -706,8 +718,11 @@ pub fn run(args: Vec<String>) {
             crate::island::island_open_profile,
             crate::island::island_body,
             crate::catgpt::catgpt_rec_state,
-            crate::catgpt::catgpt_rec_mute,
+            crate::catgpt::catgpt_rec_mic,
+            crate::catgpt::catgpt_rec_level,
             crate::catgpt::catgpt_rec_set,
+            crate::permit::permit_ready,
+            crate::permit::permit_close,
             crate::catgpt::catgpt_annotate,
             crate::media::media_now,
             crate::media::media_do,
@@ -778,6 +793,12 @@ pub fn run(args: Vec<String>) {
                 std::process::exit(0);
             }
             let handle = app.handle().clone();
+            // The keyboard watchdog listened before the app was built; building it took the
+            // raw keyboard away (see device_event_filter above): take it back.
+            #[cfg(windows)]
+            hook::send(hook::Cmd::Rewatch);
+            #[cfg(windows)]
+            crate::nap::start_reaper(&handle);
             tray::create(&handle)?;
             start_dispatcher(handle.clone(), rx);
             crate::coach::start(handle.clone(), handle.state::<AppState>().dir.clone(), &coach_settings);

@@ -734,8 +734,10 @@ fn watch() {
         #[cfg(not(windows))]
         let _ = hidden;
         // How hard the computer works: every 2 s, light enough to never show up in it.
-        if show_vitals && tick % 4 == 0 {
-            let v = vitals.sample(open || crate::island::vitals_wanted());
+        if (show_vitals || crate::widgets::wants_vitals()) && tick % 4 == 0 {
+            // The graphics card too when something shows it: the ball's panel, the island's
+            // computer card, or the computer widget on the desktop.
+            let v = vitals.sample(open || crate::island::vitals_wanted() || crate::widgets::wants_vitals());
             if tick == 8 {
                 crate::log(&format!("dock: vitals {v:?}"));
             }

@@ -270,8 +270,9 @@ impl Default for PawSettings {
     }
 }
 
-/// A live wallpaper: one of Cat Key's own scenes ("scene:<id>") or a video or picture of yours
-/// in the wallpapers folder ("file:<name>").
+/// A live wallpaper: one of Cat Key's paintings ("art:<id>"; "art:cat" follows your cat) or a
+/// video or picture of yours in the wallpapers folder ("file:<name>"). The old 3D scenes
+/// ("scene:<id>") show the painting that follows your cat.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct WallpaperSettings {
@@ -279,13 +280,13 @@ pub struct WallpaperSettings {
     pub on: bool,
     #[serde(default = "wall_source")]
     pub source: String,
-    /// "high", "auto" or "low": how sharp the 3D scenes are drawn.
+    /// "high", "auto" or "low": how sharp living pictures are drawn.
     #[serde(default = "wall_quality")]
     pub quality: String,
     /// Pause while a window is maximized or a game fills the screen.
     #[serde(default = "yes")]
     pub pause_covered: bool,
-    /// Rain over the 3D scenes that have it, and over pictures brought to life.
+    /// Rain over pictures brought to life.
     #[serde(default = "yes")]
     pub rain: bool,
     /// Pictures come to life: a slow drift, their lights breathing, rain and a little grain.
@@ -297,7 +298,7 @@ pub struct WallpaperSettings {
 }
 
 fn wall_source() -> String {
-    "scene:moonroof".into()
+    "art:cat".into()
 }
 fn wall_quality() -> String {
     "auto".into()

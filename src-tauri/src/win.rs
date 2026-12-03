@@ -485,6 +485,31 @@ pub fn is_elevated() -> bool {
     }
 }
 
+/// Does this process run as administrator? None: can't tell.
+pub fn process_elevated(pid: u32) -> Option<bool> {
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+    if pid == 0 {
+        return None;
+    }
+    unsafe {
+        let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if p.is_null() {
+            return None;
+        }
+        let mut token: HANDLE = null_mut();
+        let opened = OpenProcessToken(p, TOKEN_QUERY, &mut token) != 0;
+        CloseHandle(p);
+        if !opened {
+            return None;
+        }
+        let mut elev: TOKEN_ELEVATION = zeroed();
+        let mut len = 0u32;
+        let ok = GetTokenInformation(token, TokenElevation, &mut elev as *mut _ as *mut c_void, size_of::<TOKEN_ELEVATION>() as u32, &mut len);
+        CloseHandle(token);
+        (ok != 0).then_some(elev.TokenIsElevated != 0)
+    }
+}
+
 /// PowerToys "Grab And Move" is switched on. It watches the Alt key (its default) to
 /// move windows with Alt + drag, which briefly hides Alt from other programs.
 pub fn powertoys_grab_and_move_on() -> bool {
@@ -621,6 +646,15 @@ pub fn local_date() -> String {
         let mut st: SYSTEMTIME = zeroed();
         GetLocalTime(&mut st);
         format!("{:04}-{:02}-{:02}", st.wYear, st.wMonth, st.wDay)
+    }
+}
+
+/// "2026-11-26 03:52:07": for the log.
+pub fn local_clock() -> String {
+    unsafe {
+        let mut st: SYSTEMTIME = zeroed();
+        GetLocalTime(&mut st);
+        format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond)
     }
 }
 
@@ -1282,6 +1316,40 @@ pub fn clipboard_files() -> Option<(Vec<String>, bool)> {
         }
         CloseClipboard();
         (!files.is_empty()).then_some((files, cut))
+    }
+}
+
+/// What Windows calls this kind of file ("PNG File", "MP4 Video", "File folder").
+pub fn type_name(path: &str) -> String {
+    use windows_sys::Win32::UI::Shell::SHGFI_TYPENAME;
+    unsafe {
+        let w = wide(path);
+        let mut sfi: SHFILEINFOW = zeroed();
+        if SHGetFileInfoW(w.as_ptr(), 0, &mut sfi, size_of::<SHFILEINFOW>() as u32, SHGFI_TYPENAME) == 0 {
+            return String::new();
+        }
+        from_wide(&sfi.szTypeName)
+    }
+}
+
+/// A picture's or video's size (width, height) and a video's or sound's length (seconds),
+/// as Windows reads them for File Explorer.
+pub fn media_props(path: &str) -> (Option<u32>, Option<u32>, Option<f64>) {
+    use windows::core::{GUID, HSTRING};
+    use windows::Win32::Foundation::PROPERTYKEY;
+    use windows::Win32::UI::Shell::{IShellItem2, SHCreateItemFromParsingName};
+    const IMAGE: GUID = GUID::from_u128(0x6444048F_4C8B_11D1_8B70_080036B11A03);
+    const MEDIA: GUID = GUID::from_u128(0x64440490_4C8B_11D1_8B70_080036B11A03);
+    const VIDEO: GUID = GUID::from_u128(0x64440491_4C8B_11D1_8B70_080036B11A03);
+    let key = |fmtid: GUID, pid: u32| PROPERTYKEY { fmtid, pid };
+    ensure_com();
+    unsafe {
+        let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem2>(&HSTRING::from(path), None) else { return (None, None, None) };
+        let u32_of = |k: PROPERTYKEY| item.GetUInt32(&k).ok().filter(|v| *v > 0);
+        let w = u32_of(key(IMAGE, 3)).or_else(|| u32_of(key(VIDEO, 3)));
+        let h = u32_of(key(IMAGE, 4)).or_else(|| u32_of(key(VIDEO, 4)));
+        let secs = item.GetUInt64(&key(MEDIA, 3)).ok().filter(|v| *v > 0).map(|v| v as f64 / 10_000_000.0);
+        (w, h, secs)
     }
 }
 

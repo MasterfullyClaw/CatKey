@@ -5,7 +5,7 @@
 
 use std::mem::{size_of, zeroed};
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -167,12 +167,29 @@ pub fn screenshot(out: &Path, max_w: i32, quality: u8) -> Result<(u32, u32), Str
 pub struct Recording {
     stop: Arc<AtomicBool>,
     job: std::thread::JoinHandle<Result<RecDone, String>>,
-    /// The microphone is in the recording (it was asked for and Windows gave it).
-    pub mic: bool,
-    /// Why the microphone isn't in it, when it was asked for.
+    /// Why the microphone didn't come on, when it was asked for at the start.
     pub mic_note: Option<String>,
-    muted: Arc<AtomicBool>,
+    /// Windows' privacy settings kept the microphone away (show the way to let it in).
+    pub mic_blocked: bool,
+    /// The microphone is on in the recording right now.
+    mic_on: Arc<AtomicBool>,
+    /// Hands the recording a microphone (Some) or takes it away (None), part way through.
+    mic_tx: std::sync::mpsc::Sender<Option<mic::Mic>>,
+    /// How loud the microphone is right now, 0–100.
+    level: Arc<AtomicU8>,
+    /// The video has a sound track (so the microphone can join part way).
+    audio: Arc<AtomicBool>,
 }
+
+/// Why the microphone didn't come on.
+pub struct MicError {
+    /// Windows' privacy settings said no: the way to fix it is in Settings.
+    pub blocked: bool,
+    pub text: String,
+}
+
+/// The sound track's rate: the microphone is brought to it, whatever it gives.
+const ARATE: u32 = 48_000;
 
 // ------------------------------------------------------------------ the microphone
 
@@ -187,7 +204,6 @@ mod mic {
     use std::time::Duration;
 
     pub struct Mic {
-        pub rate: u32,
         pub rx: Receiver<Vec<i16>>,
         stop: Arc<AtomicBool>,
     }
@@ -226,7 +242,11 @@ mod mic {
         }
     }
 
-    pub fn open() -> Result<Mic, String> {
+    /// Open the microphone, its sound brought to `out_rate`.
+    pub fn open(out_rate: u32) -> Result<Mic, super::MicError> {
+        if let Some(why) = privacy_blocked() {
+            return Err(super::MicError { blocked: true, text: why });
+        }
         let (tx_ready, rx_ready) = channel::<Result<u32, String>>();
         let (tx, rx) = channel::<Vec<i16>>();
         let stop = Arc::new(AtomicBool::new(false));
@@ -248,7 +268,6 @@ mod mic {
                 };
                 let rate = cfg.sample_rate().0;
                 let ch = cfg.channels().max(1) as usize;
-                let out_rate = if rate == 44_100 { 44_100 } else { 48_000 };
                 let mut rs = Resample { step: rate as f64 / out_rate as f64, pos: 0.0, buf: Vec::new() };
                 let mut send = move |mono: Vec<f32>| {
                     let v = rs.run(&mono);
@@ -285,26 +304,57 @@ mod mic {
                 }
                 drop(stream);
             })
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| super::MicError { blocked: false, text: e.to_string() })?;
+        let fail = |text: String| super::MicError { blocked: text == BLOCKED, text };
         match rx_ready.recv_timeout(Duration::from_secs(4)) {
-            Ok(Ok(rate)) => Ok(Mic { rate, rx, stop }),
-            Ok(Err(e)) => Err(e),
+            Ok(Ok(_)) => Ok(Mic { rx, stop }),
+            Ok(Err(e)) => Err(fail(e)),
             Err(_) => {
                 stop.store(true, Ordering::SeqCst);
-                Err("The microphone didn't answer.".into())
+                Err(fail("The microphone didn't answer.".into()))
             }
         }
     }
+
+    pub const BLOCKED: &str = "Windows is keeping the microphone from apps like Cat Key. Turn on “Let desktop apps access your microphone” in Settings → Privacy & security → Microphone.";
 
     /// Windows' privacy switch for the microphone says no as "access denied".
     fn blocked(e: &str) -> String {
         let low = e.to_lowercase();
         if low.contains("denied") || low.contains("0x80070005") || low.contains("access") {
-            "Windows is keeping the microphone from Cat Key: Settings → Privacy & security → Microphone → let desktop apps use it.".into()
+            BLOCKED.into()
         } else {
             format!("The microphone didn't start ({e}).")
         }
     }
+
+    /// Windows' microphone privacy switches, read before asking (asking while they're off
+    /// can hang a while): microphone access for the PC or for you, and for desktop apps.
+    pub fn privacy_blocked() -> Option<String> {
+        use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+        const BASE: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\microphone";
+        let denied = |root: HKEY, sub: &str| -> bool {
+            let key = crate::win::wide(sub);
+            let name = crate::win::wide("Value");
+            let mut buf = [0u16; 32];
+            let mut size = (buf.len() * 2) as u32;
+            let r = unsafe { RegGetValueW(root, key.as_ptr(), name.as_ptr(), RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr() as *mut _, &mut size) };
+            if r != 0 {
+                return false;
+            }
+            let n = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
+            String::from_utf16_lossy(&buf[..n]).eq_ignore_ascii_case("deny")
+        };
+        if denied(HKEY_LOCAL_MACHINE, BASE) || denied(HKEY_CURRENT_USER, BASE) || denied(HKEY_CURRENT_USER, &format!("{BASE}\\NonPackaged")) {
+            return Some(BLOCKED.into());
+        }
+        None
+    }
+}
+
+/// Is Windows keeping the microphone from desktop apps? (Before asking for it.)
+pub fn mic_privacy_blocked() -> Option<String> {
+    mic::privacy_blocked()
 }
 
 pub struct RecDone {
@@ -321,30 +371,37 @@ pub const FPS: u32 = 8;
 pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool) -> Result<Recording, String> {
     let a = screen_under_pointer().ok_or("No screen found under the pointer.")?;
     let (tw, th) = fit(a, 1920);
-    // The microphone first: if Windows says no, the recording goes on without sound, and says why.
-    let (m, mic_note) = if want_mic {
-        match mic::open() {
-            Ok(m) => (Some(m), None),
+    // The microphone first: if Windows says no, the recording goes on without it, says why,
+    // and the microphone can still come in part way (once it's allowed).
+    let (m, mic_note, mic_blocked) = if want_mic {
+        match mic::open(ARATE) {
+            Ok(m) => (Some(m), None, false),
             Err(e) => {
-                crate::log(&format!("recording: no microphone: {e}"));
-                (None, Some(e))
+                crate::log(&format!("recording: no microphone: {}", e.text));
+                (None, Some(e.text), e.blocked)
             }
         }
     } else {
-        (None, None)
+        (None, None, false)
     };
-    let has_mic = m.is_some();
     let stop = Arc::new(AtomicBool::new(false));
-    let muted = Arc::new(AtomicBool::new(false));
-    let (out, frames_dir, stop2, muted2) = (out.to_path_buf(), frames_dir.to_path_buf(), stop.clone(), muted.clone());
+    let mic_on = Arc::new(AtomicBool::new(m.is_some()));
+    let level = Arc::new(AtomicU8::new(0));
+    let audio = Arc::new(AtomicBool::new(true));
+    let (mic_tx, mic_rx) = std::sync::mpsc::channel::<Option<mic::Mic>>();
+    let (out, frames_dir) = (out.to_path_buf(), frames_dir.to_path_buf());
+    let (stop2, on2, level2, audio2) = (stop.clone(), mic_on.clone(), level.clone(), audio.clone());
     let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
     let job = std::thread::Builder::new()
         .name("catgpt-record".into())
-        .spawn(move || record_loop(a, tw, th, &out, &frames_dir, &stop2, max_secs, tx, m, &muted2))
+        .spawn(move || {
+            let sound = Sound { mic: m, rx: mic_rx, on: on2, level: level2, audio: audio2 };
+            record_loop(a, tw, th, &out, &frames_dir, &stop2, max_secs, tx, sound)
+        })
         .map_err(|e| e.to_string())?;
     // Wait until the encoder is ready (or says why it isn't).
     match rx.recv_timeout(Duration::from_secs(6)) {
-        Ok(Ok(())) => Ok(Recording { stop, job, mic: has_mic, mic_note, muted }),
+        Ok(Ok(())) => Ok(Recording { stop, job, mic_note, mic_blocked, mic_on, mic_tx, level, audio }),
         Ok(Err(e)) => Err(e),
         Err(_) => {
             stop.store(true, Ordering::SeqCst);
@@ -359,14 +416,51 @@ impl Recording {
         self.job.join().map_err(|_| "The recording stopped badly.".to_string())?
     }
 
-    /// Silence the microphone for a while (the recording goes on).
-    pub fn set_muted(&self, muted: bool) {
-        self.muted.store(muted, Ordering::SeqCst);
+    /// The microphone is on in the recording right now.
+    pub fn mic_on(&self) -> bool {
+        self.mic_on.load(Ordering::SeqCst)
     }
 
-    pub fn muted(&self) -> bool {
-        self.muted.load(Ordering::SeqCst)
+    /// The microphone can be switched on and off part way (always on Windows, unless the
+    /// sound encoder wasn't there).
+    pub fn can_switch_mic(&self) -> bool {
+        self.audio.load(Ordering::SeqCst)
     }
+
+    /// How loud the microphone is right now, 0–100.
+    pub fn level(&self) -> u8 {
+        self.level.load(Ordering::Relaxed)
+    }
+
+    /// Switch the microphone on or off part way through (on: opens it, which can take a
+    /// moment; off: lets go of it, so Windows' microphone light goes out).
+    pub fn set_mic(&self, on: bool) -> Result<(), MicError> {
+        if on == self.mic_on() {
+            return Ok(());
+        }
+        if !self.audio.load(Ordering::SeqCst) {
+            return Err(MicError { blocked: false, text: "This recording has no sound track (Windows' sound encoder didn't start).".into() });
+        }
+        if on {
+            let m = mic::open(ARATE)?;
+            self.mic_tx.send(Some(m)).map_err(|_| MicError { blocked: false, text: "The recording has finished.".into() })?;
+            self.mic_on.store(true, Ordering::SeqCst);
+        } else {
+            let _ = self.mic_tx.send(None);
+            self.mic_on.store(false, Ordering::SeqCst);
+            self.level.store(0, Ordering::Relaxed);
+        }
+        Ok(())
+    }
+}
+
+/// The recording's sound: the microphone (when it's on) and how to reach the controls.
+struct Sound {
+    mic: Option<mic::Mic>,
+    rx: std::sync::mpsc::Receiver<Option<mic::Mic>>,
+    on: Arc<AtomicBool>,
+    level: Arc<AtomicU8>,
+    audio: Arc<AtomicBool>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -379,8 +473,7 @@ fn record_loop(
     stop: &AtomicBool,
     max_secs: u64,
     ready: std::sync::mpsc::Sender<Result<(), String>>,
-    mic: Option<mic::Mic>,
-    muted: &AtomicBool,
+    mut sound: Sound,
 ) -> Result<RecDone, String> {
     use windows::core::HSTRING;
     use windows::Win32::Media::MediaFoundation::*;
@@ -410,7 +503,8 @@ fn record_loop(
         let pack = |hi: u32, lo: u32| ((hi as u64) << 32) | lo as u64;
         // Low frame rate, modest bitrate: screens hardly change between frames, so text stays sharp.
         let bitrate = ((tw as f64 * th as f64 * FPS as f64 * 0.055) as u32).clamp(350_000, 1_800_000);
-        let arate = mic.as_ref().map(|m| m.rate).unwrap_or(48_000);
+        let arate = ARATE;
+        let with_audio = sound.audio.load(Ordering::SeqCst);
         let setup = || -> windows::core::Result<(IMFSinkWriter, u32, Option<u32>)> {
             let writer = MFCreateSinkWriterFromURL(&HSTRING::from(out.to_string_lossy().as_ref()), None, None)?;
             let ot = MFCreateMediaType()?;
@@ -432,9 +526,10 @@ fn record_loop(
             // A positive stride: the rows come top first.
             it.SetUINT32(&MF_MT_DEFAULT_STRIDE, (tw * 4) as u32)?;
             writer.SetInputMediaType(stream, &it, None)?;
-            // The microphone: mono AAC, from 16-bit sound.
+            // The sound track: mono AAC, from 16-bit sound. Always there (silent while the
+            // microphone is off), so the microphone can come in part way.
             let mut astream = None;
-            if mic.is_some() {
+            if with_audio {
                 let ao = MFCreateMediaType()?;
                 ao.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
                 ao.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_AAC)?;
@@ -459,11 +554,13 @@ fn record_loop(
         };
         let (writer, stream, astream) = match setup() {
             Ok(x) => x,
-            Err(e) if mic.is_some() => {
+            Err(e) if with_audio => {
                 // The sound part didn't take: say so and record the picture alone.
                 crate::log(&format!("recording: the sound encoder didn't start ({e}), recording without it"));
-                drop(mic);
-                return record_loop(a, tw, th, out, frames_dir, stop, max_secs, ready, None, muted);
+                sound.mic = None;
+                sound.on.store(false, Ordering::SeqCst);
+                sound.audio.store(false, Ordering::SeqCst);
+                return record_loop(a, tw, th, out, frames_dir, stop, max_secs, ready, sound);
             }
             Err(e) => return fail(format!("The video encoder didn't start ({e}).")),
         };
@@ -481,7 +578,10 @@ fn record_loop(
         let mut sound_at: u64 = 0;
         let mut pending: Vec<i16> = Vec::new();
         let mut heard = Instant::now();
-        let mut first_sound = true;
+        // What the microphone caught before the picture started isn't in the video.
+        if let Some(m) = &sound.mic {
+            while m.rx.try_recv().is_ok() {}
+        }
         let write_sound = |samples: &[i16], at: u64| -> windows::core::Result<()> {
             let Some(a) = astream else { return Ok(()) };
             if samples.is_empty() {
@@ -526,27 +626,37 @@ fn record_loop(
                 last_err = Some(e.to_string());
                 break;
             }
-            // The microphone's sound since the last frame (silence while it's muted, and
-            // silence to fill in if the microphone goes quiet, so the sound keeps time).
-            if let Some(m) = &mic {
-                while let Ok(v) = m.rx.try_recv() {
-                    if first_sound {
-                        // Sound starts with the picture: silence up to the first piece.
-                        first_sound = false;
-                        pending.resize((start.elapsed().as_secs_f64() * arate as f64) as usize, 0);
-                    }
-                    if muted.load(Ordering::Relaxed) {
-                        pending.extend(std::iter::repeat(0i16).take(v.len()));
-                    } else {
-                        pending.extend_from_slice(&v);
-                    }
-                    heard = Instant::now();
+            // The microphone coming in or going out (from the controls).
+            while let Ok(m) = sound.rx.try_recv() {
+                if let Some(m) = &m {
+                    while m.rx.try_recv().is_ok() {} // only from now on
                 }
+                sound.mic = m;
+                heard = Instant::now();
+                sound.level.store(0, Ordering::Relaxed);
+            }
+            // The sound since the last frame: the microphone's, or silence that keeps time
+            // with the picture while it's off (or goes quiet).
+            if astream.is_some() {
                 let due = (start.elapsed().as_secs_f64() * arate as f64) as u64;
-                if heard.elapsed() > Duration::from_secs(1) && sound_at + (pending.len() as u64) + (arate as u64 / 2) < due {
-                    first_sound = false;
-                    let gap = due - arate as u64 / 4 - sound_at - pending.len() as u64;
-                    pending.extend(std::iter::repeat(0i16).take(gap as usize));
+                if let Some(m) = &sound.mic {
+                    let mut peak = 0i32;
+                    while let Ok(v) = m.rx.try_recv() {
+                        peak = v.iter().fold(peak, |p, s| p.max((*s as i32).abs()));
+                        pending.extend_from_slice(&v);
+                        heard = Instant::now();
+                    }
+                    let lv = ((peak as f32 / 32767.0).sqrt() * 100.0).round().clamp(0.0, 100.0) as u8;
+                    sound.level.store(lv, Ordering::Relaxed);
+                    if heard.elapsed() > Duration::from_secs(1) && sound_at + (pending.len() as u64) + (arate as u64 / 2) < due {
+                        let gap = due - arate as u64 / 4 - sound_at - pending.len() as u64;
+                        pending.extend(std::iter::repeat(0i16).take(gap as usize));
+                    }
+                } else {
+                    let have = sound_at + pending.len() as u64;
+                    if have < due {
+                        pending.extend(std::iter::repeat(0i16).take((due - have) as usize));
+                    }
                 }
                 if pending.len() >= 2048 {
                     if let Err(e) = write_sound(&pending, sound_at) {
@@ -567,15 +677,12 @@ fn record_loop(
             n += 1;
         }
         let secs = n as f64 / FPS as f64;
-        if let Some(m) = mic {
-            while let Ok(v) = m.rx.try_recv() {
-                if muted.load(Ordering::Relaxed) {
-                    pending.extend(std::iter::repeat(0i16).take(v.len()));
-                } else {
+        if astream.is_some() {
+            if let Some(m) = sound.mic.take() {
+                while let Ok(v) = m.rx.try_recv() {
                     pending.extend_from_slice(&v);
                 }
             }
-            drop(m);
             // The sound track is never empty (an empty one can stop the file being finished).
             if sound_at == 0 && pending.is_empty() {
                 pending.resize((secs * arate as f64) as usize + 1, 0);
@@ -584,6 +691,8 @@ fn record_loop(
                 crate::log(&format!("recording: sound: {e}"));
             }
         }
+        sound.on.store(false, Ordering::SeqCst);
+        sound.level.store(0, Ordering::Relaxed);
         writer.Finalize().map_err(|e| format!("The video couldn't be finished ({e})."))?;
         if let Some(e) = last_err {
             if n < 2 {

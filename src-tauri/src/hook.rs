@@ -12,7 +12,12 @@
 //! * A **watchdog** on the hook thread gets every real key straight from the keyboard
 //!   (raw input). If the hook missed a key release, the watchdog finishes that press,
 //!   so the next press works the first time. If the hook stopped getting keys, the
-//!   watchdog installs it again at once (not 20 seconds later).
+//!   watchdog installs it again at once (not 10 seconds later), and if that doesn't
+//!   bring it back, starts the whole keyboard thread over.
+//!
+//! Raw input is one listener per program: whoever registers last gets the keyboard. The
+//! window library registers its own when the app is built (after this thread started), so
+//! the app asks for it back ([`Cmd::Rewatch`]) and every refresh checks it's still ours.
 
 use catkey_core::engine::{Effect, Engine, Env, KeyEvent, Out};
 use catkey_core::keys::{key_name, DUMMY_VK};
@@ -38,8 +43,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC_EX,
 };
 use windows_sys::Win32::UI::Input::{
-    GetRawInputData, RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RIDEV_INPUTSINK,
-    RID_INPUT, RIM_TYPEKEYBOARD,
+    GetRawInputData, GetRegisteredRawInputDevices, RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE,
+    RAWINPUTHEADER, RIDEV_INPUTSINK, RID_INPUT, RIM_TYPEKEYBOARD,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, CreateWindowExW, DefWindowProcW, DispatchMessageW, GetForegroundWindow, GetGUIThreadInfo, GetMessageW,
@@ -55,12 +60,16 @@ pub const MARK: usize = 0x0CA7_CA7E;
 const WM_CATKEY: u32 = WM_APP + 0x0CA;
 /// Re-install the hook every so often: keeps us first in line and recovers if
 /// Windows ever drops a hook (for example after the PC was very busy).
-const REFRESH_MS: u32 = 20_000;
+const REFRESH_MS: u32 = 10_000;
 const TIMER_REFRESH: usize = 1;
 const TIMER_WATCH: usize = 2;
-/// How long the hook may take to see a key the keyboard already reported. Windows
+/// How long the hook may take to see a key release the keyboard already reported. Windows
 /// waits at most one second for a hook (LowLevelHooksTimeout) before skipping it.
-const WATCH_GRACE_MS: u32 = 1_500;
+const WATCH_GRACE_MS: u32 = 1_000;
+/// A press the keyboard reported that the hook still hasn't seen after this long: Windows
+/// stopped calling the hook (it drops a hook that answered late once, without a word).
+/// Putting it in again is cheap, so this errs on the quick side.
+const PRESS_GRACE_MS: u32 = 500;
 /// A send that takes longer than this is written to the log (another program's
 /// keyboard hook is slowing every key down).
 const SLOW_SEND_MS: u32 = 150;
@@ -75,6 +84,9 @@ pub enum Cmd {
     StopRecord,
     /// Put the hook in again (Windows had stopped calling it).
     Refresh,
+    /// Take the raw keyboard back for the watchdog (the window library takes it for its
+    /// own window when the app is built, after this thread started).
+    Rewatch,
     Quit,
 }
 
@@ -105,6 +117,18 @@ static BEAT: AtomicU32 = AtomicU32::new(0);
 static WHERE: AtomicU32 = AtomicU32::new(0);
 static LAST_MSG: AtomicU32 = AtomicU32::new(0);
 static HOOK_CALLS: AtomicU32 = AtomicU32::new(0);
+/// Times the hook was put in again, and the keyboard thread started over, this session.
+static REINSTALLS: AtomicU32 = AtomicU32::new(0);
+static RESTARTS: AtomicU32 = AtomicU32::new(0);
+/// The keyboard thread should start over once its loop ends (it stayed deaf after being
+/// put in again).
+static RESTART: AtomicBool = AtomicBool::new(false);
+/// When the main log last heard about the hook being put back (once a minute at most).
+static LAST_KB_LOG: AtomicU32 = AtomicU32::new(0);
+/// When the keyboard thread last started over (it does so once a minute at most).
+static LAST_RESTART: AtomicU32 = AtomicU32::new(0);
+/// Cat Key runs as administrator (then it hears admin apps' keys too).
+static SELF_ELEVATED: AtomicBool = AtomicBool::new(false);
 
 /// How many key events Windows has handed to the hook so far (the window compares it with
 /// the keys it saw itself, to notice a hook Windows stopped calling).
@@ -116,11 +140,14 @@ pub fn hook_calls() -> u32 {
 pub fn pulse() -> String {
     let age = unsafe { GetTickCount() }.wrapping_sub(BEAT.load(Ordering::Relaxed));
     format!(
-        "last woke {} ms ago, at step {}, message {:#x}, hook called {} times",
+        "last woke {} ms ago, at step {}, message {:#x}, hook called {} times, put back {} times, thread started over {} times, watchdog {}",
         age,
         WHERE.load(Ordering::Relaxed),
         LAST_MSG.load(Ordering::Relaxed),
-        HOOK_CALLS.load(Ordering::Relaxed)
+        HOOK_CALLS.load(Ordering::Relaxed),
+        REINSTALLS.load(Ordering::Relaxed),
+        RESTARTS.load(Ordering::Relaxed),
+        if WATCH_ON.load(Ordering::Relaxed) { "listening" } else { "deaf" }
     )
 }
 
@@ -480,10 +507,13 @@ impl Ctx {
         if fresh.is_null() {
             return false;
         }
-        if !self.hook.is_null() {
+        // A hook Windows already dropped can hand its number on to the new one: never take
+        // out the hook we just put in.
+        if !self.hook.is_null() && self.hook != fresh {
             unsafe { UnhookWindowsHookEx(self.hook) };
         }
         self.hook = fresh;
+        REINSTALLS.fetch_add(1, Ordering::Relaxed);
         HOOK_OK.store(true, Ordering::SeqCst);
         true
     }
@@ -511,6 +541,10 @@ struct Watch {
     recent: VecDeque<(Phys, u32)>,
     last_reinstall: u32,
     timer_on: bool,
+    /// Hook calls when the watchdog last put it in again, and how many times in a row that
+    /// brought nothing back.
+    calls_at_reinstall: u32,
+    silent: u8,
 }
 
 impl Watch {
@@ -623,10 +657,60 @@ pub fn send(cmd: Cmd) {
 
 pub fn start(compiled: Arc<Compiled>, enabled: bool, effects: Sender<Effect>) {
     start_sender();
+    if !spawn_keyboard_thread(compiled, enabled, effects) {
+        crate::log("could not start the keyboard thread");
+    }
+    std::thread::spawn(|| {
+        // Once, for the log: how long Windows waits for a keyboard hook before skipping it
+        // (and, from Windows 7 on, dropping it without a word).
+        let t = hooks_timeout_ms();
+        crate::log(&format!(
+            "keyboard: Windows waits {} for a keyboard hook (LowLevelHooksTimeout){}",
+            t.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "its usual time".into()),
+            if crate::win::is_elevated() { "; Cat Key runs as administrator" } else { "" }
+        ));
+    });
+}
+
+fn spawn_keyboard_thread(compiled: Arc<Compiled>, enabled: bool, effects: Sender<Effect>) -> bool {
     std::thread::Builder::new()
         .name("catkey-keyboard".into())
         .spawn(move || unsafe { run(compiled, enabled, effects) })
-        .expect("start keyboard thread");
+        .is_ok()
+}
+
+/// HKCU\Control Panel\Desktop\LowLevelHooksTimeout, when someone set it.
+fn hooks_timeout_ms() -> Option<u32> {
+    use windows_sys::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RRF_RT_REG_SZ};
+    let key = crate::win::wide("Control Panel\\Desktop");
+    let name = crate::win::wide("LowLevelHooksTimeout");
+    unsafe {
+        let mut v: u32 = 0;
+        let mut size = 4u32;
+        if RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), RRF_RT_REG_DWORD, null_mut(), &mut v as *mut u32 as *mut c_void, &mut size) == 0 {
+            return Some(v);
+        }
+        let mut buf = [0u16; 32];
+        let mut size = (buf.len() * 2) as u32;
+        if RegGetValueW(HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(), RRF_RT_REG_SZ, null_mut(), buf.as_mut_ptr() as *mut c_void, &mut size) == 0 {
+            let n = buf.iter().position(|c| *c == 0).unwrap_or(buf.len());
+            return String::from_utf16_lossy(&buf[..n]).trim().parse().ok();
+        }
+    }
+    None
+}
+
+/// Into the main log, once a minute at most (the hook thread must never wait on the disk
+/// for long, and a flapping hook would fill the log).
+fn kb_log(text: &str) {
+    let now = unsafe { GetTickCount() };
+    let last = LAST_KB_LOG.load(Ordering::Relaxed);
+    if last != 0 && now.wrapping_sub(last) < 60_000 {
+        return;
+    }
+    LAST_KB_LOG.store(now.max(1), Ordering::Relaxed);
+    let text = text.to_string();
+    std::thread::spawn(move || crate::log(&text));
 }
 
 unsafe fn install() -> HHOOK {
@@ -639,6 +723,7 @@ unsafe fn run(compiled: Arc<Compiled>, enabled: bool, effects: Sender<Effect>) {
     PeekMessageW(&mut msg, null_mut(), WM_USER, WM_USER, PM_NOREMOVE);
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
     crate::win::opt_out_of_power_throttling_for_thread();
+    SELF_ELEVATED.store(crate::win::is_elevated(), Ordering::Relaxed);
 
     let hook = install();
     if hook.is_null() {
@@ -694,16 +779,33 @@ unsafe fn run(compiled: Arc<Compiled>, enabled: bool, effects: Sender<Effect>) {
         }
     }
     wait_sent(500);
+    let mut again: Option<(Arc<Compiled>, bool, Sender<Effect>)> = None;
+    let restart = RESTART.swap(false, Ordering::SeqCst);
     CTX.with(|c| {
         if let Some(ctx) = c.borrow_mut().as_mut() {
             if !ctx.hook.is_null() {
                 UnhookWindowsHookEx(ctx.hook);
                 ctx.hook = null_mut();
             }
+            if restart {
+                again = Some((ctx.engine.compiled(), ctx.engine.enabled(), ctx.effects.clone()));
+            }
         }
+        *c.borrow_mut() = None;
     });
+    let me = GetCurrentThreadId();
+    let _ = THREAD_ID.compare_exchange(me, 0, Ordering::SeqCst, Ordering::SeqCst);
+    if let Some((compiled, enabled, effects)) = again {
+        // A fresh thread, a fresh hook, a fresh ear: whatever Windows held against this one
+        // stays here.
+        RESTARTS.fetch_add(1, Ordering::Relaxed);
+        if spawn_keyboard_thread(compiled, enabled, effects) {
+            return;
+        }
+        crate::log("keyboard: couldn't start the keyboard thread over");
+    }
     HOOK_OK.store(false, Ordering::SeqCst);
-    THREAD_ID.store(0, Ordering::SeqCst);
+    WATCH_ON.store(false, Ordering::SeqCst);
 }
 
 unsafe fn refresh_hook() {
@@ -735,7 +837,18 @@ unsafe fn drain_commands() {
                 Cmd::Config(compiled) => ctx.engine.set_compiled(compiled),
                 Cmd::Refresh => {
                     let ok = ctx.reinstall();
-                    crate::log(&format!("keyboard: hook put in again ({})", if ok { "ok" } else { "failed" }));
+                    let ear = ensure_watch(ctx.watch.hwnd as HWND);
+                    crate::log(&format!(
+                        "keyboard: hook put in again ({}); watchdog {}",
+                        if ok { "ok" } else { "failed" },
+                        ear
+                    ));
+                }
+                Cmd::Rewatch => {
+                    // Expected once, right after the app is built.
+                    let hwnd = ctx.watch.hwnd as HWND;
+                    let ok = !hwnd.is_null() && (watch_registered(hwnd) || register_watch(hwnd));
+                    crate::log(&format!("keyboard: watchdog {}", if ok { "listening" } else { "couldn't listen to the keyboard" }));
                 }
                 Cmd::Enabled(on) => {
                     ctx.engine.set_enabled(on);
@@ -989,13 +1102,53 @@ unsafe fn create_watch_window() -> HWND {
         return hwnd;
     }
     SetTimer(hwnd, TIMER_REFRESH, REFRESH_MS, None);
-    let rid = RAWINPUTDEVICE { usUsagePage: 0x01, usUsage: 0x06, dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd };
-    if RegisterRawInputDevices(&rid, 1, size_of::<RAWINPUTDEVICE>() as u32) == 0 {
+    if !register_watch(hwnd) {
         crate::log(&format!("watchdog couldn't listen to the keyboard (error {})", GetLastError()));
-    } else {
-        WATCH_ON.store(true, Ordering::SeqCst);
     }
     hwnd
+}
+
+/// The keyboard, straight from the keyboard (raw input), to the watchdog window, even when
+/// another app has the focus.
+unsafe fn register_watch(hwnd: HWND) -> bool {
+    let rid = RAWINPUTDEVICE { usUsagePage: 0x01, usUsage: 0x06, dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd };
+    let ok = RegisterRawInputDevices(&rid, 1, size_of::<RAWINPUTDEVICE>() as u32) != 0;
+    WATCH_ON.store(ok, Ordering::SeqCst);
+    ok
+}
+
+/// Is the raw keyboard still the watchdog's? (A program has one listener per kind of
+/// device: whoever registered last has it.)
+unsafe fn watch_registered(hwnd: HWND) -> bool {
+    let mut n: u32 = 0;
+    let one = size_of::<RAWINPUTDEVICE>() as u32;
+    GetRegisteredRawInputDevices(null_mut(), &mut n, one);
+    if n == 0 {
+        return false;
+    }
+    let mut list: Vec<RAWINPUTDEVICE> = vec![zeroed(); n as usize];
+    let got = GetRegisteredRawInputDevices(list.as_mut_ptr(), &mut n, one);
+    if got == u32::MAX {
+        return false;
+    }
+    list.truncate(got as usize);
+    list.iter().any(|d| d.usUsagePage == 0x01 && d.usUsage == 0x06 && d.hwndTarget == hwnd && d.dwFlags & RIDEV_INPUTSINK != 0)
+}
+
+/// Make sure the watchdog hears the keyboard; says how it went, for the log.
+unsafe fn ensure_watch(hwnd: HWND) -> &'static str {
+    if hwnd.is_null() {
+        return "has no window";
+    }
+    if watch_registered(hwnd) {
+        WATCH_ON.store(true, Ordering::SeqCst);
+        return "listening";
+    }
+    if register_watch(hwnd) {
+        "listening again (something else in Cat Key had taken the keyboard)"
+    } else {
+        "couldn't listen to the keyboard"
+    }
 }
 
 unsafe extern "system" fn watch_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -1003,7 +1156,13 @@ unsafe extern "system" fn watch_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lpara
         WM_INPUT => on_raw_input(lparam),
         WM_TIMER => {
             match wparam {
-                TIMER_REFRESH => refresh_hook(),
+                TIMER_REFRESH => {
+                    refresh_hook();
+                    let ear = ensure_watch(hwnd);
+                    if ear.starts_with("listening again") || ear.starts_with("couldn't") {
+                        kb_log(&format!("keyboard: watchdog {ear}"));
+                    }
+                }
                 TIMER_WATCH => watch_check(),
                 _ => {}
             }
@@ -1052,6 +1211,17 @@ unsafe fn on_raw_input(lparam: LPARAM) {
     });
 }
 
+/// The app in front runs as administrator.
+unsafe fn foreground_elevated() -> bool {
+    let fg = GetForegroundWindow();
+    if fg.is_null() {
+        return false;
+    }
+    let mut pid = 0u32;
+    GetWindowThreadProcessId(fg, &mut pid);
+    crate::win::process_elevated(pid) == Some(true)
+}
+
 /// Keys the keyboard reported that the hook still hasn't seen.
 unsafe fn watch_check() {
     let now = GetTickCount();
@@ -1063,7 +1233,7 @@ unsafe fn watch_check() {
         let hook_seen = ctx.watch.hook_seen;
         let mut held = std::mem::take(&mut ctx.watch.held);
         ctx.watch.waiting.retain(|(p, at)| {
-            if now.wrapping_sub(*at) < WATCH_GRACE_MS {
+            if now.wrapping_sub(*at) < if p.down { PRESS_GRACE_MS } else { WATCH_GRACE_MS } {
                 return true;
             }
             if p.down {
@@ -1093,10 +1263,42 @@ unsafe fn watch_check() {
                 ctx.queue_out();
             }
         }
-        if (missed_press || !missed_release.is_empty()) && now.wrapping_sub(ctx.watch.last_reinstall) > 3_000 {
-            ctx.watch.last_reinstall = now;
+        // Typing into an app that runs as administrator while Cat Key doesn't: Windows keeps
+        // those keys from every hook that isn't (the keyboard itself still reports them).
+        // Nothing is wrong with the hook then, so leave it be.
+        let admin_app = (missed_press || !missed_release.is_empty())
+            && !SELF_ELEVATED.load(Ordering::Relaxed)
+            && foreground_elevated();
+        if (missed_press || !missed_release.is_empty()) && !admin_app && now.wrapping_sub(ctx.watch.last_reinstall) > 1_000 {
+            let calls = HOOK_CALLS.load(Ordering::Relaxed);
+            // Put in again last time, and not one key since: this thread is the problem.
+            if missed_press && ctx.watch.last_reinstall != 0 && calls == ctx.watch.calls_at_reinstall {
+                ctx.watch.silent = ctx.watch.silent.saturating_add(1);
+            } else {
+                ctx.watch.silent = 0;
+            }
+            ctx.watch.last_reinstall = now.max(1);
+            let restarted = LAST_RESTART.load(Ordering::Relaxed);
+            if ctx.watch.silent >= 2 && (restarted == 0 || now.wrapping_sub(restarted) > 60_000) {
+                LAST_RESTART.store(now.max(1), Ordering::Relaxed);
+                kb_log(&format!("keyboard: Windows stopped calling the hook and putting it back didn't help; starting the keyboard thread over ({})", pulse()));
+                if logging {
+                    diag_line("watchdog: the hook stayed deaf → starting the keyboard thread over".into());
+                }
+                ctx.engine.hard_reset();
+                ctx.queue_out();
+                ctx.watch.reset();
+                RESTART.store(true, Ordering::SeqCst);
+                PostQuitMessage(0);
+                return;
+            }
             if ctx.reinstall() {
                 WATCH_REINSTALLS.fetch_add(1, Ordering::SeqCst);
+                ctx.watch.calls_at_reinstall = HOOK_CALLS.load(Ordering::Relaxed);
+                kb_log(&format!(
+                    "keyboard: Windows stopped calling the hook (missed a key {}); put it back at once",
+                    if missed_press { "press" } else { "release" }
+                ));
                 if logging {
                     diag_line("watchdog: the hook was missing keys → installed it again".into());
                 }
