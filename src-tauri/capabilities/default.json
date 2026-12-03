@@ -22,7 +22,9 @@
     "catstart",
     "finder",
     "islandweb",
-    "wallpaper"
+    "wallpaper",
+    "permit",
+    "guide"
   ],
   "permissions": [
     "core:default",

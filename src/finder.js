@@ -817,10 +817,111 @@ function moveSel(dx, extend) {
   if (extend) { S.sel.add(p); S.anchorKey = p; paintSel(); } else { selectOnly(p); S.anchorKey = null; }
   items.querySelector(`.it[data-path="${CSS.escape(p)}"]`)?.scrollIntoView({ block: 'nearest' });
 }
+// ------------------------------------------------------------------ a quick look
+
+// Space with something picked: a quick look at it, growing out of where it sits, like the
+// Mac's Finder: a picture (or a video's frame, a document's first page) big, anything else its
+// icon and what it is. Space or Esc puts it away; the arrows look at the next one; Enter
+// opens it. With nothing picked, Space scrolls.
+const PEEK = { el: null, path: '' };
+const PEEK_KINDS = ['image', 'video', 'pdf', 'doc', 'slides', 'sheet', 'font', 'model'];
+function peekRect(path) {
+  const el = items.querySelector(`.it[data-path="${CSS.escape(path)}"]`);
+  return el ? el.getBoundingClientRect() : null;
+}
+function peekFill(e) {
+  const card = PEEK.el.querySelector('.pk-card');
+  const art = card.querySelector('.pk-art');
+  const info = card.querySelector('.pk-info');
+  card.querySelector('.pk-name').textContent = e.name;
+  art.textContent = '';
+  art.classList.remove('pic');
+  const k = kindOf(e);
+  const big = h('span', { class: 'pk-icon' });
+  big.append(iconFor(e, true));
+  art.append(big);
+  if (!e.dir && PEEK_KINDS.includes(k)) {
+    const want = e.path;
+    invoke('finder_thumb', { path: e.path, size: 1024 }).then((url) => {
+      if (!url || PEEK.path !== want) return;
+      art.textContent = '';
+      art.classList.add('pic');
+      art.append(h('img', { src: url, alt: '' }));
+    }).catch(() => {});
+  }
+  const d = factsFor(e);
+  const line = (dt, dd) => (dd ? [h('dt', { text: dt }), h('dd', { text: dd })] : null);
+  info.textContent = '';
+  info.append(h('dl', {},
+    line('Kind', (d && d.kind) || typeName(e)),
+    e.dir ? line('Inside', d && d.items != null ? `${d.items}${d.more ? '+' : ''} ${d.items === 1 ? 'thing' : 'things'}` : '') : line('Size', size(e.size)),
+    line(k === 'video' ? 'Resolution' : 'Dimensions', d && d.width && d.height ? `${d.width} × ${d.height}` : ''),
+    line('Length', d && d.secs ? dur(d.secs) : ''),
+    line('Modified', when(e.modified))));
+  if (d === null) setTimeout(() => { if (PEEK.path === e.path) peekFill(e); }, 350);
+}
+function peekOpen(e) {
+  if (!PEEK.el) {
+    PEEK.el = h('div', { class: 'peek', onclick: (ev) => { if (ev.target === PEEK.el) peekClose(); } },
+      h('div', { class: 'pk-card' },
+        h('div', { class: 'pk-head' }, h('b', { class: 'pk-name' }),
+          h('button', { type: 'button', class: 'pk-open', html: `${MI.open}<span>Open</span>`, onclick: () => { const x = S.shown.find((y) => y.path === PEEK.path); if (x) openEntry(x); peekClose(); } }),
+          h('button', { type: 'button', class: 'pk-x', 'aria-label': 'Close', text: '✕', onclick: () => peekClose() })),
+        h('div', { class: 'pk-art' }), h('div', { class: 'pk-info' })));
+    document.body.append(PEEK.el);
+  }
+  const fresh = !PEEK.path;
+  PEEK.path = e.path;
+  peekFill(e);
+  PEEK.el.classList.add('on');
+  if (!fresh) return;
+  // Grow out of the thing itself.
+  const card = PEEK.el.querySelector('.pk-card');
+  const from = peekRect(e.path);
+  card.style.transition = 'none';
+  if (from) {
+    const to = card.getBoundingClientRect();
+    const sx = Math.max(0.05, from.width / to.width), sy = Math.max(0.05, from.height / to.height);
+    card.style.transform = `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${sx}, ${sy})`;
+  } else card.style.transform = 'scale(.85)';
+  card.style.opacity = '0';
+  void card.offsetWidth;
+  card.style.transition = '';
+  card.style.transform = '';
+  card.style.opacity = '';
+}
+function peekClose() {
+  if (!PEEK.el || !PEEK.path) return;
+  const card = PEEK.el.querySelector('.pk-card');
+  const from = peekRect(PEEK.path);
+  if (from) {
+    const to = card.getBoundingClientRect();
+    card.style.transform = `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${Math.max(0.05, from.width / to.width)}, ${Math.max(0.05, from.height / to.height)})`;
+  }
+  card.style.opacity = '0';
+  PEEK.el.classList.remove('on');
+  PEEK.path = '';
+  setTimeout(() => { if (!PEEK.path) { card.style.transform = ''; card.style.opacity = ''; } }, 260);
+}
+
 document.addEventListener('keydown', (e) => {
   if (S.renaming) return;
   const typing = e.target.closest?.('input');
   const mod = e.ctrlKey || e.metaKey;
+  // A quick look is open: Space or Esc puts it away, the arrows go to the next one, Enter opens.
+  if (PEEK.path && !typing) {
+    if (e.key === ' ' || e.key === 'Escape') { e.preventDefault(); peekClose(); return; }
+    if (e.key === 'Enter') { e.preventDefault(); const x = S.shown.find((y) => y.path === PEEK.path); peekClose(); if (x) openEntry(x); return; }
+    const step = { ArrowRight: S.view === 'grid' ? 1 : 0, ArrowLeft: S.view === 'grid' ? -1 : 0, ArrowDown: S.view === 'grid' ? 2 : 1, ArrowUp: S.view === 'grid' ? -2 : -1 }[e.key];
+    if (step) { e.preventDefault(); moveSel(step, false); const s = selected(); if (s.length === 1) peekOpen(s[0]); return; }
+  }
+  if (e.key === ' ' && !typing && !mod && !(S.typed && performance.now() - (S.typedAt || 0) < 800)) {
+    e.preventDefault();
+    const s = selected();
+    if (s.length) peekOpen(s.find((x) => x.path === (S.anchorKey || S.anchor)) || s[0]);
+    else pane.scrollBy({ top: (e.shiftKey ? -1 : 1) * pane.clientHeight * 0.85, behavior: 'smooth' });
+    return;
+  }
   if (e.key === 'Escape') { closeMenu(); if (typing === $('#find')) { $('#find').value = ''; S.q = ''; render(); pane.focus(); } else selectOnly(null); return; }
   if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#find').focus(); return; }
   if (mod && e.key.toLowerCase() === 'l') { e.preventDefault(); editPath(); return; }

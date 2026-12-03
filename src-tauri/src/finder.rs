@@ -511,7 +511,7 @@ pub struct Details {
     pub hidden: bool,
 }
 
-fn details(path: &str) -> Result<Details, String> {
+pub(crate) fn details(path: &str) -> Result<Details, String> {
     let md = std::fs::metadata(path).map_err(|e| format!("Couldn't read it: {e}"))?;
     let secs = |t: std::io::Result<std::time::SystemTime>| t.ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
     let name = Path::new(path).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
@@ -552,6 +552,22 @@ fn details(path: &str) -> Result<Details, String> {
         }
     }
     Ok(d)
+}
+
+/// For the Mac checks: what Cat Finder asks about each file in `dir` (its details and its
+/// Quick Look picture), one by one, with each answer in the log. A crash stops here, at the
+/// file it was on.
+#[cfg(target_os = "macos")]
+pub fn check(dir: &str) {
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
+    let mut paths: Vec<String> = rd.filter_map(|e| e.ok()).map(|e| e.path().to_string_lossy().to_string()).collect();
+    paths.sort();
+    for p in paths {
+        crate::log(&format!("finder check: {p}"));
+        let d = details(&p).map(|d| format!("{} {:?}x{:?} {:?}s", d.kind, d.width, d.height, d.secs));
+        let t = crate::mac_meta::thumbnail(&p, 256).map(|u| u.len()).unwrap_or(0);
+        crate::log(&format!("finder check: {p} → {d:?}, picture {t} bytes"));
+    }
 }
 
 /// The Review pane: what one picked thing is (off the main thread: a network drive can be slow).

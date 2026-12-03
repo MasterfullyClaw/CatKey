@@ -111,6 +111,14 @@ export function createMock() {
           return { claudeInstalled: params.get('claude') !== '0', claudeConnected: params.get('claude') === 'on', entry: '{\n  "mcpServers": {\n    "catkey": { "command": "C:\\\\Users\\\\me\\\\AppData\\\\Local\\\\Cat Key\\\\CatKey.exe", "args": ["--mcp"] }\n  }\n}', claudeCode: 'claude mcp add catkey -- "C:\\Users\\me\\AppData\\Local\\Cat Key\\CatKey.exe" --mcp', tempPlace: false };
         case 'mcp_connect':
           return null;
+        case 'permissions_list':
+          return params.get('mac') === '1' ? [
+            { id: 'accessibility', name: 'Accessibility', what: 'Your shortcuts and remapped keys work in every app, and Cat Key can move and switch windows.', essential: true, state: 'on', canRevoke: true },
+            { id: 'input', name: 'Input Monitoring', what: 'Cat Key hears the keys you press, so a shortcut fires wherever you are.', essential: true, state: params.get('perm') === 'off' ? 'off' : 'on', canRevoke: true },
+            { id: 'screen', name: 'Screen & System Audio Recording', what: 'CatGPT’s screenshots and recordings, and window names in the app switcher.', essential: false, state: 'off', canRevoke: true },
+            { id: 'mic', name: 'Microphone', what: 'Your voice in a recording, only when you switch that on.', essential: false, state: 'ask', canRevoke: true },
+            { id: 'files', name: 'Files & Folders', what: 'Cat Finder showing your Desktop, Documents and Downloads. macOS asks the first time you open each.', essential: false, state: 'ask', canRevoke: true },
+          ] : [{ id: 'admin', name: 'Run as administrator', what: 'Your shortcuts reach apps that run as administrator too.', essential: false, state: 'off', canRevoke: false }];
         case 'catgpt_info': {
           const svg = (c, t) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><rect width="640" height="400" fill="${c}"/><rect x="40" y="40" width="560" height="40" rx="8" fill="#fff" opacity=".7"/><text x="320" y="240" font-size="44" font-family="sans-serif" text-anchor="middle" fill="#fff">${t}</text></svg>`)}`;
           window.__cgImgs = { s1: svg('#3B6FD9', 'Screenshot'), c1: svg('#7A3FD1', 'Canvas'), r1: svg('#1F8A5B', 'Recording') };

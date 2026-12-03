@@ -416,6 +416,7 @@ struct RecordPayload {
 fn cat_tool(app: &AppHandle, tool: &str) {
     match tool.trim().trim_end_matches('/').to_lowercase().as_str() {
         "switch" | "switcher" => crate::switcher::from_shortcut(),
+        "start" | "catstart" => crate::catstart::toggle(),
         "catgpt" => crate::catgpt::from_shortcut(""),
         "island" => crate::island::open_from_shortcut(""),
         t if t.starts_with("island/") => crate::island::open_from_shortcut(&t[7..]),
@@ -644,6 +645,12 @@ pub fn run(args: Vec<String>) {
             crate::island::island_info,
             crate::island::island_notch,
             crate::island::island_room,
+            crate::perms::permissions_list,
+            crate::perms::permission_allow,
+            crate::perms::permission_revoke,
+            crate::permit::guide_ready,
+            crate::permit::guide_close,
+            crate::permit::guide_drag,
             crate::island::island_slim,
             crate::island::island_vitals,
             crate::island::island_catgpt,
@@ -821,6 +828,7 @@ pub fn run(args: Vec<String>) {
             crate::switcher::start(&handle, &coach_settings.switcher);
             crate::ambience::start(&handle);
             crate::island::start(&handle, &settings.island);
+            crate::perms::watch(handle.clone());
             crate::taskbar::recover();
             crate::catstart::start(&handle);
             crate::appdock::start(&handle, &settings.app_dock);

@@ -465,6 +465,7 @@ function spotPicker(cur, mac, onPick) {
 /** Cat Key's own tools, for a shortcut's "Open app". */
 const CAT_TOOLS = {
   'catkey://switch': { name: 'App switcher', sub: 'Your open windows, with the keys' },
+  'catkey://start': { name: 'Cat Start', sub: 'Your apps, recent files and search (press again to close)' },
   'catkey://catgpt': { name: 'CatGPT', sub: 'Opens CatGPT on the island: screenshot, draw, record, send to Claude or ChatGPT' },
   'catkey://catgpt/shot': { name: 'CatGPT screenshot', sub: 'Straight into the basket' },
   'catkey://catgpt/draw': { name: 'CatGPT canvas', sub: 'Draw and write on the screen' },
@@ -513,6 +514,7 @@ const SECTIONS = [
   { id: 'library', label: 'Shortcut Library', ic: 'book', pages: [['library', 'Shortcut packs', 'book'], ['ai', 'Cat Builder', 'wand']] },
   { id: 'train', label: 'Shortcut Trainer', ic: 'target', pages: [['train', 'Trainer', 'target']] },
   { id: 'catgpt', label: 'CatGPT', ic: 'chat', pages: [['catgpt', 'CatGPT', 'chat']] },
+  { id: 'perms', label: 'Permissions', ic: 'shield', pages: [['perms', 'Permissions', 'shield']] },
 ];
 // The sidebar, grouped: your profile on top, then the shortcuts, the AI, what's on your
 // desktop, how it looks and sounds, and the app itself.
@@ -577,6 +579,7 @@ function renderSide() {
     supportPin(),
     h('label', { class: 'side-find' }, h('span', { class: 'ic', html: icon('search') }), find),
     item(all.profile),
+    permsItem(item(all.perms)),
     ...SIDE_GROUPS.flatMap(([label, ids]) => [h('div', { class: 'side-label', text: label }), ...ids.map((id) => all[id]).filter(Boolean).map(item)]),
     h('div', { class: 'side-gap' }),
     sideUpdate(),
@@ -710,7 +713,7 @@ function renderTabs() {
   }
 }
 
-const VIEW_BOX = { shortcuts: '#list', library: '#library', templates: '#templates', ai: '#aihelp', train: '#train', warrior: '#warrior', coach: '#coach-page', catgpt: '#catgpt-page', about: '#about-page', support: '#about-page', soon: '#soon-page', ...Object.fromEntries(PREFS.map((p) => [p, '#prefs-page'])) };
+const VIEW_BOX = { shortcuts: '#list', library: '#library', templates: '#templates', ai: '#aihelp', train: '#train', warrior: '#warrior', coach: '#coach-page', catgpt: '#catgpt-page', perms: '#perms-page', about: '#about-page', support: '#about-page', soon: '#soon-page', ...Object.fromEntries(PREFS.map((p) => [p, '#prefs-page'])) };
 function applyView() {
   for (const v of Object.keys(VIEW_BOX)) $('#app').classList.toggle(`view-${v}`, S.view === v);
   if (S.view !== 'shortcuts' && SEL.on) setSelecting(false);
@@ -723,6 +726,8 @@ function applyView() {
   if (S.view === 'support') renderSupport();
   if (S.view === 'coach') renderCoach();
   if (S.view === 'catgpt') renderCatGPT();
+  if (S.view === 'perms') renderPerms();
+  permBanner();
   $('#btn-about')?.setAttribute('aria-pressed', String(S.view === 'about'));
   $('#btn-soon')?.setAttribute('aria-pressed', String(S.view === 'soon'));
   if (S.view === 'soon') renderSoon();
@@ -1688,6 +1693,8 @@ function wire() {
   });
   backend.listen('ck://catgpt-note', (e) => { toast(String(e.payload)); cgLoad(true).then(() => { if (S.view === 'catgpt') renderCatGPT(); }); });
   backend.listen('ck://catgpt-open', () => { cgLoad(true).finally(() => setView('catgpt')); });
+  backend.listen('ck://perms', (e) => { PERMS.list = e.payload || []; renderSide(); permBanner(); if (S.view === 'perms') renderPerms(); });
+  permsLoad().then(() => { renderSide(); permBanner(); });
   // Files dropped on the window while CatGPT is open go into its basket.
   backend.listen('tauri://drag-drop', (e) => {
     const paths = e.payload?.paths || [];
@@ -2946,6 +2953,7 @@ function appDockSection() {
         switchEl(rep, 'In the Dock’s place', () => setAppDock({ replace: !rep }))),
       settingRow('Tuck it away', tuck === 'always' ? 'Hidden until you point at the edge of the screen.' : tuck === 'never' ? 'Always there, and windows keep clear of it: maximized, filled or tiled windows stop at the top of the bar, like on Windows.' : 'A Mac keeps no room for a dock, so when the app you’re in has a window over it, it slides away. Point at the edge of the screen and it comes back.',
         seg('Tuck it away', tuck, [['maximized', 'When covered'], ['always', 'Always'], ['never', 'Never']], (v) => setAppDock({ hide: v, autohide: false }))),
+      catStartKeysRow(),
       settingRow('Cat Finder button', 'A folder with cat’s ears next to the cat’s nose opens Cat Finder (right-click it for Finder and Downloads).',
         switchEl(d.finder !== false, 'Cat Finder button', () => setAppDock({ finder: d.finder === false }))),
       settingRow('The tail shows the desktop', 'Click the cat’s tail at the end and every app hides; click it again and they come back.',
@@ -5669,6 +5677,97 @@ function cgLoad(force = false) {
   if (!force && CG.info && Date.now() - CG.at < 4000) return Promise.resolve(CG.info);
   CG.loading ||= invoke('catgpt_info').then((x) => { CG.info = x; CG.at = Date.now(); renderTabs(); return x; }).finally(() => { CG.loading = null; });
   return CG.loading;
+}
+// ------------------------------------------------------------------ permissions
+
+// What Cat Key is allowed to do, each with a light: green on, red off, grey for one macOS
+// asks about the first time it's needed. The essential ones make Cat Key work at all; while
+// one is off, every page says so at the top (and the island does too).
+const PERMS = { list: null, loading: false };
+function permsLoad() {
+  if (PERMS.loading) return Promise.resolve();
+  PERMS.loading = true;
+  return invoke('permissions_list').then((l) => { PERMS.list = l || []; }).catch(() => { PERMS.list = PERMS.list || []; }).finally(() => { PERMS.loading = false; });
+}
+const permsMissing = () => (PERMS.list || []).filter((p) => p.essential && p.state !== 'on');
+function permsItem(el) {
+  const miss = permsMissing().length;
+  el.classList.toggle('alert', miss > 0);
+  el.append(h('span', { class: `perm-dot ${miss ? 'off' : PERMS.list ? 'on' : ''}`, title: miss ? `${miss} essential permission${miss > 1 ? 's' : ''} off` : 'All set' }));
+  return el;
+}
+function permBanner() {
+  let bar = $('#perm-banner');
+  const miss = permsMissing();
+  if (!miss.length || S.view === 'perms') { bar?.remove(); return; }
+  if (!bar) {
+    bar = h('div', { id: 'perm-banner', class: 'perm-banner', role: 'alert' });
+    $('#scroll main')?.prepend(bar);
+  }
+  bar.textContent = '';
+  bar.append(h('span', { class: 'perm-dot off' }),
+    h('span', { class: 'txt', text: `Cat Key needs ${miss.map((p) => p.name).join(' and ')} to work.` }),
+    h('button', { class: 'btn small strong', type: 'button', text: 'Fix it', onclick: () => setView('perms') }));
+}
+function permRow(p) {
+  const mac = PLAT() === 'mac';
+  const light = p.state === 'on' ? 'on' : p.state === 'ask' ? 'ask' : 'off';
+  const status = p.state === 'on' ? 'Allowed' : p.state === 'ask' ? 'Asks when needed' : 'Not allowed';
+  const act = async (cmd, done) => {
+    try { await invoke(cmd, { id: p.id }); if (done) toast(done, { ms: 6000 }); } catch (e) { toast(String(e), { kind: 'warn' }); }
+    setTimeout(() => permsLoad().then(() => { if (S.view === 'perms') renderPerms(); renderSide(); permBanner(); }), 1500);
+  };
+  const buttons = [];
+  if (p.state !== 'on') {
+    buttons.push(h('button', { class: `btn small${p.essential ? ' strong' : ''}`, type: 'button', text: p.id === 'admin' ? 'Allow once' : 'Allow',
+      onclick: () => (p.id === 'admin' ? setAdmin(true) : act('permission_allow', mac ? 'System Settings is open. Switch Cat Key on there: if it isn’t in the list, drag it in from the little card at the bottom of the screen.' : '')) }));
+  } else if (mac) {
+    buttons.push(h('button', { class: 'btn small', type: 'button', text: 'Open Settings', onclick: () => act('permission_allow') }));
+  }
+  if (p.canRevoke && p.state !== 'off' && mac) {
+    buttons.push(h('button', { class: 'btn small danger', type: 'button', text: 'Revoke', onclick: async () => {
+      if (!(await confirmBox(`Take back ${p.name}?`, p.essential ? `Cat Key stops working until you allow it again. ${p.what}` : `macOS forgets Cat Key’s switch and asks again next time. ${p.what}`, 'Revoke', true))) return;
+      act('permission_revoke', `${p.name}: taken back.`);
+    } }));
+  }
+  return h('div', { class: `perm-row ${light}` },
+    h('span', { class: `perm-dot ${light}` }),
+    h('div', { class: 'perm-txt' }, h('b', { text: p.name }), h('span', { class: 'hint', text: p.what })),
+    h('span', { class: `perm-state ${light}`, text: status }),
+    h('div', { class: 'row' }, ...buttons));
+}
+function renderPerms() {
+  const box = $('#perms-page');
+  if (!box) return;
+  if (!PERMS.list) { permsLoad().then(() => { if (S.view === 'perms') renderPerms(); }); }
+  const list = PERMS.list || [];
+  const mac = PLAT() === 'mac';
+  const ess = list.filter((p) => p.essential), opt = list.filter((p) => !p.essential);
+  box.textContent = '';
+  box.append(
+    h('section', { class: 'wr-card' },
+      h('h2', { class: 'display', text: 'Permissions' }),
+      h('p', { class: 'hint', text: mac
+        ? 'What macOS lets Cat Key do. Green is allowed. Allow opens the right page of System Settings; if Cat Key isn’t in its list, drag it in from the little card that comes up at the bottom of the screen (or press + and pick Cat Key in Applications). Every update needs them once more: macOS sees each new version as a new app.'
+        : 'What Windows lets Cat Key do. Green is allowed.' }),
+      ess.length ? h('h3', { text: 'Needed to work' }) : null, ...ess.map(permRow),
+      opt.length ? h('h3', { text: 'For some parts' }) : null, ...opt.map(permRow),
+      list.length ? null : h('p', { class: 'hint', text: 'Looking…' }),
+      h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn small', type: 'button', html: `${icon('refresh')}<span>Check again</span>`, onclick: () => permsLoad().then(() => { renderPerms(); renderSide(); }) }))));
+}
+
+/** The keys that open Cat Start on a Mac (⌘⌥Space unless you change them), as a shortcut of
+ *  your own: Change opens it in the editor. */
+function catStartKeysRow() {
+  const r = rules().find((x) => x.action?.type === 'launch' && /^catkey:\/\/(cat)?start\/?$/i.test((x.action.target || '').trim()));
+  const keys = 'Win+Alt+Space';
+  return settingRow('Cat Start keys', r ? 'Press them anywhere and Cat Start opens (again, and it closes). The cat’s nose on the Cat Dock opens it too.' : 'No keys open Cat Start yet: the cat’s nose on the Cat Dock does.',
+    r ? h('div', { class: 'row' }, kcaps(kb(r.trigger)), h('button', { class: 'btn small', type: 'button', text: 'Change', onclick: () => openEditor(r) }))
+      : h('button', { class: 'btn small strong', type: 'button', text: `Use ${kb(keys)}`, onclick: () => {
+        if (rules().some((x) => x.trigger === keys)) { toast(`${kb(keys)} already does something. Choose other keys.`, { kind: 'warn' }); return; }
+        commit({ ...S.config, rules: [...rules(), { id: newId(), enabled: true, name: 'Cat Start', trigger: keys, action: { type: 'launch', target: 'catkey://start', args: '' }, scope: { mode: 'all', apps: [] } }] })
+          .then(() => toast(`${kb(keys)} opens Cat Start, anywhere.`));
+      } }));
 }
 const cgRules = () => rules().filter((r) => r.action?.type === 'launch' && /^catkey:\/\/catgpt\/?$/i.test((r.action.target || '').trim()));
 const cgDefaultKeys = () => (PLAT() === 'mac' ? 'Win+Shift+Space' : 'Ctrl+Shift+Space');

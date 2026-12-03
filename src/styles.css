@@ -1635,3 +1635,25 @@ body, .ck { font-family: var(--sans); }
 .split-btn > .btn:first-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
 .split-btn > .btn.dd { margin-left: 2px; padding: 0 9px; border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
 .split-btn > .btn.dd svg { width: 15px; height: 15px; }
+
+/* ---------- permissions: a light for each */
+.perms-page { display: none; flex-direction: column; gap: 14px; }
+.view-perms .perms-page { display: flex; }
+.view-perms :is(.toolbar, .list, .list-head, .suggest) { display: none; }
+.perms-page h3 { margin: 14px 0 4px; font-size: 12px; letter-spacing: .6px; text-transform: uppercase; color: var(--mu); }
+.perm-row { display: grid; grid-template-columns: 14px 1fr auto auto; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--s2); border: 1px solid var(--line); margin-top: 8px; }
+.perm-row.off { border-color: color-mix(in srgb, #FF5A6E 45%, var(--line)); }
+.perm-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.perm-txt b { font-size: 14px; }
+.perm-state { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.perm-state.on { color: #4ADE80; } .perm-state.off { color: #FF6B7F; } .perm-state.ask { color: var(--mu); }
+.perm-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mu); flex: none; display: inline-block; }
+.perm-dot.on { background: #4ADE80; box-shadow: 0 0 0 3px rgba(74,222,128,.18), 0 0 10px rgba(74,222,128,.6); }
+.perm-dot.off { background: #FF5A6E; box-shadow: 0 0 0 3px rgba(255,90,110,.18); animation: permpulse 1.6s ease-in-out infinite; }
+.perm-dot.ask { background: #8E8E97; }
+@keyframes permpulse { 50% { box-shadow: 0 0 0 6px rgba(255,90,110,.08); } }
+.side-item .perm-dot { margin-left: auto; width: 8px; height: 8px; }
+.side-item .perm-dot:not(.on):not(.off) { display: none; }
+.perm-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin: 0 0 12px; border-radius: 14px; background: color-mix(in srgb, #FF5A6E 12%, var(--s2)); border: 1px solid color-mix(in srgb, #FF5A6E 45%, transparent); }
+.perm-banner .txt { flex: 1; font-weight: 600; }
+@media (max-width: 720px) { .perm-row { grid-template-columns: 14px 1fr; } .perm-row .perm-state, .perm-row .row { grid-column: 2; } }

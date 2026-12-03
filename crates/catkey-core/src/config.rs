@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 /// 2 = 1.0.2: Alt+T (new tab) joined the starter set; user templates.
 /// 3 = 1.2.0: cat sounds are on by default.
-pub const CONFIG_VERSION: u32 = 10;
+pub const CONFIG_VERSION: u32 = 11;
 
 fn yes() -> bool {
     true
@@ -348,11 +348,16 @@ pub struct WidgetItem {
     pub y: f64,
 }
 
+/// Where each widget starts. On a Mac the desktop's icons line up on the right, so all of
+/// them stack down the left there (the computer, the calendar, the timer, the to-do list),
+/// with the clock at the top in the middle.
 fn widget_items() -> Vec<WidgetItem> {
-    [("clock", true, 0.34, 0.1), ("calendar", true, 0.018, 0.17), ("computer", true, 0.018, 0.035), ("timer", true, 0.875, 0.025), ("todo", true, 0.875, 0.135)]
-        .into_iter()
-        .map(|(k, on, x, y)| WidgetItem { kind: k.into(), on, x, y })
-        .collect()
+    let spots: [(&str, bool, f64, f64); 5] = if cfg!(target_os = "macos") {
+        [("clock", true, 0.34, 0.1), ("calendar", true, 0.018, 0.17), ("computer", true, 0.018, 0.035), ("timer", true, 0.012, 0.462), ("todo", true, 0.012, 0.592)]
+    } else {
+        [("clock", true, 0.34, 0.1), ("calendar", true, 0.018, 0.17), ("computer", true, 0.018, 0.035), ("timer", true, 0.875, 0.025), ("todo", true, 0.875, 0.135)]
+    };
+    spots.into_iter().map(|(k, on, x, y)| WidgetItem { kind: k.into(), on, x, y }).collect()
 }
 fn widget_clock() -> String {
     // 2.11: the tail clock (big, the date centred under it) is the default.
@@ -1146,6 +1151,34 @@ impl Config {
                 self.settings.widgets.clock = "cat".into();
             }
             changed = true;
+        }
+        if self.version < 11 && cfg!(target_os = "macos") {
+            // 2.13.2: ⌘⌥Space opens Cat Start on a Mac (the Windows key does on Windows),
+            // unless those keys already do something or Cat Start already has keys.
+            let has_start = self.rules.iter().any(|r| matches!(&r.action, Action::Launch { target, .. } if target.trim_end_matches('/') == "catkey://start"));
+            if let Ok(keys) = Shortcut::parse("Win+Alt+Space") {
+                if !has_start && !self.rules.iter().any(|r| r.trigger == keys) {
+                    self.rules.push(Rule {
+                        id: new_id(),
+                        enabled: true,
+                        name: "Cat Start".into(),
+                        trigger: keys,
+                        action: Action::Launch { target: "catkey://start".into(), args: String::new() },
+                        scope: Scope::default(),
+                        source: String::new(),
+                    });
+                    changed = true;
+                }
+            }
+            // 2.13.2: on a Mac the timer and the to-do list start on the left with the others
+            // (the desktop's icons are on the right); only where they still sit where they began.
+            for (kind, x, y) in [("timer", 0.012, 0.462), ("todo", 0.012, 0.592)] {
+                if let Some(w) = self.settings.widgets.items.iter_mut().find(|w| w.kind == kind && w.x == 0.875 && (w.y == 0.025 || w.y == 0.135)) {
+                    w.x = x;
+                    w.y = y;
+                    changed = true;
+                }
+            }
         }
         if self.version < 10 {
             // 2.13: the app switcher's spots are the two bottom corners. Configs saved

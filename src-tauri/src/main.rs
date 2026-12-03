@@ -34,6 +34,7 @@ mod mcp;
 mod shape;
 mod paws;
 mod permit;
+mod perms;
 #[cfg(windows)]
 mod nap;
 mod switcher;
@@ -117,6 +118,15 @@ fn main() {
             }
             None => println!("{text}"),
         }
+        return;
+    }
+    // For the Mac checks: what Cat Finder asks about each file in a folder, then quit.
+    #[cfg(target_os = "macos")]
+    if let Some(i) = args.iter().position(|a| a == "--finder-check") {
+        if let Some(dir) = args.get(i + 1) {
+            finder::check(dir);
+        }
+        log("finder check: done");
         return;
     }
     log(&format!("start {} ({})", env!("CARGO_PKG_VERSION"), std::env::consts::OS));

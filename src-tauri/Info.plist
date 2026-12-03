@@ -2,7 +2,27 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <!-- What macOS shows when it asks you. Without these, macOS may close an app that touches
+       a protected place instead of asking (Cat Finder opening your folders and their files). -->
   <key>NSMicrophoneUsageDescription</key>
   <string>Cat Key records your microphone with a screen recording, only when you switch that on.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>Cat Finder shows the files on your Desktop when you open it there.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Cat Finder shows your Documents when you open them.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Cat Finder shows your Downloads when you open them.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>Cat Finder shows the files on a USB drive or card when you open it.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>Cat Finder shows the files on a network drive when you open it.</string>
+  <key>NSAppleMusicUsageDescription</key>
+  <string>Cat Finder shows a song's details and artwork when you pick it.</string>
+  <key>NSPhotoLibraryUsageDescription</key>
+  <string>Cat Finder shows a picture's preview when you pick it.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>Cat Key asks an app to open what you sent it (a chat, a file).</string>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>The island's control centre shows whether Bluetooth is on and lets you switch it.</string>
 </dict>
 </plist>

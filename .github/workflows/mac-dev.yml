@@ -38,6 +38,26 @@ jobs:
           ln -s /Applications dmg/Applications
           hdiutil create -volname "Cat Key" -srcfolder dmg -ov -format UDZO out/CatKey-mac-dev.dmg
           ls -la out
+      - name: Cat Finder's look at all kinds of files (details and Quick Look pictures)
+        run: |
+          APP="$PWD/target/aarch64-apple-darwin/release/bundle/macos/Cat Key.app"
+          D="$RUNNER_TEMP/finder-check"; mkdir -p "$D/A folder"
+          sips -s format png "$APP/Contents/Resources/icon.icns" --out "$D/picture.png" >/dev/null || true
+          sips -s format jpeg "$D/picture.png" --out "$D/photo.jpg" >/dev/null || true
+          echo "Hello from Cat Finder" > "$D/notes.txt"
+          textutil -convert html "$D/notes.txt" -output "$D/page.html" || true
+          cupsfilter "$D/notes.txt" > "$D/document.pdf" 2>/dev/null || true
+          say -o "$D/sound.aiff" "Meow" || true
+          afconvert -f m4af -d aac "$D/sound.aiff" "$D/song.m4a" || true
+          ffmpeg -loglevel error -f lavfi -i testsrc=size=320x240:rate=10 -t 2 -pix_fmt yuv420p "$D/video.mp4" 2>/dev/null || true
+          (cd "$D" && zip -q archive.zip notes.txt) || true
+          ls -la "$D"
+          set +e
+          "$APP/Contents/MacOS/CatKey" --finder-check "$D"
+          code=$?
+          set -e
+          grep "finder check" "$HOME/Library/Application Support/CatKey/catkey.log" | sed 's/^/::notice title=Finder check::/' || true
+          if [ $code -ne 0 ]; then echo "::error title=Cat Finder::It stopped (code $code) on the last file in the log above"; exit 1; fi
       - name: Start it with the Cat Dock, the island and widgets, and take pictures
         run: |
           APP="$PWD/target/aarch64-apple-darwin/release/bundle/macos/Cat Key.app"
