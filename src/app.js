@@ -691,7 +691,7 @@ function sideUpdate() {
   const st = UPD.state;
   const ready = st === 'ready';
   const busy = st === 'checking' || st === 'installing';
-  const label = ready ? `Update to ${UPD.info.latest}` : st === 'installing' ? 'Updating…' : st === 'checking' ? 'Checking…'
+  const label = ready ? `Update to ${UPD.info.latest}` : st === 'installing' ? (UPD.phase === 'restart' ? 'Opening the new one…' : 'Downloading…') : st === 'checking' ? 'Checking…'
     : st === 'latest' ? `Up to date · ${S.status.version || ''}` : 'Check for updates';
   return h('button', { class: `side-item side-upd${ready ? ' ready' : ''}`, type: 'button', disabled: busy,
     title: ready ? `Cat Key ${UPD.info.latest} is out (you have ${UPD.info.current}). Click to install it; Cat Key opens again by itself.` : 'Look for a new version of Cat Key',
@@ -1658,7 +1658,15 @@ function wire() {
   $('#btn-soon').onclick = () => { if (SETTINGS_OPEN) closeSettings(); setView('soon'); requestAnimationFrame(() => $('#tabs')?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' })); };
   $('#btn-purr').onclick = () => setPurr(!PURR.on);
   // The Dock moved, or its purr player changed the volume.
+  // How an update is getting on: downloading, unpacking, opening the new version.
+  backend.listen('ck://update-progress', (e) => {
+    const ph = String(e.payload || '');
+    if (ph === 'blocked') { toast('The last update couldn’t replace Cat Key. On a Mac, switch Cat Key on in System Settings → Privacy & Security → App Management, then update again.', { kind: 'warn', ms: 14000 }); return; }
+    if (ph === 'failed') return; // the install call itself says why
+    UPD.state = 'installing'; UPD.phase = ph; redrawUpdates();
+  });
   backend.listen('ck://update', (e) => {
+    if (UPD.state === 'installing') return;
     UPD.info = e.payload; UPD.state = 'ready'; redrawUpdates();
     toast(`Cat Key ${e.payload.latest} is out.`, { action: { label: 'Update now', fn: installUpdate }, ms: 12000 });
   });
@@ -3292,7 +3300,7 @@ function stylingExtras() {
 const ME = AUTHOR;
 
 // ---- updates: Cat Key looks once a day and can install the new version itself
-const UPD = { state: 'idle', info: null, error: '' };
+const UPD = { state: 'idle', info: null, error: '', phase: '' };
 async function checkUpdates(quiet) {
   UPD.state = 'checking'; UPD.error = ''; redrawUpdates();
   try {
@@ -3305,7 +3313,8 @@ async function checkUpdates(quiet) {
   if (!quiet) toast(UPD.state === 'ready' ? `Cat Key ${UPD.info.latest} is out.` : UPD.state === 'latest' ? 'You have the newest Cat Key.' : `Couldn’t check: ${UPD.error}`, UPD.state === 'error' ? { kind: 'warn' } : undefined);
 }
 async function installUpdate() {
-  UPD.state = 'installing'; redrawUpdates();
+  if (UPD.state === 'installing') return;
+  UPD.state = 'installing'; UPD.phase = 'download'; redrawUpdates();
   toast(`Getting Cat Key ${UPD.info?.latest || ''}… ${cat()} will be right back.`);
   try { await invoke('update_install'); } catch (e) { UPD.state = 'error'; UPD.error = String(e); redrawUpdates(); toast(`The update didn’t work: ${e}`, { kind: 'warn' }); }
 }
@@ -3314,7 +3323,7 @@ function updatesLine() {
   switch (UPD.state) {
     case 'checking': return ['Looking for a new version…', null];
     case 'ready': return [`Cat Key ${UPD.info.latest} is ready (you have ${UPD.info.current}).`, h('button', { class: 'btn primary small', type: 'button', text: 'Update now', onclick: installUpdate })];
-    case 'installing': return ['Downloading and installing… Cat Key closes and opens again by itself.', null];
+    case 'installing': return [UPD.phase === 'restart' ? 'Got it. Cat Key closes now and opens again as the new version…' : UPD.phase === 'unpack' ? 'Downloaded. Unpacking…' : 'Downloading the new version… (a minute at most; no need to click again)', null];
     case 'latest': return [`You have the newest version (${v}).`, null];
     case 'error': return [`Couldn’t check: ${UPD.error}`, null];
     default: return [`Version ${v}.`, null];

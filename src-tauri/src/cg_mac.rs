@@ -85,7 +85,9 @@ fn ask_for_screen() {
         *last = Some(Instant::now());
     }
     crate::win::reset_permissions(&["ScreenCapture"]);
-    if !ask_to_record() {
+    // macOS's own question first, in front; System Settings only when none came up (it
+    // would cover the question).
+    if !ask_to_record() && !crate::mac_switch::prompt_to_front(1600) {
         open_record_settings();
     }
 }

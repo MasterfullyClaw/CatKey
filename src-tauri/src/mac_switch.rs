@@ -792,3 +792,22 @@ pub fn raise_prompt(pid: i32) {
         }
     });
 }
+
+/// After asking macOS for a permission: if its question came up, bring it to the front
+/// (over Cat Key's own windows, which would otherwise hide it). True when it did.
+pub fn prompt_to_front(wait_ms: u64) -> bool {
+    let until = Instant::now() + Duration::from_millis(wait_ms);
+    while Instant::now() < until {
+        if let Some(pid) = permission_prompt() {
+            raise_prompt(pid);
+            // Once more a moment later: a window that opens just after can cover it again.
+            std::thread::sleep(Duration::from_millis(700));
+            if let Some(pid) = permission_prompt() {
+                raise_prompt(pid);
+            }
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(120));
+    }
+    false
+}

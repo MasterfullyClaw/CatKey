@@ -145,6 +145,11 @@ fn download(name: &str, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// How the update is getting on, for the window: "download", "unpack", "restart".
+fn progress(app: &AppHandle, phase: &str) {
+    let _ = app.emit("ck://update-progress", phase);
+}
+
 fn work_dir() -> PathBuf {
     let d = std::env::temp_dir().join("CatKeyUpdate");
     let _ = std::fs::create_dir_all(&d);
@@ -154,15 +159,20 @@ fn work_dir() -> PathBuf {
 /// Download the newest version and hand over to it: Cat Key closes, the new one is put
 /// in place, and it opens again by itself.
 pub fn install(app: &AppHandle) -> Result<(), String> {
+    // Already on its way (a second click, or the one that starts by itself): that's fine,
+    // the window keeps showing how it's getting on.
     if BUSY.swap(true, Ordering::SeqCst) {
-        return Err("An update is already on its way.".into());
+        crate::log("update: already on its way");
+        return Ok(());
     }
     // The download comes from the release this computer's note names.
     if TAG.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
         let _ = check(app);
     }
     let r = install_inner(app);
-    if r.is_err() {
+    if let Err(e) = &r {
+        crate::log(&format!("update: {e}"));
+        progress(app, "failed");
         BUSY.store(false, Ordering::SeqCst);
     }
     r
@@ -178,14 +188,18 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         // Cat Key's own installer does the whole job, in the open: it shows its progress
         // window (/P), closes this copy, replaces it and opens Cat Key again (/R).
         let setup = work.join("CatKey-Setup-x64.exe");
+        progress(app, "download");
         download("CatKey-Setup-x64.exe", &setup)?;
+        progress(app, "restart");
         crate::log("update: starting the installer");
         Command::new(&setup).args(["/P", "/R", "/UPDATE"]).stdin(Stdio::null()).spawn().map_err(|e| format!("couldn't start the installer: {e}"))?;
     } else {
         // The portable copy: a running .exe can be renamed, so swap the file and start the
         // new one, which waits for this copy to close and then clears the old file away.
         let fresh = work.join("CatKey-portable-x64.exe");
+        progress(app, "download");
         download("CatKey-portable-x64.exe", &fresh)?;
+        progress(app, "restart");
         let old = old_copy(&exe);
         let _ = std::fs::remove_file(&old);
         std::fs::rename(&exe, &old).map_err(|e| format!("couldn't make room for the new version: {e}"))?;
@@ -234,7 +248,9 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
     }
     let work = work_dir();
     let zip = work.join("CatKey-mac.zip");
+    progress(app, "download");
     download("CatKey-mac.zip", &zip)?;
+    progress(app, "unpack");
     let unpacked = work.join("new");
     let _ = std::fs::remove_dir_all(&unpacked);
     let st = Command::new("/usr/bin/ditto").args(["-x", "-k"]).arg(&zip).arg(&unpacked).status().map_err(|e| e.to_string())?;
@@ -248,14 +264,19 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         .ok_or("The download had no app in it.")?;
     let pid = std::process::id();
     let q = |p: &Path| format!("'{}'", p.display().to_string().replace('\'', "'\\''"));
+    // It says how it went in a little file, so the Cat Key that opens next can tell you.
+    let result = result_file();
+    let _ = std::fs::remove_file(&result);
     let script = format!(
         "while kill -0 {pid} 2>/dev/null; do sleep 0.3; done\n\
          rm -rf {old}.previous\n\
-         mv {old} {old}.previous && mv {new} {old} && rm -rf {old}.previous || mv {old}.previous {old}\n\
+         if mv {old} {old}.previous && mv {new} {old}; then rm -rf {old}.previous; echo ok > {res}; else [ -e {old} ] || mv {old}.previous {old}; echo failed > {res}; fi\n\
          open {old}\n",
         old = q(&bundle),
-        new = q(&new_app)
+        new = q(&new_app),
+        res = q(&result)
     );
+    progress(app, "restart");
     crate::log("update: handing over to the new version");
     Command::new("/bin/sh")
         .arg("-c")
@@ -271,6 +292,26 @@ fn install_inner(app: &AppHandle) -> Result<(), String> {
         app.exit(0);
     });
     Ok(())
+}
+
+/// Where a Mac update writes how it went (outside the folder that's tidied away).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn result_file() -> PathBuf {
+    std::env::temp_dir().join("CatKeyUpdate-result")
+}
+
+/// The last update on a Mac couldn't put the new version in place: say so once.
+fn report_last_update(app: &AppHandle) {
+    let f = result_file();
+    let Ok(r) = std::fs::read_to_string(&f) else { return };
+    let _ = std::fs::remove_file(&f);
+    if r.trim() == "failed" {
+        crate::log("update: the last update couldn't replace the app");
+        crate::island::notice("warn", "The update couldn't replace Cat Key. Allow App Management for Cat Key in System Settings, then update again.");
+        let _ = app.emit("ck://update-progress", "blocked");
+    } else {
+        crate::log("update: the last update went in");
+    }
 }
 
 /// Seconds since the last key press or mouse move anywhere.
@@ -300,7 +341,9 @@ fn idle_secs() -> u64 {
 /// just says a new version is ready.
 pub fn start_background(app: AppHandle) {
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(45));
+        std::thread::sleep(Duration::from_secs(8));
+        report_last_update(&app);
+        std::thread::sleep(Duration::from_secs(37));
         tidy();
         loop {
             let auto = app

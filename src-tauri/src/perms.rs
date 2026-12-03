@@ -71,15 +71,7 @@ mod mac {
     /// After asking: if macOS's own box came up, bring it to the front (and leave System
     /// Settings shut: the box has its own button for that). True when it did.
     pub fn prompt_in_front(wait_ms: u64) -> bool {
-        let until = std::time::Instant::now() + std::time::Duration::from_millis(wait_ms);
-        while std::time::Instant::now() < until {
-            if let Some(pid) = crate::mac_switch::permission_prompt() {
-                crate::mac_switch::raise_prompt(pid);
-                return true;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(120));
-        }
-        false
+        crate::mac_switch::prompt_to_front(wait_ms)
     }
 
     #[allow(dead_code)]

@@ -433,8 +433,9 @@ pub async fn open_system_page(page: String) -> Result<(), String> {
 /// Audio Recording). Clears Cat Key's own stale entry first (an update leaves the old
 /// version's switch on, which macOS no longer accepts and won't ask past), then shows
 /// macOS's prompt and its page in System Settings. The switch itself is the user's.
-/// Returns whether it's allowed right now.
-#[tauri::command]
+/// Returns whether it's allowed right now. (Off the main thread: it waits a moment for
+/// macOS's question, to bring it to the front.)
+#[tauri::command(async)]
 pub fn mac_allow(what: String) -> Result<bool, String> {
     #[cfg(target_os = "macos")]
     {
@@ -444,8 +445,12 @@ pub fn mac_allow(what: String) -> Result<bool, String> {
                     return Ok(true);
                 }
                 win::reset_permissions(&["Accessibility", "ListenEvent", "PostEvent"]);
-                let _ = win::launch("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility", "");
-                Ok(crate::hook::ask_permission())
+                let ok = crate::hook::ask_permission();
+                // macOS's question first, in front; System Settings only when none came up.
+                if !ok && !crate::mac_switch::prompt_to_front(1600) {
+                    let _ = win::launch("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility", "");
+                }
+                Ok(ok)
             }
             "screen" => {
                 if crate::cg::can_record() {
@@ -453,7 +458,7 @@ pub fn mac_allow(what: String) -> Result<bool, String> {
                 }
                 win::reset_permissions(&["ScreenCapture"]);
                 let ok = crate::cg::ask_to_record();
-                if !ok {
+                if !ok && !crate::mac_switch::prompt_to_front(1600) {
                     crate::cg::open_record_settings();
                 }
                 Ok(ok)
