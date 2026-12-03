@@ -2,8 +2,11 @@
 //! and when asked), downloads it and hands it to its own installer, which shows what it
 //! is doing and opens Cat Key again. No hidden scripts and no command windows.
 //!
-//! No API key and no account: the newest version is read from where GitHub's
-//! "latest release" page redirects to, and the files have fixed names on every release.
+//! Windows and Mac update on their own: a fix for one doesn't make the other download
+//! anything. Each has a little note on the "updates" release on GitHub (windows.json,
+//! mac.json) saying its newest version and the release that has it; a release that ships
+//! only one of them moves only that one's note. No API key and no account. (Before 2.13
+//! there was one shared version: the "latest release" page, still the fallback.)
 //! Downloads use the system's own `curl` (built into Windows 10+ and macOS).
 
 use std::path::{Path, PathBuf};
@@ -75,15 +78,59 @@ fn latest_tag() -> Result<String, String> {
     Ok(tag)
 }
 
+/// This computer's update note: "windows" or "mac".
+const CHANNEL: &str = if cfg!(target_os = "macos") { "mac" } else { "windows" };
+
+/// The release the newest version for this computer is in (its tag), once looked up.
+static TAG: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+#[derive(serde::Deserialize)]
+struct Note {
+    version: String,
+    tag: String,
+}
+
+/// The newest version for this computer, from its note on the "updates" release.
+fn channel_note() -> Result<Note, String> {
+    let url = format!("https://github.com/{REPO}/releases/download/updates/{CHANNEL}.json");
+    let out = curl()
+        .args(["-sS", "-L", "--fail", "-m", "20", &url])
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|e| format!("couldn't run curl: {e}"))?;
+    if !out.status.success() {
+        return Err("No update note yet.".into());
+    }
+    let n: Note = serde_json::from_slice(&out.stdout).map_err(|_| "The update note didn't make sense.".to_string())?;
+    if n.version.trim().is_empty() || n.tag.trim().is_empty() || n.tag.contains('/') {
+        return Err("The update note was empty.".into());
+    }
+    Ok(n)
+}
+
 pub fn check(app: &AppHandle) -> Result<UpdateInfo, String> {
     let current = app.package_info().version.to_string();
-    let latest = latest_tag()?.trim_start_matches('v').to_string();
+    let latest = match channel_note() {
+        Ok(n) => {
+            *TAG.lock().unwrap_or_else(|e| e.into_inner()) = Some(n.tag.clone());
+            n.version.trim_start_matches('v').to_string()
+        }
+        Err(_) => {
+            let tag = latest_tag()?;
+            *TAG.lock().unwrap_or_else(|e| e.into_inner()) = Some(tag.clone());
+            tag.trim_start_matches('v').to_string()
+        }
+    };
     let newer = is_newer(&latest, &current);
     Ok(UpdateInfo { current, latest, newer })
 }
 
 fn download(name: &str, to: &Path) -> Result<(), String> {
-    let url = format!("https://github.com/{REPO}/releases/latest/download/{name}");
+    let tag = TAG.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let url = match tag {
+        Some(t) => format!("https://github.com/{REPO}/releases/download/{t}/{name}"),
+        None => format!("https://github.com/{REPO}/releases/latest/download/{name}"),
+    };
     let st = curl()
         .args(["-sS", "-L", "--fail", "-m", "600", "-o"])
         .arg(to)
@@ -109,6 +156,10 @@ fn work_dir() -> PathBuf {
 pub fn install(app: &AppHandle) -> Result<(), String> {
     if BUSY.swap(true, Ordering::SeqCst) {
         return Err("An update is already on its way.".into());
+    }
+    // The download comes from the release this computer's note names.
+    if TAG.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
+        let _ = check(app);
     }
     let r = install_inner(app);
     if r.is_err() {
@@ -309,6 +360,12 @@ pub async fn update_install(app: AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn update_notes_read() {
+        let n: Note = serde_json::from_str(r#"{"version":"2.13.1","tag":"v2.13.1","notes":"Mac fixes"}"#).unwrap();
+        assert_eq!((n.version.as_str(), n.tag.as_str()), ("2.13.1", "v2.13.1"));
+    }
+
     #[test]
     fn versions_compare() {
         assert!(is_newer("1.11.0", "1.10.3"));
