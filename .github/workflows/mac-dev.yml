@@ -24,6 +24,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci || npm install
+      - name: The app's pages, as the release has them
+        run: node scripts/protect.mjs
       - name: Build the Mac app (Apple Silicon)
         run: npx tauri build --target aarch64-apple-darwin --bundles app --config src-tauri/tauri.release.json -- --locked
       - name: Disk image
