@@ -121,14 +121,7 @@ fn main() {
         return;
     }
     // For the Mac checks: what Cat Finder asks about each file in a folder, then quit.
-    #[cfg(target_os = "macos")]
-    if let Some(i) = args.iter().position(|a| a == "--finder-check") {
-        if let Some(dir) = args.get(i + 1) {
-            finder::check(dir);
-        }
-        log("finder check: done");
-        return;
-    }
+    // (Run inside the app once it's up: see "--finder-check" in app.rs.)
     log(&format!("start {} ({})", env!("CARGO_PKG_VERSION"), std::env::consts::OS));
     // After a relaunch (for example into admin mode), wait for the old copy to exit.
     if let Some(i) = args.iter().position(|a| a == "--wait-pid") {

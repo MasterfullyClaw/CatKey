@@ -829,6 +829,17 @@ pub fn run(args: Vec<String>) {
             crate::ambience::start(&handle);
             crate::island::start(&handle, &settings.island);
             crate::perms::watch(handle.clone());
+            // For the Mac checks: once the app is up, what Cat Finder asks about each file in a
+            // folder, on the threads Cat Finder itself uses; then quit.
+            #[cfg(target_os = "macos")]
+            if let Some(dir) = std::env::args().skip_while(|a| a != "--finder-check").nth(1) {
+                std::thread::spawn(move || {
+                    std::thread::sleep(std::time::Duration::from_secs(4));
+                    crate::finder::check(&dir);
+                    eprintln!("finder check: all done");
+                    std::process::exit(0);
+                });
+            }
             crate::taskbar::recover();
             crate::catstart::start(&handle);
             crate::appdock::start(&handle, &settings.app_dock);

@@ -566,10 +566,12 @@ pub fn check(dir: &str) {
         // Printed as it goes: a crash stops right after the step it was in.
         eprintln!("finder check: {p}: metadata");
         let _ = std::fs::metadata(&p);
-        eprintln!("finder check: {p}: kind");
-        let k = crate::mac_meta::kind(&p);
-        eprintln!("finder check: {p}: kind {k:?}; media");
-        let m = crate::mac_meta::media(&p);
+        eprintln!("finder check: {p}: kind (own thread)");
+        let p1 = p.clone();
+        let k = std::thread::spawn(move || crate::mac_meta::kind(&p1)).join();
+        eprintln!("finder check: {p}: kind {k:?}; media (own thread)");
+        let p1 = p.clone();
+        let m = std::thread::spawn(move || crate::mac_meta::media(&p1)).join();
         eprintln!("finder check: {p}: media {m:?}; quick look (own thread)");
         let p2 = p.clone();
         let t = std::thread::spawn(move || crate::mac_meta::quick_look(&p2, 256).map(|u| u.len())).join();
