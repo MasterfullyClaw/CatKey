@@ -84,14 +84,14 @@ thread_local! {
 pub fn watch<R: Runtime>(webview: &Webview<R>) {
     let Ok(win) = webview.window().hwnd() else { return };
     let hwnd = win.0 as isize;
-    if VIEWS.with(|v| v.borrow().iter().any(|(h, _, _)| *h == hwnd)) {
+    if VIEWS.with(|v| v.try_borrow().map(|v| v.iter().any(|(h, _, _)| *h == hwnd)).unwrap_or(false)) {
         return;
     }
     let _ = webview.with_webview(move |pw| unsafe {
         // On the main thread, where the window lives (subclassing must happen there).
         let ctrl = pw.controller();
         let known = VIEWS.with(|v| {
-            let mut v = v.borrow_mut();
+            let Ok(mut v) = v.try_borrow_mut() else { return true };
             if v.iter().any(|(h, _, _)| *h == hwnd) {
                 return true;
             }
@@ -108,25 +108,29 @@ pub fn watch<R: Runtime>(webview: &Webview<R>) {
     });
 }
 
-/// Tell the page whether its window shows (visible and not minimized).
+/// Tell the page whether its window shows (visible and not minimized). WebView2 moves its own
+/// windows when told, which comes straight back here: the list is let go of first, and a
+/// call that arrives while it's still held is simply skipped (the outer one says it).
 unsafe fn tell(h: HWND) {
     let shows = unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() };
     let key = h.0 as isize;
-    VIEWS.with(|v| {
-        let mut v = v.borrow_mut();
-        if let Some(e) = v.iter_mut().find(|(k, _, _)| *k == key) {
-            if e.2 != shows {
-                e.2 = shows;
-                let _ = unsafe { e.1.SetIsVisible(shows) };
-                if let Ok(mut h) = HIDDEN_SINCE.lock() {
-                    h.retain(|(k, _)| *k != key);
-                    if !shows {
-                        h.push((key, Instant::now()));
-                    }
-                }
-            }
+    let ctrl = VIEWS.with(|v| {
+        let Ok(mut v) = v.try_borrow_mut() else { return None };
+        let e = v.iter_mut().find(|(k, _, _)| *k == key)?;
+        if e.2 == shows {
+            return None;
         }
+        e.2 = shows;
+        Some(e.1.clone())
     });
+    let Some(ctrl) = ctrl else { return };
+    if let Ok(mut hs) = HIDDEN_SINCE.lock() {
+        hs.retain(|(k, _)| *k != key);
+        if !shows {
+            hs.push((key, Instant::now()));
+        }
+    }
+    let _ = unsafe { ctrl.SetIsVisible(shows) };
 }
 
 unsafe extern "system" fn proc_(h: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
@@ -145,7 +149,16 @@ unsafe extern "system" fn proc_(h: HWND, msg: u32, wparam: WPARAM, lparam: LPARA
         }
         WM_NCDESTROY => {
             let key = h.0 as isize;
-            VIEWS.with(|v| v.borrow_mut().retain(|(k, _, _)| *k != key));
+            // Taken out first, let go of after (never while the list is held).
+            let gone: Vec<(isize, ICoreWebView2Controller, bool)> = VIEWS.with(|v| match v.try_borrow_mut() {
+                Ok(mut v) => {
+                    let (out, keep): (Vec<_>, Vec<_>) = v.drain(..).partition(|(k, _, _)| *k == key);
+                    *v = keep;
+                    out
+                }
+                Err(_) => Vec::new(),
+            });
+            drop(gone);
             if let Ok(mut v) = HIDDEN_SINCE.lock() {
                 v.retain(|(k, _)| *k != key);
             }
