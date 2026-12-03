@@ -358,7 +358,14 @@ async function refreshStatus() {
     renderBanners();
     renderTitle();
     renderList();
-    if (SETTINGS_OPEN) renderSettings();
+    // A slip in one settings row mustn't leave you stuck on the last page: say what broke.
+  if (SETTINGS_OPEN) {
+    try { renderSettings(); } catch (e) {
+      console.error(e);
+      invoke('page_log', { msg: `settings page ${S.view}: ${e?.message || e}` }).catch(() => {});
+      $('#prefs-page').replaceChildren(h('section', { class: 'panel' }, h('h2', { text: 'This page tripped' }), h('p', { class: 'hint', text: `Something in it went wrong (${e?.message || e}). The other pages work; an update will fix this one.` })));
+    }
+  }
   }
 }
 
@@ -5748,6 +5755,7 @@ function renderPerms() {
 /** The keys that open Cat Start on a Mac (⌘⌥Space unless you change them), as a shortcut of
  *  your own: Change opens it in the editor. */
 function catStartKeysRow() {
+  const kb = (k) => K.plain(k);
   const r = rules().find((x) => x.action?.type === 'launch' && /^catkey:\/\/(cat)?start\/?$/i.test((x.action.target || '').trim()));
   const keys = 'Win+Alt+Space';
   return settingRow('Cat Start keys', r ? 'Press them anywhere and Cat Start opens (again, and it closes). The cat’s nose on the Cat Dock opens it too.' : 'No keys open Cat Start yet: the cat’s nose on the Cat Dock does.',

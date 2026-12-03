@@ -108,13 +108,25 @@ function accentOf(c) {
 const CAT_ART = new Set(['yaqub', 'khalid', 'khidir', 'ismail', 'usman', 'sonbol', 'jasmine', 'mochi', 'teary', 'wawa']);
 const GENERAL_ART = 'art/crew.webp';
 const artImgs = [$('#art-a'), $('#art-b')];
-let artNow = '', artFront = 0;
+let artNow = '', artFront = 0, artAsk = 0;
+// One swap per pick, whichever comes first (a cached picture is ready at once and can still
+// fire "load" afterwards: swapping twice put the old one back). A pick that's been
+// overtaken by a newer one doesn't swap at all.
 function setArt(src) {
   if (src === artNow) return;
   artNow = src;
+  const ask = ++artAsk;
   const next = artImgs[1 - artFront];
-  const show = () => { next.classList.add('on'); artImgs[artFront].classList.remove('on'); artFront = 1 - artFront; };
+  let done = false;
+  const show = () => {
+    if (done || ask !== artAsk) return;
+    done = true;
+    next.classList.add('on');
+    artImgs[artFront].classList.remove('on');
+    artFront = 1 - artFront;
+  };
   next.onload = show;
+  next.onerror = () => { if (ask === artAsk) artNow = ''; };
   next.src = src;
   if (next.complete && next.naturalWidth) show();
 }
