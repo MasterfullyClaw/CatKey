@@ -475,3 +475,244 @@ pub fn show_desktop() {
     }
     *hid = with_windows;
 }
+
+// ------------------------------------------------------------------ room for the Cat Dock
+
+#[link(name = "ApplicationServices", kind = "framework")]
+extern "C" {
+    fn AXUIElementSetAttributeValue(element: CFTypeRef, attribute: CFTypeRef, value: CFTypeRef) -> i32;
+    fn AXValueCreate(kind: u32, value: *const c_void) -> CFTypeRef;
+    fn AXValueGetValue(value: CFTypeRef, kind: u32, out: *mut c_void) -> bool;
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
+}
+
+#[link(name = "CoreFoundation", kind = "framework")]
+extern "C" {
+    static kCFBooleanTrue: CFTypeRef;
+}
+
+const AX_POINT: u32 = 1;
+const AX_SIZE: u32 = 2;
+
+unsafe fn ax_get(el: CFTypeRef, name: &'static str) -> CFTypeRef {
+    let key = CFString::from_static_string(name);
+    let mut v: CFTypeRef = null();
+    if AXUIElementCopyAttributeValue(el, key.as_concrete_TypeRef() as CFTypeRef, &mut v) != 0 {
+        return null();
+    }
+    v
+}
+
+unsafe fn ax_true(el: CFTypeRef, name: &'static str) -> bool {
+    let v = ax_get(el, name);
+    if v.is_null() {
+        return false;
+    }
+    let yes = v == kCFBooleanTrue;
+    CFRelease(v);
+    yes
+}
+
+unsafe fn ax_string(el: CFTypeRef, name: &'static str) -> Option<String> {
+    let v = ax_get(el, name);
+    if v.is_null() {
+        return None;
+    }
+    if CFGetTypeID(v) != CFStringGetTypeID() {
+        CFRelease(v);
+        return None;
+    }
+    Some(CFString::wrap_under_create_rule(v as _).to_string())
+}
+
+/// A window's frame through Accessibility: x, y, w, h in points from the top left of the main screen.
+unsafe fn ax_frame(win: CFTypeRef) -> Option<(f64, f64, f64, f64)> {
+    let (p, s) = (ax_get(win, "AXPosition"), ax_get(win, "AXSize"));
+    let mut at = CGPoint::default();
+    let mut size = CGSize::default();
+    let ok = !p.is_null() && !s.is_null() && AXValueGetValue(p, AX_POINT, &mut at as *mut CGPoint as *mut c_void) && AXValueGetValue(s, AX_SIZE, &mut size as *mut CGSize as *mut c_void);
+    for v in [p, s] {
+        if !v.is_null() {
+            CFRelease(v);
+        }
+    }
+    ok.then_some((at.x, at.y, size.width, size.height))
+}
+
+unsafe fn ax_set_frame(win: CFTypeRef, x: f64, y: f64, w: f64, h: f64) {
+    let at = CGPoint { x, y };
+    let size = CGSize { width: w, height: h };
+    let pv = AXValueCreate(AX_POINT, &at as *const CGPoint as *const c_void);
+    let sv = AXValueCreate(AX_SIZE, &size as *const CGSize as *const c_void);
+    let pk = CFString::from_static_string("AXPosition");
+    let sk = CFString::from_static_string("AXSize");
+    // Moved first, then sized (a window can't grow past the screen from where it is).
+    if !pv.is_null() {
+        AXUIElementSetAttributeValue(win, pk.as_concrete_TypeRef() as CFTypeRef, pv);
+        CFRelease(pv);
+    }
+    if !sv.is_null() {
+        AXUIElementSetAttributeValue(win, sk.as_concrete_TypeRef() as CFTypeRef, sv);
+        CFRelease(sv);
+    }
+}
+
+/// Is the app you're in showing a window in macOS's own full screen (its own Space)?
+pub fn front_in_full_screen() -> bool {
+    let Some(pid) = front_pid() else { return false };
+    unsafe {
+        if !AXIsProcessTrusted() {
+            return front_fills_screen();
+        }
+        let app = AXUIElementCreateApplication(pid);
+        if app.is_null() {
+            return false;
+        }
+        AXUIElementSetMessagingTimeout(app, 0.15);
+        let win = ax_get(app, "AXFocusedWindow");
+        let full = !win.is_null() && ax_true(win, "AXFullScreen");
+        if !win.is_null() {
+            CFRelease(win);
+        }
+        CFRelease(app);
+        full
+    }
+}
+
+/// Windows Cat Key couldn't fit (an app with a smallest size of its own), so it doesn't keep
+/// trying: (pid, frame rounded).
+static GAVE_UP: std::sync::Mutex<Vec<(i32, [i32; 4])>> = std::sync::Mutex::new(Vec::new());
+
+/// Keep the Cat Dock's room free, like the Windows taskbar: the app in front's windows
+/// that were maximized, filled or tiled against the dock's side stop at the bar.
+/// Needs Accessibility (the keyboard needs it anyway); does nothing while a mouse button
+/// is down (you may be dragging a window right now).
+pub fn keep_room(edge: &str, room: f64) {
+    if room < 8.0 {
+        return;
+    }
+    let Some(pid) = front_pid() else { return };
+    unsafe {
+        if !AXIsProcessTrusted() || CGEventSourceButtonState(0, 0) {
+            return;
+        }
+    }
+    let Some(s) = screen_at(1.0, 1.0) else { return };
+    let screen = (s.full.x, s.full.y, s.full.w, s.full.h);
+    static TOP: std::sync::Mutex<Option<(Instant, f64)>> = std::sync::Mutex::new(None);
+    let top = {
+        let mut t = TOP.lock().unwrap_or_else(|e| e.into_inner());
+        match *t {
+            Some((at, v)) if at.elapsed() < Duration::from_secs(5) => v,
+            _ => {
+                let v = crate::mac_win::visible_area().map(|a| a.1).unwrap_or(24.0);
+                *t = Some((Instant::now(), v));
+                v
+            }
+        }
+    };
+    unsafe {
+        let app = AXUIElementCreateApplication(pid);
+        if app.is_null() {
+            return;
+        }
+        AXUIElementSetMessagingTimeout(app, 0.15);
+        let wins = ax_get(app, "AXWindows");
+        if !wins.is_null() {
+            for i in 0..CFArrayGetCount(wins).min(24) {
+                let win = CFArrayGetValueAtIndex(wins, i);
+                if win.is_null() || ax_true(win, "AXFullScreen") || ax_true(win, "AXMinimized") {
+                    continue;
+                }
+                if ax_string(win, "AXSubrole").as_deref() != Some("AXStandardWindow") {
+                    continue;
+                }
+                let Some(f) = ax_frame(win) else { continue };
+                let key = (pid, [f.0 as i32, f.1 as i32, f.2 as i32, f.3 as i32]);
+                let Some(to) = catkey_core::switcher::fit_to_room(f, screen, top, edge, room) else { continue };
+                if GAVE_UP.lock().map(|g| g.contains(&key)).unwrap_or(false) {
+                    continue;
+                }
+                ax_set_frame(win, to.0, to.1, to.2, to.3);
+                if ax_frame(win).map(|n| catkey_core::switcher::fit_to_room(n, screen, top, edge, room).is_some()).unwrap_or(true) {
+                    let mut g = GAVE_UP.lock().unwrap_or_else(|e| e.into_inner());
+                    if g.len() > 64 {
+                        g.clear();
+                    }
+                    g.push(key);
+                }
+            }
+            CFRelease(wins);
+        }
+        CFRelease(app);
+    }
+}
+
+// ------------------------------------------------------------------ room beside the notch
+
+/// How much of the menu bar is free on each side of the notch (points): from the notch's
+/// left edge back to the app's last menu, and from its right edge to the first menu bar icon.
+/// `None` for a side Cat Key can't tell (the menus need Accessibility).
+pub fn menu_bar_room(notch_left: f64, notch_right: f64, bar_h: f64) -> (Option<f64>, Option<f64>) {
+    let own = std::process::id() as i32;
+    // Right: the menu bar icons are little windows of their own, one level over the menu bar.
+    let mut right: Option<f64> = Some(notch_right + 400.0);
+    unsafe {
+        let list = CGWindowListCopyWindowInfo(ON_SCREEN_ONLY, 0);
+        if list.is_null() {
+            right = None;
+        } else {
+            for i in 0..CFArrayGetCount(list) {
+                let d = CFArrayGetValueAtIndex(list, i);
+                if d.is_null() || number(d, kCGWindowLayer) != Some(25) || number(d, kCGWindowOwnerPID) == Some(own as i64) {
+                    continue;
+                }
+                let mut r = CGRect::default();
+                let b = CFDictionaryGetValue(d, kCGWindowBounds);
+                if b.is_null() || !CGRectMakeWithDictionaryRepresentation(b, &mut r) || r.origin.y > bar_h || r.size.width < 2.0 {
+                    continue;
+                }
+                if r.origin.x + r.size.width > notch_right - 2.0 && r.origin.x < notch_right + 400.0 {
+                    right = right.map(|v| v.min(r.origin.x.max(notch_right)));
+                }
+            }
+            CFRelease(list);
+        }
+    }
+    // Left: the menus of the app in front, through Accessibility.
+    let mut left: Option<f64> = None;
+    if let Some((_, pid)) = crate::win::front_app() {
+        unsafe {
+            if AXIsProcessTrusted() {
+                let app = AXUIElementCreateApplication(pid);
+                if !app.is_null() {
+                    AXUIElementSetMessagingTimeout(app, 0.15);
+                    let bar = ax_get(app, "AXMenuBar");
+                    if !bar.is_null() {
+                        let kids = ax_get(bar, "AXChildren");
+                        if !kids.is_null() {
+                            let mut end = 0.0f64;
+                            for i in 0..CFArrayGetCount(kids) {
+                                let k = CFArrayGetValueAtIndex(kids, i);
+                                if let Some((x, _, w, _)) = (!k.is_null()).then(|| ax_frame(k)).flatten() {
+                                    if w > 0.0 && x < notch_left + 1.0 {
+                                        end = end.max(x + w);
+                                    }
+                                }
+                            }
+                            left = Some(end);
+                            CFRelease(kids);
+                        }
+                        CFRelease(bar);
+                    }
+                    CFRelease(app);
+                }
+            }
+        }
+    }
+    (left.map(|e| (notch_left - e).max(0.0)), right.map(|x| (x - notch_right).max(0.0)))
+}

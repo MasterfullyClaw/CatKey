@@ -174,6 +174,41 @@ pub fn short_title(title: &str, app: &str) -> String {
     t.to_string()
 }
 
+/// What a window's frame becomes so it stops at the Cat Dock, if it has to change: the room
+/// is kept along `edge` ("bottom", "left", "right"), `room` points deep, on a screen
+/// (sx, sy, sw, sh) whose free part starts `top` points down (under the menu bar). Only the
+/// windows that were put against that side (maximized, filled, tiled, snapped to the edge)
+/// move; a window you dragged partly over the dock stays where you put it.
+pub fn fit_to_room(f: (f64, f64, f64, f64), screen: (f64, f64, f64, f64), top: f64, edge: &str, room: f64) -> Option<(f64, f64, f64, f64)> {
+    let (x, y, w, h) = f;
+    let (sx, sy, sw, sh) = screen;
+    if x + w <= sx + 1.0 || x >= sx + sw - 1.0 || y >= sy + sh - 1.0 {
+        return None; // on another screen
+    }
+    const NEAR: f64 = 3.0;
+    let full_top = y <= sy + top + 8.0;
+    let full_width = x <= sx + NEAR && x + w >= sx + sw - NEAR;
+    let fitted = match edge {
+        "left" => {
+            let limit = sx + room;
+            let against = x <= sx + NEAR && (full_top || full_width || y + h >= sy + sh - NEAR);
+            (x < limit - 1.0 && against).then(|| (limit, y, w - (limit - x), h))
+        }
+        "right" => {
+            let limit = sx + sw - room;
+            let against = (x + w - (sx + sw)).abs() <= NEAR && (full_top || full_width || y + h >= sy + sh - NEAR);
+            (x + w > limit + 1.0 && against).then(|| (x, y, limit - x, h))
+        }
+        _ => {
+            let limit = sy + sh - room;
+            let bottom = y + h;
+            let against = full_top || (bottom - (sy + sh)).abs() <= NEAR;
+            (bottom > limit + 1.0 && against).then(|| (x, y, w, limit - y))
+        }
+    }?;
+    (fitted.2 >= 160.0 && fitted.3 >= 120.0).then_some(fitted)
+}
+
 #[cfg(test)]
 mod tests {
 
@@ -188,6 +223,26 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn maximized_windows_stop_at_the_cat_dock() {
+        let screen = (0.0, 0.0, 1496.0, 967.0);
+        // Zoomed to the whole free screen: it stops at the bar.
+        assert_eq!(fit_to_room((0.0, 37.0, 1496.0, 930.0), screen, 37.0, "bottom", 70.0), Some((0.0, 37.0, 1496.0, 860.0)));
+        // A left-half tile, too.
+        assert_eq!(fit_to_room((0.0, 37.0, 748.0, 930.0), screen, 37.0, "bottom", 70.0), Some((0.0, 37.0, 748.0, 860.0)));
+        // A bottom-half tile keeps its top and loses the bar's room.
+        assert_eq!(fit_to_room((0.0, 502.0, 1496.0, 465.0), screen, 37.0, "bottom", 70.0), Some((0.0, 502.0, 1496.0, 395.0)));
+        // Already clear of the bar: nothing to do.
+        assert_eq!(fit_to_room((0.0, 37.0, 1496.0, 860.0), screen, 37.0, "bottom", 70.0), None);
+        // A window dragged partly over the bar stays where it was put.
+        assert_eq!(fit_to_room((300.0, 400.0, 700.0, 540.0), screen, 37.0, "bottom", 70.0), None);
+        // A window on another screen is left alone.
+        assert_eq!(fit_to_room((1496.0, 0.0, 1920.0, 1080.0), screen, 37.0, "bottom", 70.0), None);
+        // The bar on the left: a maximized window starts after it.
+        assert_eq!(fit_to_room((0.0, 37.0, 1496.0, 930.0), screen, 37.0, "left", 70.0), Some((70.0, 37.0, 1426.0, 930.0)));
+        assert_eq!(fit_to_room((0.0, 37.0, 1496.0, 930.0), screen, 37.0, "right", 70.0), Some((0.0, 37.0, 1426.0, 930.0)));
+    }
 
     const SCREEN: Rect = Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1080.0 };
 

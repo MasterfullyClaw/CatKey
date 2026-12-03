@@ -1602,3 +1602,22 @@ body, .ck { font-family: var(--sans); }
 .tbtn.sup[aria-pressed="true"] { background: var(--acs); }
 .tbtn.silent.on { color: var(--act); background: var(--acs); }
 @media (max-width: 1100px) { .tbtn.sup span, .tbtn.silent span { display: none; } }
+
+/* ---------- groups in the shortcut list */
+.list-head .grouping { margin-left: auto; display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0; font-size: 12.5px; }
+.grouping .gl { color: var(--mu); font-weight: 800; font-size: 11px; letter-spacing: .7px; text-transform: uppercase; }
+.seg.mini { padding: 3px; border-radius: 12px; gap: 2px; }
+.seg.mini button { height: 28px; padding: 0 11px; border-radius: 9px; font-size: 12.5px; }
+.grouping .link { font-size: 12.5px; }
+.grp { display: flex; align-items: center; gap: 10px; width: 100%; margin: 10px 0 -2px; padding: 6px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--tx); text-align: left; cursor: pointer; }
+.grp:first-child { margin-top: 0; }
+.grp:hover { background: var(--s1); }
+.grp b { font-weight: 800; font-size: 14px; }
+.grp .sub { color: var(--mu); font-size: 12.5px; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grp .count { margin-left: auto; color: var(--mu); font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: var(--s2); }
+.grp .chev { display: inline-flex; width: 16px; height: 16px; color: var(--mu); transition: transform .2s var(--ease, ease); }
+.grp .chev svg { width: 16px; height: 16px; }
+.grp.shut .chev { transform: rotate(-90deg); }
+/* A narrow window: the name column keeps a readable width, the action gives way first. */
+.card-main > .to { flex: 0 1 228px; min-width: 110px; }
+.meta { min-width: 96px; }

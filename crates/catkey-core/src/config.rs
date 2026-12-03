@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 /// 2 = 1.0.2: Alt+T (new tab) joined the starter set; user templates.
 /// 3 = 1.2.0: cat sounds are on by default.
-pub const CONFIG_VERSION: u32 = 9;
+pub const CONFIG_VERSION: u32 = 10;
 
 fn yes() -> bool {
     true
@@ -1144,6 +1144,14 @@ impl Config {
             }
             changed = true;
         }
+        if self.version < 10 {
+            // 2.13: the app switcher's spots are the two bottom corners. Configs saved
+            // before 2.11 still carry the old single top-left spot, so they move over.
+            if self.settings.switcher.spot == "top-left" {
+                self.settings.switcher.spot = default_spot();
+                changed = true;
+            }
+        }
         changed
     }
 
@@ -1560,6 +1568,21 @@ mod tests {
         .unwrap();
         cfg.migrate();
         assert_eq!(cfg.rules.len(), 1, "the user's own Alt+T stays, no second Alt+T");
+    }
+
+    #[test]
+    fn the_switcher_moves_to_the_bottom_corners_once() {
+        let mut cfg: Config = serde_json::from_str(r#"{"version":9,"settings":{"switcher":{"on":true,"spot":"top-left"}}}"#).unwrap();
+        assert!(cfg.migrate());
+        assert_eq!(cfg.settings.switcher.spot, "bottom-left,bottom-right");
+        // A spot picked on purpose later stays.
+        cfg.normalize();
+        cfg.settings.switcher.spot = "top-left".into();
+        assert!(!cfg.migrate());
+        assert_eq!(cfg.settings.switcher.spot, "top-left");
+        let mut other: Config = serde_json::from_str(r#"{"version":9,"settings":{"switcher":{"spot":"right"}}}"#).unwrap();
+        other.migrate();
+        assert_eq!(other.settings.switcher.spot, "right");
     }
 
     #[test]

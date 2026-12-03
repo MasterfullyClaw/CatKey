@@ -486,7 +486,9 @@ fn should_tuck(s: &AppDockSettings) -> bool {
         // over it (or fills the screen), and comes back when you point at the edge.
         let mode = if s.autohide { "always" } else { s.hide.as_str() };
         match mode {
-            "never" => false,
+            // Kept in place, with windows stopping at it (see keep_room); only macOS's own
+            // full screen, a Space of its own, hides it, as it does Apple's Dock.
+            "never" => crate::mac_switch::front_in_full_screen(),
             "always" => true,
             _ => {
                 let tucked = LAST.lock().ok().and_then(|l| l.as_ref().map(|x| x.1)).unwrap_or(false);
@@ -512,6 +514,21 @@ fn should_tuck(s: &AppDockSettings) -> bool {
 
 /// Where the bar was last seen while it showed (points): what a window has to cover for it
 /// to tuck away (Mac).
+#[cfg(target_os = "macos")]
+static ROOM: Mutex<f64> = Mutex::new(0.0);
+
+/// How much of its edge the bar takes (points, from the page): with "Tuck it away: Never",
+/// maximized windows stop there (Mac).
+#[tauri::command]
+pub fn appdock_room(room: f64) {
+    #[cfg(target_os = "macos")]
+    {
+        *ROOM.lock().unwrap_or_else(|e| e.into_inner()) = room.clamp(0.0, 200.0);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = room;
+}
+
 #[cfg(target_os = "macos")]
 static BAR_SPOT: Mutex<Option<(f64, f64, f64, f64)>> = Mutex::new(None);
 
@@ -549,6 +566,12 @@ fn watch() {
                 #[cfg(target_os = "macos")]
                 {
                     crate::mac_switch::note_front();
+                    // Tucked away never: windows maximized or tiled against the bar stop at it.
+                    let s = settings();
+                    if n % 2 == 0 && !s.autohide && s.hide == "never" {
+                        let room = *ROOM.lock().unwrap_or_else(|e| e.into_inner());
+                        crate::mac_switch::keep_room(&s.edge, room);
+                    }
                     // A new screen arrangement or resolution: back to the bottom of the main screen.
                     static SCREEN: Mutex<Option<(f64, f64)>> = Mutex::new(None);
                     if n % 20 == 7 {

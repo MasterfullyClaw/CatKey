@@ -474,8 +474,11 @@ fn handle(kind: u32, event: CGEventRef) -> bool {
         if ctx.engine.held_mods() == 0 && ctx.engine.out.is_empty() && modifier.is_none() && sent.is_empty() {
             ctx.shown = ctx.phys;
         }
+        // Keys another program sends (dictation apps press ⌘V as one event, with no ⌘
+        // key-down before it) keep the modifiers they came with: only keys from the
+        // keyboard get the held-modifier picture fixed up.
         let want = bits_to_flags(ctx.shown);
-        if flags & MOD_FLAGS != want {
+        if !ev.injected && flags & MOD_FLAGS != want {
             unsafe { CGEventSetFlags(event, (flags & !MOD_FLAGS) | want) };
         }
     } else if let Some(i) = modifier {

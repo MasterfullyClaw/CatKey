@@ -399,7 +399,14 @@ html.calm .isl .note-ic, html.calm .isl .r-mid, html.calm .isl .body::after { an
    ====================================================================================== */
 .isl.notch.mac { --side: 52px; }
 .isl.notch.mac:not(.open):not(.dragover) .body { height: var(--hh, 32px); }
-.isl.notch.mac.hw:not(.open):not(.dragover) .body { width: calc(var(--hw, 180px) + 2 * var(--side)); border-bottom-left-radius: 13px; border-bottom-right-radius: 13px; }
+.isl.notch.mac.hw:not(.open):not(.dragover) .body { width: calc(var(--hw, 180px) + var(--sl, var(--side)) + var(--sr, var(--side))); border-bottom-left-radius: 13px; border-bottom-right-radius: 13px; }
+/* Each ear reaches only as far as the menu bar has room (--sl, --sr), so the island slides
+   off-centre to keep the notch itself covered; a side with no room folds away. */
+.isl.notch.mac.hw { transition: margin-left .45s var(--ease); }
+.isl.notch.mac.hw:not(.open):not(.dragover):not(.note) { margin-left: calc((var(--sr, var(--side)) - var(--sl, var(--side))) / 2); }
+.isl.notch.mac.hw.nol:not(.open) .r-left, .isl.notch.mac.hw.nor:not(.open) .r-right { visibility: hidden; }
+.isl.notch.mac.hw.nol:not(.open) .rest-row { padding-left: 0; }
+.isl.notch.mac.hw.nor:not(.open) .rest-row { padding-right: 0; }
 .isl.notch.mac.hw .rest-row { padding: 0 12px 0 10px; height: var(--hh, 32px); inset: 0 0 auto 0; justify-content: space-between; }
 /* the middle of the island is behind the notch: words go under it instead */
 .isl.notch.mac.hw:not(.note) .r-mid { visibility: hidden; }
@@ -411,7 +418,7 @@ html.calm .isl .note-ic, html.calm .isl .r-mid, html.calm .isl .body::after { an
 .isl.notch.mac.hw.note.note2:not(.open) .body { height: calc(var(--hh, 32px) + 46px); }
 .isl.notch.mac.hw.note .r-mid { position: absolute; left: 16px; right: 16px; top: var(--hh, 32px); height: 26px; line-height: 26px; text-align: center; }
 .isl.notch.mac.hw.note.note2 .r-mid { height: 42px; line-height: 1.3; top: calc(var(--hh, 32px) + 1px); }
-.isl.notch.mac.hw.wide:not(.open) .body { width: calc(var(--hw, 180px) + 2 * var(--side) + 24px); }
+.isl.notch.mac.hw.wide:not(.open) .body { width: calc(var(--hw, 180px) + var(--sl, var(--side)) + var(--sr, var(--side)) + 24px); }
 /* open: the cards start under the notch */
 .isl.notch.mac.hw .card { padding-top: calc(var(--hh, 32px) + 4px); }
 .isl.notch.mac.hw.open .body { height: calc(236px + var(--hh, 32px) - 6px); }
@@ -420,3 +427,6 @@ html.calm .isl .note-ic, html.calm .isl .r-mid, html.calm .isl .body::after { an
 .isl.notch.mac.hw .drop { padding-top: var(--hh, 32px); }
 /* the floating island style on a Mac: just under the menu bar */
 .isl.mac:not(.notch) { top: calc(var(--hh, 24px) + 6px); }
+/* A real notch has no shoulders of its own, and theirs would cover the menu bar beside it. */
+.isl.notch.mac.hw:not(.open):not(.dragover):not(.note) .sh { display: none; }
+.isl.notch.mac.hw.wide:is(.nol, .nor):not(.open) .body { width: calc(var(--hw, 180px) + var(--sl, var(--side)) + var(--sr, var(--side))); }

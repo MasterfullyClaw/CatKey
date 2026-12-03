@@ -112,6 +112,26 @@ function iconFor(a) {
 function paintState() {
   dock.className = `dock ${['left', 'right'].includes(S.settings.edge) ? S.settings.edge : 'bottom'}${tb() ? ' tb' : ''}${MAC ? ' mac' : ''}${S.tucked && !S.hover ? ' tucked' : ''}${S.hover ? ' hover' : ''}${S.settings.finder === false ? ' nofinder' : ''}${S.settings.desktop === false ? ' nodesk' : ''}`;
   shape.now(900);
+  tellRoom();
+}
+
+// How much of its edge the bar takes (Mac): with "Tuck it away: Never", maximized windows
+// stop there, the way they stop at the taskbar on Windows.
+let roomSent = -1, roomTimer = 0;
+addEventListener('resize', () => { roomSent = -1; tellRoom(); });
+function tellRoom() {
+  if (!MAC) return;
+  clearTimeout(roomTimer);
+  roomTimer = setTimeout(() => {
+    if (S.tucked || S.hover) return;
+    const b = document.getElementById('bar')?.getBoundingClientRect();
+    if (!b || !b.width) return;
+    const edge = S.settings.edge;
+    const room = Math.round(edge === 'left' ? b.right : edge === 'right' ? innerWidth - b.left : innerHeight - b.top);
+    if (Math.abs(room - roomSent) < 1) return;
+    roomSent = room;
+    invoke('appdock_room', { room }).catch(() => {});
+  }, 700);
 }
 
 function render() {

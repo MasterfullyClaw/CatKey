@@ -727,12 +727,25 @@ function applyNotch(n) {
   shape.now(900);
 }
 
+// The ears beside the notch give way to the menu bar (Mac): how far each side may reach.
+// A side with no room folds away, and what it showed (the eyes, the time) with it.
+function applyRoom(r) {
+  if (!r) return;
+  isl.style.setProperty('--sl', `${Math.round(r.l)}px`);
+  isl.style.setProperty('--sr', `${Math.round(r.r)}px`);
+  isl.classList.toggle('nol', r.l < 1);
+  isl.classList.toggle('nor', r.r < 1);
+  shape.now(900);
+}
+
 macHover();
 
 async function boot() {
   applySettings(await invoke('island_info').catch(() => null));
   applyNotch(await invoke('island_notch').catch(() => null));
   listen('ck://island-notch', (e) => applyNotch(e.payload));
+  applyRoom(await invoke('island_room').catch(() => null));
+  listen('ck://island-room', (e) => applyRoom(e.payload));
   if (!MOCK) isl.classList.toggle('slim', S.settings.slim !== false && !!(await invoke('island_slim').catch(() => false)));
   S.media = await invoke('media_now').catch(() => null);
   S.amb = await invoke('ambience_state').catch(() => null);

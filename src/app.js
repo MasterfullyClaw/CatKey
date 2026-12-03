@@ -1283,8 +1283,137 @@ function renderCollections() {
   box.append(h('div', { class: 'coll-row' }, h('span', { class: 'coll-label', text: 'Collections' }), ...all.map(chip)));
 }
 
+// ------------------------------------------------------------------ groups
+
+// The list can be grouped two ways. "Keys": by what you press, the ⌥ ones together, the
+// ⌃ ⇧ ones together, and so on. "What it does": a fixed set of kinds, the job behind each
+// shortcut, so you can find the ones for copying, for windows, for sound… "Off": as added.
+const GROUP_KEY = 'catkey.listGroup';
+const FOLD_KEY = 'catkey.listFolded';
+const groupMode = () => { try { const v = localStorage.getItem(GROUP_KEY); return ['keys', 'kind', 'off'].includes(v) ? v : 'keys'; } catch { return 'keys'; } };
+const folded = () => { try { return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]')); } catch { return new Set(); } };
+function setFolded(set) { try { localStorage.setItem(FOLD_KEY, JSON.stringify([...set])); } catch { /* private window */ } }
+
+/** The kinds, always these, in this order: [id, name, what's in it]. */
+const KINDS = [
+  ['clip', 'Fetch & Drop', 'Copy, cut and paste'],
+  ['edit', 'Claw Edits', 'Undo, redo, select, delete and style text'],
+  ['type', 'Meow Lines', 'Text Cat Key types for you'],
+  ['open', 'Pounce', 'Open apps, websites, folders and Cat Key’s tools'],
+  ['files', 'Paperwork', 'New, open, save and print'],
+  ['wins', 'Den Hopping', 'Windows, tabs and desktops: switch, close, arrange'],
+  ['move', 'Prowl', 'Find, scroll, zoom and jump around a page'],
+  ['media', 'Purr', 'Sound, music and brightness'],
+  ['sys', 'Cat Nap', 'Lock, sleep, screenshots and the system'],
+  ['block', 'Hiss', 'Keys switched off'],
+  ['other', 'Odd Tricks', 'Everything else'],
+];
+
+// What a key combo does, by the keys it sends: the main modifier is ⌘ on a Mac, Ctrl on Windows.
+const KIND_BY_KEYS = {
+  clip: ['P+C', 'P+X', 'P+V', 'P+Shift+V', 'P+Alt+Shift+V', 'Win+V', 'P+Insert', 'Shift+Insert', 'Shift+Delete'],
+  edit: ['P+Z', 'P+Y', 'P+Shift+Z', 'P+A', 'P+B', 'P+I', 'P+U', 'P+Backspace', 'P+Delete', 'Alt+Backspace', 'Alt+Delete', 'Backspace', 'Delete', 'P+D', 'P+Slash', 'P+E'],
+  files: ['P+S', 'P+Shift+S', 'P+O', 'P+P', 'P+N', 'P+Alt+S'],
+  wins: ['P+T', 'P+W', 'P+Shift+T', 'P+Shift+W', 'P+Tab', 'P+Shift+Tab', 'Alt+Tab', 'Alt+Shift+Tab', 'Alt+F4', 'P+Q', 'P+M', 'P+H', 'P+Shift+N', 'P+Backtick', 'P+F4',
+    'Win+Up', 'Win+Down', 'Win+Left', 'Win+Right', 'Win+D', 'Win+M', 'Win+Tab', 'Ctrl+Win+Left', 'Ctrl+Win+Right', 'Ctrl+Win+D', 'Ctrl+Win+F4', 'Ctrl+Up', 'Ctrl+Down', 'Ctrl+Left', 'Ctrl+Right',
+    'P+Ctrl+F', 'P+1', 'P+2', 'P+3', 'P+4', 'P+5', 'P+6', 'P+7', 'P+8', 'P+9', 'P+PageUp', 'P+PageDown', 'P+Alt+Left', 'P+Alt+Right'],
+  move: ['P+F', 'P+G', 'P+Shift+G', 'P+L', 'P+K', 'P+R', 'P+Shift+R', 'F5', 'P+Equals', 'P+Minus', 'P+0', 'P+Shift+Equals', 'Alt+Left', 'Alt+Right', 'P+LBracket', 'P+RBracket',
+    'P+Left', 'P+Right', 'P+Up', 'P+Down', 'Alt+Up', 'Alt+Down', 'Home', 'End', 'PageUp', 'PageDown', 'P+Home', 'P+End', 'Left', 'Right', 'Up', 'Down', 'Esc', 'F3', 'F6',
+    'BrowserBack', 'BrowserForward', 'BrowserRefresh', 'BrowserHome', 'BrowserSearch', 'P+Shift+Left', 'P+Shift+Right', 'Alt+Shift+Left', 'Alt+Shift+Right', 'Shift+Left', 'Shift+Right'],
+  media: ['VolumeMute', 'VolumeUp', 'VolumeDown', 'MediaPlayPause', 'MediaNext', 'MediaPrev', 'MediaStop', 'F1', 'F2', 'F10', 'F11', 'F12'],
+  sys: ['PrintScreen', 'Win+Shift+S', 'Win+L', 'Win+I', 'Win+R', 'Win+X', 'Win+A', 'Win+N', 'Win+Period', 'Win+Shift+3', 'Win+Shift+4', 'Win+Shift+5', 'Ctrl+Win+Q', 'Ctrl+Win+Space', 'Win+Space', 'Sleep', 'Ctrl+Alt+Delete', 'Ctrl+Shift+Esc', 'Win+Alt+Esc'],
+};
+const KIND_WORDS = [
+  ['clip', /\b(copy|copies|cut|paste|clipboard)\b/],
+  ['edit', /\b(undo|redo|select|delete|erase|bold|italic|underline|strike|format|comment|duplicate|indent|outdent|word|line)\b/],
+  ['files', /\b(save|print|new (doc|file|document)|open file|export|import)\b/],
+  ['wins', /\b(tab|tabs|window|windows|close|quit|minimi[sz]e|maximi[sz]e|full ?screen|switch|desktop|snap|hide app|space)\b/],
+  ['move', /\b(find|search|scroll|zoom|address|back|forward|refresh|reload|jump|go to|top|bottom|start|end|page|next|previous)\b/],
+  ['media', /\b(volume|mute|play|pause|track|music|song|brightness|sound)\b/],
+  ['sys', /\b(lock|sleep|screenshot|screen ?shot|settings|shut ?down|restart|log ?out|emoji|spotlight|run|task manager|notification)\b/],
+  ['open', /\b(open|launch|start)\b/],
+];
+function keysPattern(keys) {
+  const sc = K.parse(keys);
+  const main = PLAT() === 'mac' ? 'Win' : 'Ctrl';
+  const parts = [];
+  if (sc.mods[main]) parts.push('P');
+  for (const f of ['Ctrl', 'Win', 'Alt', 'Shift']) if (f !== main && sc.mods[f]) parts.push(f);
+  parts.push(sc.key);
+  return parts.join('+');
+}
+function kindOf(r) {
+  const a = r.action || {};
+  if (a.type === 'block') return 'block';
+  if (a.type === 'text') return 'type';
+  if (a.type === 'launch') return 'open';
+  const name = ruleName(r).toLowerCase();
+  if (a.type === 'keys' && a.keys) {
+    const p = keysPattern(a.keys);
+    for (const [k, list] of Object.entries(KIND_BY_KEYS)) if (list.includes(p)) return k;
+  }
+  for (const [k, re] of KIND_WORDS) if (re.test(name)) return k;
+  return 'other';
+}
+
+// By what you press: one group per set of modifiers, the fewest first.
+const MOD_ORDER = () => (PLAT() === 'mac' ? ['Win', 'Alt', 'Ctrl', 'Shift'] : ['Ctrl', 'Alt', 'Shift', 'Win']);
+function pressGroup(r) {
+  const sc = K.parse(r.trigger);
+  const mods = MOD_ORDER().filter((f) => sc.mods[f]);
+  if (!mods.length) return { id: 'k:none', name: 'Single keys', sub: 'No modifier held', rank: [0] };
+  const mac = PLAT() === 'mac';
+  const word = { Win: mac ? '⌘ Command' : 'Win', Alt: mac ? '⌥ Option' : 'Alt', Ctrl: mac ? '⌃ Control' : 'Ctrl', Shift: mac ? '⇧ Shift' : 'Shift' };
+  return { id: `k:${mods.join('+')}`, name: mods.map((f) => word[f]).join(' + '), sub: mods.length === 1 ? 'Held with one key' : 'Held together with one key',
+    rank: [mods.length, ...mods.map((f) => MOD_ORDER().indexOf(f))] };
+}
+const keyOrder = (r) => { const k = K.parse(r.trigger).key || ''; return (/^[A-Z]$/.test(k) ? '0' : /^\d$/.test(k) ? '1' : '2') + k; };
+function cmpRank(a, b) { for (let i = 0; i < Math.max(a.length, b.length); i++) { const d = (a[i] ?? -1) - (b[i] ?? -1); if (d) return d; } return 0; }
+
+/** The list in groups: [{ id, name, sub, rules }], or one unnamed group when grouping is off. */
+function groupedRules(list) {
+  const mode = groupMode();
+  if (mode === 'off' || !list.length) return [{ id: '', rules: list }];
+  if (mode === 'kind') {
+    const by = new Map(KINDS.map(([id, name, sub]) => [id, { id: `t:${id}`, name, sub, rules: [] }]));
+    for (const r of list) by.get(kindOf(r)).rules.push(r);
+    const out = [...by.values()].filter((g) => g.rules.length);
+    for (const g of out) g.rules.sort((a, b) => cmpRank(pressGroup(a).rank, pressGroup(b).rank) || keyOrder(a).localeCompare(keyOrder(b)));
+    return out;
+  }
+  const by = new Map();
+  for (const r of list) {
+    const g = pressGroup(r);
+    if (!by.has(g.id)) by.set(g.id, { ...g, rules: [] });
+    by.get(g.id).rules.push(r);
+  }
+  const out = [...by.values()].sort((a, b) => cmpRank(a.rank, b.rank));
+  for (const g of out) g.rules.sort((a, b) => keyOrder(a).localeCompare(keyOrder(b)) || ruleName(a).localeCompare(ruleName(b)));
+  return out;
+}
+
+function renderGrouping() {
+  const box = $('#grouping');
+  if (!box) return;
+  box.textContent = '';
+  const mode = groupMode();
+  const set = (v) => { try { localStorage.setItem(GROUP_KEY, v); } catch { /* private window */ } renderGrouping(); renderList(); };
+  box.append(h('span', { class: 'gl', text: 'Group' }),
+    h('div', { class: 'seg soft mini', role: 'group', 'aria-label': 'Group the shortcuts' },
+      ...[['keys', 'Keys', 'By what you press: the ones held with the same keys together'], ['kind', 'What it does', 'By the job behind each shortcut: copying, windows, sound…'], ['off', 'Off', 'One list, in the order you added them']]
+        .map(([v, t, title]) => h('button', { type: 'button', 'aria-pressed': String(mode === v), title, text: t, onclick: () => set(v) }))));
+  if (mode !== 'off') {
+    const groups = groupedRules(visibleRules()).filter((g) => g.id);
+    const f = folded();
+    const allShut = groups.length && groups.every((g) => f.has(g.id));
+    box.append(h('button', { class: 'link', type: 'button', text: allShut ? 'Open all' : 'Fold all',
+      onclick: () => { const n = folded(); for (const g of groups) { if (allShut) n.delete(g.id); else n.add(g.id); } setFolded(n); renderGrouping(); renderList(); } }));
+  }
+}
+
 function renderList() {
   renderCollections();
+  renderGrouping();
   const box = $('#list');
   const list = visibleRules();
   $('#list-head').classList.toggle('none', !list.length);
@@ -1293,12 +1422,24 @@ function renderList() {
   const existing = new Map([...box.querySelectorAll('.card')].map((e) => [e.dataset.id, e]));
   const keep = new Set();
   const frag = [];
-  for (const r of list) {
-    let el = existing.get(r.id);
-    if (el) fillCard(el, r);
-    else el = cardFor(r);
-    keep.add(r.id);
-    frag.push(el);
+  box.querySelectorAll('.grp').forEach((g) => g.remove());
+  const shut = folded();
+  const searching = !!S.query.trim();
+  for (const g of groupedRules(list)) {
+    const closed = !!g.id && shut.has(g.id) && !searching;
+    if (g.id) {
+      frag.push(h('button', { class: `grp${closed ? ' shut' : ''}`, type: 'button', 'aria-expanded': String(!closed), 'data-grp': g.id,
+        onclick: () => { const n = folded(); if (n.has(g.id)) n.delete(g.id); else n.add(g.id); setFolded(n); renderGrouping(); renderList(); } },
+        h('span', { class: 'chev', html: icon('chev') }), h('b', { text: g.name }), h('span', { class: 'sub', text: g.sub }), h('span', { class: 'count', text: String(g.rules.length) })));
+    }
+    if (closed) continue;
+    for (const r of g.rules) {
+      let el = existing.get(r.id);
+      if (el) fillCard(el, r);
+      else el = cardFor(r);
+      keep.add(r.id);
+      frag.push(el);
+    }
   }
   for (const [id, el] of existing) if (!keep.has(id)) el.remove();
   box.querySelector('.empty')?.remove();
@@ -2799,7 +2940,7 @@ function appDockSection() {
         switchEl(d.on, 'Show the Cat Dock', () => setAppDock({ on: !d.on }))),
       settingRow('In the Dock’s place', rep ? 'Apple’s Dock hides itself while the Cat Dock is on (its own “Automatically hide and show the Dock”, with a long wait so it never pops up). Turn this off, or quit Cat Key, and Apple’s Dock comes straight back as it was.' : 'Off: Apple’s Dock stays, and the Cat Dock sits just above it.',
         switchEl(rep, 'In the Dock’s place', () => setAppDock({ replace: !rep }))),
-      settingRow('Tuck it away', tuck === 'always' ? 'Hidden until you point at the edge of the screen.' : tuck === 'never' ? 'Always there, over your windows.' : 'A Mac keeps no room for a dock, so when the app you’re in has a window over it, it slides away. Point at the edge of the screen and it comes back.',
+      settingRow('Tuck it away', tuck === 'always' ? 'Hidden until you point at the edge of the screen.' : tuck === 'never' ? 'Always there, and windows keep clear of it: maximized, filled or tiled windows stop at the top of the bar, like on Windows.' : 'A Mac keeps no room for a dock, so when the app you’re in has a window over it, it slides away. Point at the edge of the screen and it comes back.',
         seg('Tuck it away', tuck, [['maximized', 'When covered'], ['always', 'Always'], ['never', 'Never']], (v) => setAppDock({ hide: v, autohide: false }))),
       settingRow('Cat Finder button', 'A folder with cat’s ears next to the cat’s nose opens Cat Finder (right-click it for Finder and Downloads).',
         switchEl(d.finder !== false, 'Cat Finder button', () => setAppDock({ finder: d.finder === false }))),

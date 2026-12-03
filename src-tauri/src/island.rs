@@ -206,6 +206,33 @@ fn watch() {
         #[cfg(target_os = "macos")]
         {
             static TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            // The island's ears beside the notch give way to the menu bar: the app's menus on
+            // the left and the menu bar icons on the right keep their room.
+            if !HIDDEN.load(Ordering::SeqCst) {
+                if let Some(n) = (*NOTCH.lock().unwrap()).filter(|n| n.real) {
+                    let (l, r) = crate::mac_switch::menu_bar_room(n.x, n.x + n.w, n.h);
+                    let side = |free: Option<f64>| match free {
+                        None => SIDE,
+                        Some(f) => {
+                            let v = (f - 6.0).clamp(0.0, SIDE).floor();
+                            if v < 30.0 { 0.0 } else { v }
+                        }
+                    };
+                    let now = (side(l), side(r));
+                    let mut last = MENU_ROOM.lock().unwrap();
+                    if *last != Some(now) {
+                        *last = Some(now);
+                        if let Some(w) = app.get_webview_window("island") {
+                            let _ = w.emit_to("island", "ck://island-room", serde_json::json!({ "l": now.0, "r": now.1 }));
+                            let w2 = w.clone();
+                            std::thread::spawn(move || {
+                                std::thread::sleep(Duration::from_millis(650));
+                                crate::shape::moved(&w2);
+                            });
+                        }
+                    }
+                }
+            }
             if TICK.fetch_add(1, Ordering::Relaxed) % 5 == 4 && !HIDDEN.load(Ordering::SeqCst) {
                 let now = crate::mac_win::notch();
                 if now.is_some() && now != *NOTCH.lock().unwrap() {
@@ -328,6 +355,25 @@ pub fn open_from_shortcut(tab: &str) {
 #[tauri::command]
 pub fn island_info() -> IslandSettings {
     settings()
+}
+
+/// How far the island reaches past each side of a real notch while it rests (points), when
+/// the menu bar has room for it.
+#[cfg(target_os = "macos")]
+const SIDE: f64 = 52.0;
+#[cfg(target_os = "macos")]
+static MENU_ROOM: Mutex<Option<(f64, f64)>> = Mutex::new(None);
+
+/// The island's ears beside the notch right now (see watch), for a page that just loaded.
+#[tauri::command]
+pub fn island_room() -> Option<serde_json::Value> {
+    #[cfg(target_os = "macos")]
+    {
+        let (l, r) = (*MENU_ROOM.lock().unwrap())?;
+        Some(serde_json::json!({ "l": l, "r": r }))
+    }
+    #[cfg(not(target_os = "macos"))]
+    None
 }
 
 /// The notch the island sits in (Mac): where, how wide and how tall. None on Windows.
