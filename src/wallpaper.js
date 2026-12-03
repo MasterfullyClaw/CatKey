@@ -48,21 +48,24 @@ async function show() {
       S.video = v;
       if (S.paused) v.pause();
     } else if (s.life !== false) {
+      // The painting itself first, still; the living one goes over it once it has drawn a
+      // frame (if the graphics can't, or the window isn't drawn yet, the still one stays).
+      still(url);
       const canvas = document.createElement('canvas');
-      canvas.className = 'fade';
+      canvas.className = 'wait';
       document.body.append(canvas);
       try {
         const { start } = await import('./scenes/life.js');
         const live = await start(canvas, { src: url, quality: s.quality, rain: s.rain !== false, grain: s.grain !== false });
         if (S.key !== key) { live.stop(); return; }
         S.live = live;
+        requestAnimationFrame(() => requestAnimationFrame(() => { canvas.className = 'fade'; }));
         if (S.paused) S.live.pause();
         invoke('page_log', { msg: `picture on: ${kind}:${name}` }).catch(() => {});
       } catch (e) {
         console.error('living picture', e);
         invoke('page_log', { msg: `picture failed: ${kind}:${name}: ${e}` }).catch(() => {});
         canvas.remove();
-        still(url);
       }
     } else {
       still(url);

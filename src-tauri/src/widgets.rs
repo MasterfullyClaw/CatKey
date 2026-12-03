@@ -277,7 +277,23 @@ fn watch() {
                 own_by_desktop(&w);
                 to_back(&w);
             }
-            #[cfg(not(windows))]
+            // A Mac: the free part of the screen changed (Apple's Dock hid, or a new screen):
+            // the widgets' window follows it.
+            #[cfg(target_os = "macos")]
+            {
+                static AREA: Mutex<Option<(f64, f64, f64, f64)>> = Mutex::new(None);
+                static TICK: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+                if TICK.fetch_add(1, Ordering::Relaxed) % 4 == 3 {
+                    let now = crate::mac_win::visible_area();
+                    let before = std::mem::replace(&mut *AREA.lock().unwrap_or_else(|e| e.into_inner()), now);
+                    if before.is_some() && now.is_some() && before != now {
+                        place(&w);
+                        std::thread::sleep(Duration::from_millis(200));
+                        crate::shape::moved(&w);
+                    }
+                }
+            }
+            #[cfg(not(any(windows, target_os = "macos")))]
             let _ = w;
             }
         })
