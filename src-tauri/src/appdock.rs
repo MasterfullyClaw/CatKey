@@ -515,7 +515,7 @@ fn should_tuck(s: &AppDockSettings) -> bool {
 /// Where the bar was last seen while it showed (points): what a window has to cover for it
 /// to tuck away (Mac).
 #[cfg(target_os = "macos")]
-static ROOM: Mutex<f64> = Mutex::new(0.0);
+static BAR_ROOM: Mutex<f64> = Mutex::new(0.0);
 
 /// How much of its edge the bar takes (points, from the page): with "Tuck it away: Never",
 /// maximized windows stop there (Mac).
@@ -523,7 +523,7 @@ static ROOM: Mutex<f64> = Mutex::new(0.0);
 pub fn appdock_room(room: f64) {
     #[cfg(target_os = "macos")]
     {
-        *ROOM.lock().unwrap_or_else(|e| e.into_inner()) = room.clamp(0.0, 200.0);
+        *BAR_ROOM.lock().unwrap_or_else(|e| e.into_inner()) = room.clamp(0.0, 200.0);
     }
     #[cfg(not(target_os = "macos"))]
     let _ = room;
@@ -569,7 +569,7 @@ fn watch() {
                     // Tucked away never: windows maximized or tiled against the bar stop at it.
                     let s = settings();
                     if n % 2 == 0 && !s.autohide && s.hide == "never" {
-                        let room = *ROOM.lock().unwrap_or_else(|e| e.into_inner());
+                        let room = *BAR_ROOM.lock().unwrap_or_else(|e| e.into_inner());
                         crate::mac_switch::keep_room(&s.edge, room);
                     }
                     // A new screen arrangement or resolution: back to the bottom of the main screen.
