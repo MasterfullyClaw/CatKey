@@ -43,11 +43,6 @@ jobs:
           APP="$PWD/target/aarch64-apple-darwin/release/bundle/macos/Cat Key.app"
           LOG="$HOME/Library/Application Support/CatKey/catkey.log"
           mkdir -p pics "$HOME/Library/Application Support/CatKey"
-          defaults read com.apple.dock autohide > pics/dock-before.txt 2>&1 || echo "autohide not set" > pics/dock-before.txt
-          open "$APP" --args --show-off
-          sleep 30
-          pgrep -x CatKey > /dev/null && echo "running" || { cat "$LOG"; echo "Cat Key stopped by itself"; exit 1; }
-          screencapture -x pics/1-start.png || echo "no screen pictures here"
           # Point at the dock: the wave, and a name over an app.
           cat > move.swift <<'EOF'
           import CoreGraphics
@@ -70,6 +65,11 @@ jobs:
           }
           EOF
           swiftc -O size.swift -o size && swiftc -O move.swift -o move && swiftc -O wins.swift -o wins || true
+          defaults read com.apple.dock autohide > pics/dock-before.txt 2>&1 || echo "autohide not set" > pics/dock-before.txt
+          open "$APP" --args --show-off
+          sleep 30
+          pgrep -x CatKey > /dev/null && echo "running" || { cat "$LOG"; echo "Cat Key stopped by itself"; exit 1; }
+          screencapture -x pics/1-start.png || echo "no screen pictures here"
           read W H < <(./size)
           echo "screen: ${W}x${H}"
           ./move $((W / 2)) $((H - 30)) || true
@@ -84,7 +84,7 @@ jobs:
           screencapture -x pics/4-widgets-and-wallpaper.png || true
           ./wins > pics/windows-later.txt 2>&1 || true
           # Each of Cat Key's windows on its own (the wallpaper under everything, say).
-          while read id rest; do screencapture -x -o -l "$id" "pics/w-$id.png" 2>/dev/null || true; done < <(grep "onscreen=1" pics/windows-later.txt)
+          while read id rest; do screencapture -x -o -l "$id" "pics/w-$id.png" 2>/dev/null || true; done < <(grep -E "onscreen=(1|true)" pics/windows-later.txt)
           sleep 10
           screencapture -x pics/5-cat-start.png || true
           defaults read com.apple.dock autohide > pics/dock-during.txt 2>&1 || true
