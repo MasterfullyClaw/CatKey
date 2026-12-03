@@ -13,11 +13,7 @@ type CFTypeRef = *const c_void;
 extern "C" {
     fn MDItemCreate(allocator: CFTypeRef, path: CFTypeRef) -> CFTypeRef;
     fn MDItemCopyAttribute(item: CFTypeRef, name: CFTypeRef) -> CFTypeRef;
-    static kMDItemKind: CFTypeRef;
     static kMDItemLastUsedDate: CFTypeRef;
-    static kMDItemPixelWidth: CFTypeRef;
-    static kMDItemPixelHeight: CFTypeRef;
-    static kMDItemDurationSeconds: CFTypeRef;
     static kMDItemContentType: CFTypeRef;
 }
 
@@ -94,6 +90,7 @@ impl Drop for Item {
 struct Attr(CFTypeRef);
 
 impl Attr {
+    #[allow(dead_code)]
     fn number(&self) -> Option<f64> {
         unsafe {
             if CFGetTypeID(self.0) != CFNumberGetTypeID() {
@@ -117,19 +114,36 @@ impl Drop for Attr {
     }
 }
 
+/// Spotlight's record of a file, by asking macOS's own `mdls` (a process of its own: whatever
+/// trips up the Metadata framework on a file can't take Cat Key down with it, which calling it
+/// in here did, on the first file Cat Finder looked at). One value per name, None when empty.
+fn mdls(path: &str, names: &[&str]) -> Vec<Option<String>> {
+    let mut cmd = Command::new("/usr/bin/mdls");
+    cmd.arg("-raw").arg("-nullMarker").arg("");
+    for n in names {
+        cmd.arg("-name").arg(n);
+    }
+    let out = cmd.arg(path).stdin(Stdio::null()).stderr(Stdio::null()).output();
+    let Ok(out) = out else { return vec![None; names.len()] };
+    if !out.status.success() {
+        return vec![None; names.len()];
+    }
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let mut vals: Vec<Option<String>> = text.split('\0').map(|v| Some(v.trim().to_string()).filter(|v| !v.is_empty())).collect();
+    vals.resize(names.len(), None);
+    vals
+}
+
 /// What the Mac calls this kind of file ("PNG image", "Folder").
 pub fn kind(path: &str) -> Option<String> {
-    Item::new(path)?.get(unsafe { kMDItemKind })?.text().filter(|s| !s.is_empty())
+    mdls(path, &["kMDItemKind"]).into_iter().next().flatten()
 }
 
 /// A picture's or a video's size in pixels, and a video's or a sound's length in seconds.
 pub fn media(path: &str) -> (Option<u32>, Option<u32>, Option<f64>) {
-    let Some(item) = Item::new(path) else { return (None, None, None) };
-    let px = |k| item.get(k).and_then(|a| a.number()).filter(|v| *v > 0.0).map(|v| v.round() as u32);
-    let w = px(unsafe { kMDItemPixelWidth });
-    let h = px(unsafe { kMDItemPixelHeight });
-    let secs = item.get(unsafe { kMDItemDurationSeconds }).and_then(|a| a.number()).filter(|v| *v > 0.0);
-    (w, h, secs)
+    let v = mdls(path, &["kMDItemPixelWidth", "kMDItemPixelHeight", "kMDItemDurationSeconds"]);
+    let num = |i: usize| v.get(i).cloned().flatten().and_then(|t| t.parse::<f64>().ok()).filter(|n| *n > 0.0);
+    (num(0).map(|n| n.round() as u32), num(1).map(|n| n.round() as u32), num(2))
 }
 
 /// Files you opened lately (in your home folder), newest first: (path, seconds ago, a folder).

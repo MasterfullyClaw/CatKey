@@ -672,3 +672,16 @@ for (const p of swSec.querySelectorAll('.peek')) {
 }
 sw.addEventListener('pointerenter', () => clearTimeout(swTimer));
 sw.addEventListener('pointerleave', () => { swTimer = setTimeout(() => sw.classList.remove('on'), 300); });
+
+// ---- Windows or Mac: the visitor's own computer first
+(() => {
+  const tabs = [...document.querySelectorAll('.os-tab')];
+  const panels = [...document.querySelectorAll('.os-panel')];
+  if (!tabs.length) return;
+  const pick = (os) => {
+    for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.os === os));
+    for (const p of panels) p.hidden = p.dataset.os !== os;
+  };
+  for (const t of tabs) t.addEventListener('click', () => pick(t.dataset.os));
+  pick(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? 'mac' : 'win');
+})();
