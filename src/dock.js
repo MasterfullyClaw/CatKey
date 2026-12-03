@@ -243,7 +243,7 @@ function shelfRow(it) {
     h('div', { class: 'dk-txt' }, h('b', { text: title || '(empty)' }), h('span', { class: 'dk-sub', text: sub })),
     h('div', { class: 'dk-acts' },
       act('copy', 'Copy', () => invoke('dock_copy_item', { id: it.id }).then(() => toast(files ? (it.cut ? 'Copied: paste to move it' : 'Copied: paste it anywhere') : 'Copied')).catch(fail)),
-      files ? act('folder', 'Show in folder', () => invoke('dock_reveal', { id: it.id }).catch(fail)) : null,
+      files ? act('folder', 'Show in Cat Finder', () => invoke('dock_reveal', { id: it.id }).catch(fail)) : null,
       files || it.kind === 'link' ? act('open', 'Open', () => invoke('dock_open_item', { id: it.id }).catch(fail)) : null,
       act(it.cut ? 'back' : 'move', it.cut ? 'Back to the bowl (copy)' : 'To the litter box (move)', () => invoke('dock_set_cut', { id: it.id, cut: !it.cut })),
       act('trash', 'Remove', () => invoke('dock_remove', { id: it.id }))));

@@ -938,8 +938,8 @@ select.field { padding: 0 10px; }
   opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 60; }
 .tbtn[data-tip]:hover::after, .tbtn[data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
 .about-page { display: none; flex-direction: column; gap: 14px; }
-.view-about .about-page { display: flex; }
-.view-about :is(.toolbar, .list, .list-head, .suggest) { display: none; }
+.view-about .about-page, .view-support .about-page { display: flex; }
+.view-about :is(.toolbar, .list, .list-head, .suggest), .view-support :is(.toolbar, .list, .list-head, .suggest) { display: none; }
 .about-hero { display: flex; align-items: center; gap: 18px; padding: 20px 22px; border-radius: 22px; background: var(--s1); border: 1px solid var(--line); }
 .about-hero .txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .about-hero h2 { margin: 0; font-size: 26px; }
@@ -1242,8 +1242,53 @@ select.field { padding: 0 10px; }
   .side-sleep { justify-content: center; padding: 0; }
 }
 .tabs[hidden] { display: none !important; }
-/* The cat's hero lives on the Shortcuts section only. */
-#app:not(.sec-shortcuts) .hero { display: none; }
+/* The cat's hero lives on your Profile: your cat, switching cats, awake or asleep, today. */
+#app:not(.sec-profile) .hero { display: none; }
+.sec-profile .hero-profile, .sec-profile .wr-cat { display: none; }
+.sec-profile .wr-hero { grid-template-columns: 1fr; }
+
+/* Support, pinned at the top of the sidebar: rest on it for the ways to support Cat Key */
+.side-sup { position: relative; flex: none; margin: 0 2px 10px; }
+.sup-pin { display: flex; align-items: center; gap: 9px; width: 100%; height: 38px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--ac) 40%, var(--line)); border-radius: 19px;
+  background: linear-gradient(90deg, var(--acs), transparent); color: var(--act); font: 600 13.5px var(--sans); cursor: pointer; transition: border-color .15s, box-shadow .2s; }
+.sup-pin .ic { display: inline-flex; color: var(--ac); }
+.sup-pin .ic svg { width: 17px; height: 17px; fill: color-mix(in srgb, var(--ac) 35%, transparent); }
+.sup-pin .by { margin-left: auto; color: var(--mu); font: 500 11px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sup-pin:hover, .sup-pin[aria-current="page"] { border-color: var(--ac); box-shadow: 0 0 0 3px var(--acs); }
+.side-sup:hover .sup-pin .ic svg { animation: sup-beat .9s ease-in-out infinite; }
+@keyframes sup-beat { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.22); } 55% { transform: scale(.96); } }
+.sup-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 40; width: 250px; display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 16px;
+  background: var(--s1); border: 1px solid var(--line); box-shadow: 0 18px 40px -14px rgba(0,0,0,.6); opacity: 0; transform: translateY(-4px); pointer-events: none; transition: opacity .15s, transform .2s; }
+.side-sup:hover .sup-pop, .side-sup:focus-within .sup-pop { opacity: 1; transform: none; pointer-events: auto; }
+.sup-pop > b { font: 600 13.5px var(--sans); }
+.sup-pop .hint { font-size: 12px; margin: 0 0 4px; }
+.sup-way { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--s2); color: var(--tx); cursor: pointer; text-align: left; }
+.sup-way:hover { border-color: var(--ac); }
+.sup-way .ic { display: inline-flex; color: var(--ac); }
+.sup-way .ic svg { width: 18px; height: 18px; }
+.sup-way .txt { display: flex; flex-direction: column; gap: 1px; font-size: 12px; color: var(--mu); }
+.sup-way .txt b { font: 600 13px var(--sans); color: var(--tx); }
+
+/* the bottom of the sidebar: sleep (and what sleeps), silent, quit */
+.side-row { display: flex; gap: 6px; margin-top: 6px; }
+.side-row .side-sleep { flex: 1; min-width: 0; margin-top: 0; }
+.side-mini { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; height: 40px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--s1); color: var(--mu); font: 500 12.5px var(--sans); cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
+.side-mini svg { width: 17px; height: 17px; }
+.side-mini.wide { flex: 1; white-space: nowrap; }
+.side-row .side-sleep .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-mini:hover { color: var(--tx); border-color: color-mix(in srgb, var(--ac) 40%, var(--line)); }
+.side-mini.on { color: var(--act); background: var(--acs); border-color: color-mix(in srgb, var(--ac) 45%, var(--line)); }
+.side-mini.quit:hover { color: #ff8a8a; border-color: rgba(255,107,107,.5); }
+.sleep-pop { width: 280px; }
+.sleep-check { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 13px; cursor: pointer; }
+.sleep-check input { width: 17px; height: 17px; accent-color: var(--ac); }
+@media (max-width: 980px) {
+  .sup-pin { justify-content: center; padding: 0; }
+  .sup-pin span:not(.ic) { display: none; }
+  .side-row { flex-direction: column; }
+  .side-mini span { display: none; }
+}
 
 /* Settings, Features and Styling are pages now. */
 .prefs-page { display: none; flex-direction: column; gap: 0; }
@@ -1356,7 +1401,18 @@ body, .ck { font-family: var(--sans); }
 .side-find input::placeholder { color: var(--mu); }
 .side-find input:focus-visible { outline: none; }
 /* The checkup banner belongs to the Shortcuts page (and lives in Checkup). */
-#app:not(.sec-shortcuts) #banners { display: none; }
+/* What Cat Key needs to work: on every page until it's fixed */
+.nag { display: flex; align-items: center; gap: 14px; padding: 14px 16px; margin-bottom: 16px; border-radius: 18px;
+  background: linear-gradient(90deg, rgba(255,120,90,.16), rgba(255,120,90,.05)); border: 1px solid rgba(255,140,110,.45); animation: nag-in .5s cubic-bezier(.22,1,.36,1); }
+@keyframes nag-in { from { opacity: 0; transform: translateY(-6px); } }
+.nag-ic { flex: none; width: 38px; height: 38px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,120,90,.2); color: #FFB08A; animation: nag-pulse 2.6s ease-in-out infinite; }
+.nag-ic svg { width: 20px; height: 20px; }
+@keyframes nag-pulse { 50% { box-shadow: 0 0 0 6px rgba(255,120,90,.12); } }
+.nag .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.nag .txt b { font: 600 14.5px var(--sans); color: var(--tx); }
+.nag .txt span { font-size: 12.8px; color: var(--mu); line-height: 1.4; }
+.nag .acts { flex: none; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.ck.calm .nag, .ck.calm .nag-ic { animation: none; }
 .side-find input::-webkit-search-cancel-button { display: none; }
 .side-item { min-height: 40px; gap: 13px; padding: 0 12px; border-radius: 10px; font: 500 14.5px var(--sans); color: var(--mu); letter-spacing: -.005em; }
 .side-item .ic svg { width: 18px; height: 18px; stroke-width: 1.8; }
@@ -1450,6 +1506,10 @@ body, .ck { font-family: var(--sans); }
 .side-item .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 /* live wallpaper: scene cards and your files */
+.wall-status { margin: 2px 0 6px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; color: var(--mu); background: rgba(255,255,255,.04); }
+.wall-status.ok { color: var(--act); }
+.wall-status.ok::before { content: '●'; margin-right: 7px; font-size: 9px; vertical-align: 1px; }
+.wall-status.warn { color: #FFD08A; background: rgba(255,176,64,.1); border: 1px solid rgba(255,176,64,.28); }
 .wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; padding: 12px 0 4px; }
 .wall-card { border: 0; display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 8px; border-radius: 16px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .15s, transform .2s; }
 .wall-card:hover { transform: translateY(-2px); }
@@ -1487,3 +1547,34 @@ body, .ck { font-family: var(--sans); }
 .cat-pick > .hint { margin: 0; }
 .ap-cats .cat-shelf { padding-top: 6px; }
 .cat-pick .cat-now .txt { align-items: flex-start; text-align: left; }
+
+/* Profile: everywhere in Cat Key, one click away */
+.go-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.go-tile { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--s1); color: var(--tx);
+  font: 500 13.5px var(--sans); cursor: pointer; text-align: left; transition: border-color .15s, transform .2s, background .15s; }
+.go-tile .ic { display: inline-flex; color: var(--ac); }
+.go-tile .ic svg { width: 18px; height: 18px; }
+.go-tile:hover { border-color: color-mix(in srgb, var(--ac) 50%, var(--line)); background: var(--s2); transform: translateY(-1px); }
+
+/* Collections: what came in from the Library or a template, on or off in one go */
+#app:not(.view-shortcuts) .collections { display: none; }
+.collections { display: flex; flex-direction: column; gap: 12px; margin: 4px 0 10px; }
+.collections:empty { display: none; }
+.coll-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.coll-label { font: 500 11px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--mu); margin-right: 4px; }
+.coll { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 4px; border-radius: 19px; border: 1px solid var(--line); background: var(--s1); }
+.coll.on { border-color: var(--ac); background: var(--acs); }
+.coll.off .coll-name { color: var(--mu); }
+.coll-name { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px 0 10px; border: 0; border-radius: 15px; background: transparent; color: var(--tx); font: 500 13px var(--sans); cursor: pointer; }
+.coll-name .n { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; background: var(--s3); color: var(--mu); font: 600 11px/18px var(--mono); text-align: center; }
+.coll .switch { transform: scale(.82); }
+.coll-more { width: 24px; height: 24px; border: 0; border-radius: 12px; background: transparent; color: var(--mu); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.coll-more svg { width: 13px; height: 13px; }
+.coll-more:hover { color: #ff8a8a; background: rgba(255,107,107,.12); }
+.mac-offer { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 18px; border: 1px dashed color-mix(in srgb, var(--ac) 45%, var(--line)); background: var(--s1); }
+.mac-offer .mo-keys { flex: none; display: inline-flex; align-items: center; gap: 8px; }
+.mac-offer .mo-eq { color: var(--mu); }
+.mac-offer .mo-cmd { padding: 4px 9px; border-radius: 8px; background: var(--s3); font: 600 13px var(--sans); }
+.mac-offer .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12.8px; color: var(--mu); }
+.mac-offer .txt b { font: 600 14px var(--sans); color: var(--tx); }
+.mac-offer .acts { flex: none; display: flex; gap: 8px; }

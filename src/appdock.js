@@ -308,6 +308,7 @@ async function click(a, el) {
 /** Put the menu next to `el` (above it, on the bottom edge) and tell Cat Key it's open. */
 function placeMenu(el) {
   menu.hidden = false;
+  menu._opener = el;
   const r = el.getBoundingClientRect();
   const m = menu.getBoundingClientRect();
   if (S.settings.edge === 'left') { menu.style.left = `${r.right + 10}px`; menu.style.top = `${Math.max(6, Math.min(innerHeight - m.height - 6, r.top))}px`; }
@@ -338,7 +339,14 @@ function closeMenu() {
   shape.now(400);
   if (was) invoke('appdock_menu', { open: false }).catch(() => {});
 }
-document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
+// A click away closes the menu. Not a click on the button that opened it: that button's own
+// click closes it (closing it here first made that click open it again, so the tray panel
+// could never be closed with its own button).
+document.addEventListener('pointerdown', (e) => {
+  if (menu.hidden || menu.contains(e.target)) return;
+  if (menu._opener && menu._opener.isConnected && menu._opener.contains(e.target)) return;
+  closeMenu();
+});
 bar.addEventListener('contextmenu', (e) => { if (e.target === bar || e.target === appsEl || e.target.classList?.contains('track')) { e.preventDefault(); openMenu({ name: tb() ? 'Cat Taskbar' : 'Cat Dock', windows: [], path: '' }, bar); } });
 
 // ------------------------------------------------------------------ Start, the system icons and the clock (in the taskbar's place)
@@ -347,7 +355,7 @@ const sysDo = (what) => invoke('appdock_system', { what }).catch(() => {});
 const startBtn = $('#start');
 const cgptBtn = $('#cgpt');
 cgptBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); invoke('appdock_catgpt').catch(() => {}); });
-cgptBtn.addEventListener('pointerenter', (e) => { if (vertical()) showTip('CatGPT', e.currentTarget); });
+cgptBtn.addEventListener('pointerenter', (e) => showTip('CatGPT', e.currentTarget));
 cgptBtn.addEventListener('pointerleave', hideTip);
 startBtn.addEventListener('click', () => { hideTip(); sounds.islandTab(); invoke('catstart_toggle').catch(() => sysDo('start')); });
 startBtn.addEventListener('pointerenter', (e) => showTip('Start', e.currentTarget));

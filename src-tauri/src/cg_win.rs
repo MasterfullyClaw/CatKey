@@ -167,6 +167,144 @@ pub fn screenshot(out: &Path, max_w: i32, quality: u8) -> Result<(u32, u32), Str
 pub struct Recording {
     stop: Arc<AtomicBool>,
     job: std::thread::JoinHandle<Result<RecDone, String>>,
+    /// The microphone is in the recording (it was asked for and Windows gave it).
+    pub mic: bool,
+    /// Why the microphone isn't in it, when it was asked for.
+    pub mic_note: Option<String>,
+    muted: Arc<AtomicBool>,
+}
+
+// ------------------------------------------------------------------ the microphone
+
+/// The microphone, on a thread of its own (Windows' audio wants its own kind of thread):
+/// mono 16-bit sound at 44.1 or 48 kHz, in pieces, down a channel.
+mod mic {
+    use rodio::cpal;
+    use rodio::cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc::{channel, Receiver};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    pub struct Mic {
+        pub rate: u32,
+        pub rx: Receiver<Vec<i16>>,
+        stop: Arc<AtomicBool>,
+    }
+
+    impl Drop for Mic {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// From the device's rate to 44.1 or 48 kHz, in a straight line between samples.
+    struct Resample {
+        step: f64,
+        pos: f64,
+        buf: Vec<f32>,
+    }
+
+    impl Resample {
+        fn run(&mut self, input: &[f32]) -> Vec<i16> {
+            let to16 = |v: f32| (v.clamp(-1.0, 1.0) * 32767.0) as i16;
+            if (self.step - 1.0).abs() < 1e-9 {
+                return input.iter().map(|&v| to16(v)).collect();
+            }
+            self.buf.extend_from_slice(input);
+            let mut out = Vec::with_capacity((input.len() as f64 / self.step) as usize + 2);
+            while self.pos + 1.0 < self.buf.len() as f64 {
+                let i = self.pos as usize;
+                let f = (self.pos - i as f64) as f32;
+                out.push(to16(self.buf[i] * (1.0 - f) + self.buf[i + 1] * f));
+                self.pos += self.step;
+            }
+            let used = (self.pos as usize).min(self.buf.len());
+            self.buf.drain(..used);
+            self.pos -= used as f64;
+            out
+        }
+    }
+
+    pub fn open() -> Result<Mic, String> {
+        let (tx_ready, rx_ready) = channel::<Result<u32, String>>();
+        let (tx, rx) = channel::<Vec<i16>>();
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop2 = stop.clone();
+        std::thread::Builder::new()
+            .name("catgpt-mic".into())
+            .spawn(move || {
+                let host = cpal::default_host();
+                let Some(dev) = host.default_input_device() else {
+                    let _ = tx_ready.send(Err("No microphone is plugged in or switched on.".into()));
+                    return;
+                };
+                let cfg = match dev.default_input_config() {
+                    Ok(c) => c,
+                    Err(e) => {
+                        let _ = tx_ready.send(Err(blocked(&e.to_string())));
+                        return;
+                    }
+                };
+                let rate = cfg.sample_rate().0;
+                let ch = cfg.channels().max(1) as usize;
+                let out_rate = if rate == 44_100 { 44_100 } else { 48_000 };
+                let mut rs = Resample { step: rate as f64 / out_rate as f64, pos: 0.0, buf: Vec::new() };
+                let mut send = move |mono: Vec<f32>| {
+                    let v = rs.run(&mono);
+                    if !v.is_empty() {
+                        let _ = tx.send(v);
+                    }
+                };
+                let err = |e: cpal::StreamError| crate::log(&format!("microphone: {e}"));
+                let conf: cpal::StreamConfig = cfg.clone().into();
+                let stream = match cfg.sample_format() {
+                    cpal::SampleFormat::F32 => dev.build_input_stream(&conf, move |d: &[f32], _: &cpal::InputCallbackInfo| send(d.chunks(ch).map(|f| f.iter().sum::<f32>() / ch as f32).collect()), err, None),
+                    cpal::SampleFormat::I16 => dev.build_input_stream(&conf, move |d: &[i16], _: &cpal::InputCallbackInfo| send(d.chunks(ch).map(|f| f.iter().map(|&v| v as f32 / 32768.0).sum::<f32>() / ch as f32).collect()), err, None),
+                    cpal::SampleFormat::U16 => dev.build_input_stream(&conf, move |d: &[u16], _: &cpal::InputCallbackInfo| send(d.chunks(ch).map(|f| f.iter().map(|&v| (v as f32 - 32768.0) / 32768.0).sum::<f32>() / ch as f32).collect()), err, None),
+                    cpal::SampleFormat::I32 => dev.build_input_stream(&conf, move |d: &[i32], _: &cpal::InputCallbackInfo| send(d.chunks(ch).map(|f| f.iter().map(|&v| v as f32 / 2_147_483_648.0).sum::<f32>() / ch as f32).collect()), err, None),
+                    other => {
+                        let _ = tx_ready.send(Err(format!("The microphone gives sound Cat Key can't read ({other:?}).")));
+                        return;
+                    }
+                };
+                let stream = match stream {
+                    Ok(s) => s,
+                    Err(e) => {
+                        let _ = tx_ready.send(Err(blocked(&e.to_string())));
+                        return;
+                    }
+                };
+                if let Err(e) = stream.play() {
+                    let _ = tx_ready.send(Err(blocked(&e.to_string())));
+                    return;
+                }
+                let _ = tx_ready.send(Ok(out_rate));
+                while !stop2.load(Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                drop(stream);
+            })
+            .map_err(|e| e.to_string())?;
+        match rx_ready.recv_timeout(Duration::from_secs(4)) {
+            Ok(Ok(rate)) => Ok(Mic { rate, rx, stop }),
+            Ok(Err(e)) => Err(e),
+            Err(_) => {
+                stop.store(true, Ordering::SeqCst);
+                Err("The microphone didn't answer.".into())
+            }
+        }
+    }
+
+    /// Windows' privacy switch for the microphone says no as "access denied".
+    fn blocked(e: &str) -> String {
+        let low = e.to_lowercase();
+        if low.contains("denied") || low.contains("0x80070005") || low.contains("access") {
+            "Windows is keeping the microphone from Cat Key: Settings → Privacy & security → Microphone → let desktop apps use it.".into()
+        } else {
+            format!("The microphone didn't start ({e}).")
+        }
+    }
 }
 
 pub struct RecDone {
@@ -180,19 +318,33 @@ pub const FPS: u32 = 8;
 
 /// Start recording the screen under the pointer into `out` (an .mp4). Every few seconds a
 /// still is kept in `frames_dir` too: AI chats read pictures, not videos.
-pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64) -> Result<Recording, String> {
+pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool) -> Result<Recording, String> {
     let a = screen_under_pointer().ok_or("No screen found under the pointer.")?;
     let (tw, th) = fit(a, 1920);
+    // The microphone first: if Windows says no, the recording goes on without sound, and says why.
+    let (m, mic_note) = if want_mic {
+        match mic::open() {
+            Ok(m) => (Some(m), None),
+            Err(e) => {
+                crate::log(&format!("recording: no microphone: {e}"));
+                (None, Some(e))
+            }
+        }
+    } else {
+        (None, None)
+    };
+    let has_mic = m.is_some();
     let stop = Arc::new(AtomicBool::new(false));
-    let (out, frames_dir, stop2) = (out.to_path_buf(), frames_dir.to_path_buf(), stop.clone());
+    let muted = Arc::new(AtomicBool::new(false));
+    let (out, frames_dir, stop2, muted2) = (out.to_path_buf(), frames_dir.to_path_buf(), stop.clone(), muted.clone());
     let (tx, rx) = std::sync::mpsc::channel::<Result<(), String>>();
     let job = std::thread::Builder::new()
         .name("catgpt-record".into())
-        .spawn(move || record_loop(a, tw, th, &out, &frames_dir, &stop2, max_secs, tx))
+        .spawn(move || record_loop(a, tw, th, &out, &frames_dir, &stop2, max_secs, tx, m, &muted2))
         .map_err(|e| e.to_string())?;
     // Wait until the encoder is ready (or says why it isn't).
     match rx.recv_timeout(Duration::from_secs(6)) {
-        Ok(Ok(())) => Ok(Recording { stop, job }),
+        Ok(Ok(())) => Ok(Recording { stop, job, mic: has_mic, mic_note, muted }),
         Ok(Err(e)) => Err(e),
         Err(_) => {
             stop.store(true, Ordering::SeqCst);
@@ -206,6 +358,15 @@ impl Recording {
         self.stop.store(true, Ordering::SeqCst);
         self.job.join().map_err(|_| "The recording stopped badly.".to_string())?
     }
+
+    /// Silence the microphone for a while (the recording goes on).
+    pub fn set_muted(&self, muted: bool) {
+        self.muted.store(muted, Ordering::SeqCst);
+    }
+
+    pub fn muted(&self) -> bool {
+        self.muted.load(Ordering::SeqCst)
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -218,6 +379,8 @@ fn record_loop(
     stop: &AtomicBool,
     max_secs: u64,
     ready: std::sync::mpsc::Sender<Result<(), String>>,
+    mic: Option<mic::Mic>,
+    muted: &AtomicBool,
 ) -> Result<RecDone, String> {
     use windows::core::HSTRING;
     use windows::Win32::Media::MediaFoundation::*;
@@ -247,7 +410,8 @@ fn record_loop(
         let pack = |hi: u32, lo: u32| ((hi as u64) << 32) | lo as u64;
         // Low frame rate, modest bitrate: screens hardly change between frames, so text stays sharp.
         let bitrate = ((tw as f64 * th as f64 * FPS as f64 * 0.055) as u32).clamp(350_000, 1_800_000);
-        let setup = || -> windows::core::Result<(IMFSinkWriter, u32)> {
+        let arate = mic.as_ref().map(|m| m.rate).unwrap_or(48_000);
+        let setup = || -> windows::core::Result<(IMFSinkWriter, u32, Option<u32>)> {
             let writer = MFCreateSinkWriterFromURL(&HSTRING::from(out.to_string_lossy().as_ref()), None, None)?;
             let ot = MFCreateMediaType()?;
             ot.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
@@ -268,11 +432,39 @@ fn record_loop(
             // A positive stride: the rows come top first.
             it.SetUINT32(&MF_MT_DEFAULT_STRIDE, (tw * 4) as u32)?;
             writer.SetInputMediaType(stream, &it, None)?;
+            // The microphone: mono AAC, from 16-bit sound.
+            let mut astream = None;
+            if mic.is_some() {
+                let ao = MFCreateMediaType()?;
+                ao.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
+                ao.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_AAC)?;
+                ao.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)?;
+                ao.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, arate)?;
+                ao.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 1)?;
+                ao.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 16_000)?;
+                let a = writer.AddStream(&ao)?;
+                let ai = MFCreateMediaType()?;
+                ai.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
+                ai.SetGUID(&MF_MT_SUBTYPE, &MFAudioFormat_PCM)?;
+                ai.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)?;
+                ai.SetUINT32(&MF_MT_AUDIO_SAMPLES_PER_SECOND, arate)?;
+                ai.SetUINT32(&MF_MT_AUDIO_NUM_CHANNELS, 1)?;
+                ai.SetUINT32(&MF_MT_AUDIO_BLOCK_ALIGNMENT, 2)?;
+                ai.SetUINT32(&MF_MT_AUDIO_AVG_BYTES_PER_SECOND, arate * 2)?;
+                writer.SetInputMediaType(a, &ai, None)?;
+                astream = Some(a);
+            }
             writer.BeginWriting()?;
-            Ok((writer, stream))
+            Ok((writer, stream, astream))
         };
-        let (writer, stream) = match setup() {
+        let (writer, stream, astream) = match setup() {
             Ok(x) => x,
+            Err(e) if mic.is_some() => {
+                // The sound part didn't take: say so and record the picture alone.
+                crate::log(&format!("recording: the sound encoder didn't start ({e}), recording without it"));
+                drop(mic);
+                return record_loop(a, tw, th, out, frames_dir, stop, max_secs, ready, None, muted);
+            }
             Err(e) => return fail(format!("The video encoder didn't start ({e}).")),
         };
         let Some(g) = Grab::new(tw, th) else { return fail("Windows didn't give Cat Key the screen.".into()) };
@@ -285,6 +477,29 @@ fn record_loop(
         let mut frames: Vec<String> = Vec::new();
         let mut next_still = Duration::ZERO;
         let mut last_err = None;
+        // Sound written so far (samples), what's waiting to be written, and when sound last came.
+        let mut sound_at: u64 = 0;
+        let mut pending: Vec<i16> = Vec::new();
+        let mut heard = Instant::now();
+        let mut first_sound = true;
+        let write_sound = |samples: &[i16], at: u64| -> windows::core::Result<()> {
+            let Some(a) = astream else { return Ok(()) };
+            if samples.is_empty() {
+                return Ok(());
+            }
+            let bytes = (samples.len() * 2) as u32;
+            let buf = MFCreateMemoryBuffer(bytes)?;
+            let mut p: *mut u8 = std::ptr::null_mut();
+            buf.Lock(&mut p, None, None)?;
+            std::ptr::copy_nonoverlapping(samples.as_ptr() as *const u8, p, bytes as usize);
+            buf.Unlock()?;
+            buf.SetCurrentLength(bytes)?;
+            let s = MFCreateSample()?;
+            s.AddBuffer(&buf)?;
+            s.SetSampleTime((at as i64) * 10_000_000 / arate as i64)?;
+            s.SetSampleDuration((samples.len() as i64) * 10_000_000 / arate as i64)?;
+            writer.WriteSample(a, &s)
+        };
         while !stop.load(Ordering::SeqCst) && start.elapsed() < Duration::from_secs(max_secs) {
             let due = frame * n as u32;
             let now = start.elapsed();
@@ -311,6 +526,36 @@ fn record_loop(
                 last_err = Some(e.to_string());
                 break;
             }
+            // The microphone's sound since the last frame (silence while it's muted, and
+            // silence to fill in if the microphone goes quiet, so the sound keeps time).
+            if let Some(m) = &mic {
+                while let Ok(v) = m.rx.try_recv() {
+                    if first_sound {
+                        // Sound starts with the picture: silence up to the first piece.
+                        first_sound = false;
+                        pending.resize((start.elapsed().as_secs_f64() * arate as f64) as usize, 0);
+                    }
+                    if muted.load(Ordering::Relaxed) {
+                        pending.extend(std::iter::repeat(0i16).take(v.len()));
+                    } else {
+                        pending.extend_from_slice(&v);
+                    }
+                    heard = Instant::now();
+                }
+                let due = (start.elapsed().as_secs_f64() * arate as f64) as u64;
+                if heard.elapsed() > Duration::from_secs(1) && sound_at + (pending.len() as u64) + (arate as u64 / 2) < due {
+                    first_sound = false;
+                    let gap = due - arate as u64 / 4 - sound_at - pending.len() as u64;
+                    pending.extend(std::iter::repeat(0i16).take(gap as usize));
+                }
+                if pending.len() >= 2048 {
+                    if let Err(e) = write_sound(&pending, sound_at) {
+                        crate::log(&format!("recording: sound: {e}"));
+                    }
+                    sound_at += pending.len() as u64;
+                    pending.clear();
+                }
+            }
             // A still for the AI every 3 seconds (the first one at once).
             if start.elapsed() >= next_still && frames.len() < 40 {
                 let p = frames_dir.join(format!("frame{:02}.jpg", frames.len() + 1));
@@ -322,6 +567,23 @@ fn record_loop(
             n += 1;
         }
         let secs = n as f64 / FPS as f64;
+        if let Some(m) = mic {
+            while let Ok(v) = m.rx.try_recv() {
+                if muted.load(Ordering::Relaxed) {
+                    pending.extend(std::iter::repeat(0i16).take(v.len()));
+                } else {
+                    pending.extend_from_slice(&v);
+                }
+            }
+            drop(m);
+            // The sound track is never empty (an empty one can stop the file being finished).
+            if sound_at == 0 && pending.is_empty() {
+                pending.resize((secs * arate as f64) as usize + 1, 0);
+            }
+            if let Err(e) = write_sound(&pending, sound_at) {
+                crate::log(&format!("recording: sound: {e}"));
+            }
+        }
         writer.Finalize().map_err(|e| format!("The video couldn't be finished ({e})."))?;
         if let Some(e) = last_err {
             if n < 2 {

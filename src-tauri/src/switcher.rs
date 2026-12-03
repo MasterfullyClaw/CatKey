@@ -33,6 +33,12 @@ pub struct SwitchItem {
     /// Minimised (Windows), or hidden / with no window on screen (Mac).
     pub min: bool,
     pub can_close: bool,
+    /// Its app is pinned to the Cat Taskbar / Cat Dock.
+    #[serde(default)]
+    pub pinned: bool,
+    /// A pinned app that isn't open (the row opens it).
+    #[serde(default)]
+    pub closed: bool,
 }
 
 /// A screen, in the units the system's pointer uses (Windows: pixels; Mac: points).
@@ -332,7 +338,7 @@ fn open_inner(app: &AppHandle, how: How) {
         (_, Some(first)) => first.to_string(),
     };
     let work = work_area(app, &scr, px, py);
-    let items = crate::win::switch_windows();
+    let items = crate::appdock::with_pins(crate::win::switch_windows());
     let k = scr.scale;
     let h = height_for(items.len(), how) * k;
     let rect = geo::panel_rect(&at, work, px, py, W * k, h, GAP * k);
@@ -380,7 +386,7 @@ fn refresh() {
     }
     let Some(scr) = crate::win::screen_at(panel.x + 1.0, panel.y + 1.0) else { return };
     let work = work_area(&app, &scr, px, py);
-    let items = crate::win::switch_windows();
+    let items = crate::appdock::with_pins(crate::win::switch_windows());
     let k = scr.scale;
     let h = height_for(items.len(), how) * k;
     let rect = geo::panel_rect(&at, work, px, py, W * k, h, GAP * k);
@@ -456,6 +462,15 @@ fn fetch_icons(missing: Vec<(String, String, String)>) {
     std::thread::spawn(move || {
         let mut got = HashMap::new();
         for (key, path, id) in missing {
+            #[cfg(windows)]
+            let icon = if path.is_empty() {
+                crate::win::window_icon(&id)
+            } else if path.starts_with("shell:") {
+                crate::win::thumbnail(&path, 64)
+            } else {
+                crate::win::icon_data_url(&path)
+            };
+            #[cfg(not(windows))]
             let icon = if path.is_empty() { crate::win::window_icon(&id) } else { crate::win::icon_data_url(&path) };
             if let Ok(mut g) = ICONS.lock() {
                 let m = g.get_or_insert_with(HashMap::new);
@@ -662,8 +677,62 @@ fn place_bow() {
             set_rect(&w, *rect);
             let _ = w.emit("ck://bow", *edge);
             show(&w, false);
+        } else {
+            keep_bow_alive(&w, &label);
         }
     }
+}
+
+/// When each bow's page last answered (ms since the app started), by label.
+static BOW_ALIVE: Mutex<Vec<(String, u64)>> = Mutex::new(Vec::new());
+
+fn since_start_ms() -> u64 {
+    static T0: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    T0.get_or_init(Instant::now).elapsed().as_millis() as u64
+}
+
+/// A bow's page says it's alive and drawn.
+#[tauri::command]
+pub fn bow_alive(window: tauri::WebviewWindow) {
+    let label = window.label().to_string();
+    let now = since_start_ms();
+    if let Ok(mut a) = BOW_ALIVE.lock() {
+        match a.iter_mut().find(|(l, _)| *l == label) {
+            Some(e) => e.1 = now,
+            None => a.push((label, now)),
+        }
+    }
+}
+
+/// A bow that's out: keep it over other always-on-top windows (Cat Key's own taskbar, a
+/// video player), and ask its page now and then whether it's still drawing. A page that
+/// stopped answering (its web view crashed or went blank after sleep) is made again.
+fn keep_bow_alive(w: &WebviewWindow, label: &str) {
+    #[cfg(windows)]
+    if let Ok(h) = w.hwnd() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
+        unsafe { SetWindowPos(h.0 as _, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) };
+    }
+    let now = since_start_ms();
+    let last = BOW_ALIVE.lock().ok().and_then(|a| a.iter().find(|(l, _)| l == label).map(|e| e.1));
+    match last {
+        // Asked a while ago and no answer since: make it again (the next round places it).
+        Some(t) if now.saturating_sub(t) > 30_000 => {
+            crate::log(&format!("switcher: the {label} paw stopped answering; making it again"));
+            if let Ok(mut a) = BOW_ALIVE.lock() {
+                a.retain(|(l, _)| l != label);
+            }
+            let _ = w.destroy();
+        }
+        None => {
+            // First time: start counting from now.
+            if let Ok(mut a) = BOW_ALIVE.lock() {
+                a.push((label.to_string(), now));
+            }
+        }
+        _ => {}
+    }
+    let _ = w.eval("window.__TAURI__ && window.__TAURI__.core.invoke('bow_alive')");
 }
 
 /// A bow's page asks which edge it is on.
@@ -688,6 +757,39 @@ pub fn switch_do(app: AppHandle, what: String) {
     }
     #[cfg(not(windows))]
     let _ = (app, what);
+}
+
+/// Minimise a window from the panel (it stays open).
+#[tauri::command]
+pub fn switch_minimize(id: String) {
+    #[cfg(windows)]
+    if let Ok(h) = id.parse::<usize>() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_MINIMIZE};
+        unsafe { ShowWindowAsync(h as _, SW_MINIMIZE) };
+    }
+    #[cfg(not(windows))]
+    let _ = id;
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(250));
+        refresh();
+    });
+}
+
+/// Pin an app to the Cat Taskbar from the panel, or take it off.
+#[tauri::command(async)]
+pub fn switch_pin(app: AppHandle, path: String, name: String, pin: bool) {
+    crate::appdock::appdock_pin(app, path, name, pin, None);
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(150));
+        refresh();
+    });
+}
+
+/// Open a pinned app that isn't open yet.
+#[tauri::command(async)]
+pub fn switch_open_pin(path: String) -> Result<(), String> {
+    hide_panel();
+    crate::appdock::open_pinned(&path)
 }
 
 /// The page (re)loaded: what to show.

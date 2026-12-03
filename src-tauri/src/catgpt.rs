@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
@@ -33,6 +33,17 @@ struct Rec {
 static RECORDING: Mutex<Option<Rec>> = Mutex::new(None);
 static REC_GEN: AtomicU64 = AtomicU64::new(0);
 static REC_STARTING: AtomicBool = AtomicBool::new(false);
+/// The screen being recorded (its corner and size, physical pixels).
+static REC_SCREEN: Mutex<Option<(PhysicalPosition<i32>, PhysicalSize<u32>, f64)>> = Mutex::new(None);
+/// Drawing over a recording: 0 no, 1 drawing (the pen takes the pointer), 2 the drawing
+/// stays on screen and clicks go through to your apps.
+static ANNOTATE: AtomicU8 = AtomicU8::new(0);
+/// The canvas is open on the live screen (see-through), not on a picture of it.
+static LIVE: AtomicBool = AtomicBool::new(false);
+
+pub fn annotating() -> bool {
+    ANNOTATE.load(Ordering::SeqCst) != 0
+}
 
 /// The longest recording (it stops by itself after this).
 const MAX_REC_SECS: u64 = 600;
@@ -638,15 +649,31 @@ pub struct WheelPayload {
 
 static LAST_WHEEL: Mutex<Option<WheelPayload>> = Mutex::new(None);
 
-/// Open the wheel at the pointer (the CatGPT shortcut).
+/// The CatGPT shortcut: everything CatGPT does is on the island now, so the island opens on
+/// its CatGPT card (or, with the island off, Cat Key opens on CatGPT). While a recording
+/// runs, it stops the recording.
 pub fn wheel() {
     let Some(a) = app() else { return };
     std::thread::spawn(move || {
-        // While recording, the shortcut stops the recording.
         if RECORDING.lock().map(|r| r.is_some()).unwrap_or(false) {
             let _ = record_stop();
             return;
         }
+        if crate::island::showing() {
+            crate::island::open_from_shortcut("ai");
+        } else {
+            crate::app::show_main(&a);
+            let _ = a.emit_to("main", "ck://catgpt-open", ());
+        }
+    });
+}
+
+/// The old CatGPT wheel at the pointer (kept for the release check; the shortcut opens the
+/// island now).
+#[allow(dead_code)]
+fn wheel_at_pointer() {
+    let Some(a) = app() else { return };
+    std::thread::spawn(move || {
         let Some(w) = window(&a, "catgpt", "catgpt.html", true) else { return };
         if !w.is_visible().unwrap_or(false) {
             remember_front();
@@ -674,7 +701,7 @@ pub fn from_shortcut(what: &str) {
                 if let Err(e) = shot_blocking() {
                     notify(&e);
                 } else {
-                    notify("Screenshot in the basket.");
+                    notify_as("shot", "Screenshot in the basket");
                 }
             });
         }
@@ -701,7 +728,7 @@ pub fn from_shortcut(what: &str) {
 /// "shot" takes a screenshot, "draw" opens the canvas, "record" starts or stops a recording.
 pub fn from_island(what: &str) -> Result<(), String> {
     match what {
-        "shot" => shot_blocking().map(|_| notify("Screenshot in the basket.")),
+        "shot" => shot_blocking().map(|_| notify_as("shot", "Screenshot in the basket")),
         "draw" => {
             remember_front();
             canvas_open(false)
@@ -718,8 +745,14 @@ pub fn from_island(what: &str) -> Result<(), String> {
     }
 }
 
-/// A short message from CatGPT (shown by the main window or the wheel).
+/// A short message from CatGPT: the island says it (growing from the notch and back), and
+/// Cat Key's window shows it too when it's open.
 fn notify(text: &str) {
+    notify_as("paw", text);
+}
+
+fn notify_as(kind: &str, text: &str) {
+    crate::island::notice(kind, text);
     if let Some(a) = app() {
         let _ = a.emit("ck://catgpt-note", text.to_string());
     }
@@ -746,6 +779,13 @@ pub fn catgpt_wheel_hide(back: bool) {
 
 fn canvas_open(blank: bool) -> Result<(), String> {
     let a = app().ok_or("not ready")?;
+    if ANNOTATE.swap(0, Ordering::SeqCst) != 0 {
+        if let Some(w) = a.get_webview_window("canvas") {
+            let _ = w.set_ignore_cursor_events(false);
+        }
+        pill_update();
+    }
+    LIVE.store(false, Ordering::SeqCst);
     hide_window("catgpt");
     std::thread::sleep(Duration::from_millis(180));
     let Some((mp, ms, _)) = screen_here(&a) else { return Err("No screen under the pointer.".into()) };
@@ -777,14 +817,17 @@ pub struct CanvasBg {
     image: String,
     w: u32,
     h: u32,
+    /// Drawing over the screen as it is (a recording is running): see-through, no picture.
+    live: bool,
 }
 
 /// The canvas asks for its background (the screen as it was).
 #[tauri::command]
 pub fn catgpt_canvas_bg() -> CanvasBg {
+    let live = LIVE.load(Ordering::SeqCst);
     match CANVAS_BG.lock().unwrap().clone() {
-        Some((p, w, h)) => CanvasBg { image: data_url(&p).unwrap_or_default(), w, h },
-        None => CanvasBg { image: String::new(), w: 0, h: 0 },
+        Some((p, w, h)) if !live => CanvasBg { image: data_url(&p).unwrap_or_default(), w, h, live },
+        _ => CanvasBg { image: String::new(), w: 0, h: 0, live },
     }
 }
 
@@ -823,6 +866,13 @@ pub fn catgpt_canvas_save(data: String, w: u32, h: u32) -> Result<Item, String> 
 
 #[tauri::command]
 pub fn catgpt_canvas_close(back: bool) {
+    if ANNOTATE.swap(0, Ordering::SeqCst) != 0 {
+        if let Some(w) = app().and_then(|a| a.get_webview_window("canvas")) {
+            let _ = w.set_ignore_cursor_events(false);
+        }
+        pill_update();
+    }
+    LIVE.store(false, Ordering::SeqCst);
     hide_window("canvas");
     let _ = std::fs::remove_file(folder("tmp").join("canvas-bg.jpg"));
     if back {
@@ -847,7 +897,12 @@ fn record_start() -> Result<(), String> {
     let path = folder("recordings").join(format!("{name}.mp4"));
     let frames = folder("recordings").join(&name);
     let _ = std::fs::create_dir_all(&frames);
-    let job = crate::cg::record_start(&path, &frames, MAX_REC_SECS)?;
+    let want_mic = app().map(|a| a.state::<crate::app::AppState>().config.lock().map(|c| c.settings.rec.mic).unwrap_or(false)).unwrap_or(false);
+    *REC_SCREEN.lock().unwrap() = app().and_then(|a| screen_here(&a));
+    let job = crate::cg::record_start(&path, &frames, MAX_REC_SECS, want_mic)?;
+    if let Some(why) = &job.mic_note {
+        notify_as("warn", why);
+    }
     let item = Item {
         id: new_id(),
         kind: "rec".into(),
@@ -873,6 +928,7 @@ fn record_start() -> Result<(), String> {
 fn record_stop() -> Result<Item, String> {
     let Some(r) = RECORDING.lock().unwrap().take() else { return Err("Nothing is recording.".into()) };
     pill(false);
+    annotate_end();
     let secs = r.started.elapsed().as_secs_f64();
     let done = r.job.stop()?;
     let mut item = r.item;
@@ -882,7 +938,7 @@ fn record_stop() -> Result<Item, String> {
     item.secs = if done.secs > 0.0 { done.secs } else { secs };
     item.frames = done.frames;
     let item = add(item);
-    notify(&format!("Recording in the basket ({}).", mb(item.bytes)));
+    notify_as("rec", &format!("Recording in the basket · {}", mb(item.bytes)));
     Ok(item)
 }
 
@@ -894,7 +950,89 @@ fn mb(b: u64) -> String {
     }
 }
 
-/// The little "recording" pill at the top of the screen, with its Stop button.
+/// What the recording's controls show.
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RecState {
+    on: bool,
+    /// When it started (ms since 1970).
+    started: u64,
+    mic: bool,
+    muted: bool,
+    /// Muting works part way through (Windows; a Mac records the microphone throughout).
+    can_mute: bool,
+    /// "split", "left" or "right": where the controls sit beside the island.
+    spot: String,
+    /// How wide the island is drawn (CSS pixels; 0: no island on this screen).
+    island: f64,
+    /// "notch", "island" (floating) or "none".
+    style: String,
+    /// 0 not drawing, 1 drawing, 2 the drawing stays and clicks go through.
+    draw: u8,
+    /// A Mac: the controls' window is just big enough for one side (a see-through window
+    /// there takes the clicks around what it shows), so "split" sits on the right.
+    mac: bool,
+}
+
+fn rec_state() -> RecState {
+    let rec = RECORDING.lock().unwrap();
+    let a = app();
+    let spot = a.as_ref().and_then(|a| a.state::<crate::app::AppState>().config.lock().ok().map(|c| c.settings.rec.spot.clone())).unwrap_or_else(|| "split".into());
+    let (island, style) = pill_anchor().map(|(_, w, s)| (w, s)).unwrap_or((0.0, "none".into()));
+    RecState {
+        on: rec.is_some(),
+        started: rec.as_ref().map(|r| now_ms().saturating_sub(r.started.elapsed().as_millis() as u64)).unwrap_or(0),
+        mic: rec.as_ref().map(|r| r.job.mic).unwrap_or(false),
+        muted: rec.as_ref().map(|r| r.job.muted()).unwrap_or(false),
+        can_mute: cfg!(windows),
+        spot,
+        island,
+        style,
+        draw: ANNOTATE.load(Ordering::SeqCst),
+        mac: cfg!(target_os = "macos"),
+    }
+}
+
+/// Where the controls go: the island's middle (physical x), how wide it is, and its look,
+/// when it's on the screen being recorded; else the middle of that screen, with no island.
+fn pill_anchor() -> Option<(f64, f64, String)> {
+    let (mp, ms, _) = (*REC_SCREEN.lock().unwrap())?;
+    let mid = mp.x as f64 + ms.width as f64 / 2.0;
+    if let Some(sp) = crate::island::spot() {
+        let on_screen = sp.cx >= mp.x as f64 && sp.cx < mp.x as f64 + ms.width as f64 && (sp.top - mp.y as f64).abs() < 40.0;
+        if on_screen {
+            return Some((sp.cx, sp.width, sp.style));
+        }
+    }
+    Some((mid, 0.0, "none".into()))
+}
+
+/// The controls' window: a wide strip along the top edge, cut to the controls themselves.
+const PILL_W: f64 = 1240.0;
+const PILL_H: f64 = 66.0;
+const MAC_PILL_W: f64 = 300.0;
+
+fn pill_update() {
+    if let Some(w) = app().and_then(|a| a.get_webview_window("rec")) {
+        let _ = w.emit("ck://rec", rec_state());
+    }
+}
+
+/// Keep the controls above the drawing.
+fn pill_raise() {
+    let Some(a) = app() else { return };
+    let Some(w) = a.get_webview_window("rec") else { return };
+    if !w.is_visible().unwrap_or(false) {
+        return;
+    }
+    #[cfg(windows)]
+    crate::coach::show_quietly(&w);
+    #[cfg(target_os = "macos")]
+    crate::cg::float_above_all(&a, &w, 102);
+}
+
+/// The recording's controls, beside the island at the top of the screen: the time on one
+/// side, the microphone, the pen and Stop on the other (or all on one side).
 fn pill(on: bool) {
     let Some(a) = app() else { return };
     if !on {
@@ -902,14 +1040,27 @@ fn pill(on: bool) {
         return;
     }
     let Some(w) = window(&a, "rec", "rec.html", false) else { return };
-    if let Some((mp, ms, k)) = screen_here(&a) {
-        let (pw, ph) = ((230.0 * k) as u32, (54.0 * k) as u32);
-        let _ = w.set_size(PhysicalSize::new(pw, ph));
-        let _ = w.set_position(PhysicalPosition::new(mp.x + (ms.width as i32 - pw as i32) / 2, mp.y + (14.0 * k) as i32));
+    let screen = *REC_SCREEN.lock().unwrap();
+    if let (Some((mp, _, k)), Some((cx, iw, style))) = (screen, pill_anchor()) {
+        if cfg!(target_os = "macos") {
+            // One side only, just big enough for the controls.
+            let left = a.state::<crate::app::AppState>().config.lock().map(|c| c.settings.rec.spot == "left").unwrap_or(false);
+            let gap = if iw > 0.0 { iw / 2.0 + if style == "notch" { 24.0 } else { 12.0 } } else { 4.0 };
+            let (pw, ph) = (MAC_PILL_W * k, PILL_H * k);
+            let x = if left { cx - gap * k - pw } else { cx + gap * k };
+            let _ = w.set_size(PhysicalSize::new(pw.round() as u32, ph.round() as u32));
+            let _ = w.set_position(PhysicalPosition::new(x.round() as i32, mp.y));
+        } else {
+            let (pw, ph) = (PILL_W * k, PILL_H * k);
+            let _ = w.set_size(PhysicalSize::new(pw.round() as u32, ph.round() as u32));
+            let _ = w.set_position(PhysicalPosition::new((cx - pw / 2.0).round() as i32, mp.y));
+        }
     }
-    let _ = w.emit("ck://rec", now_ms());
+    let _ = w.emit("ck://rec", rec_state());
     #[cfg(windows)]
     crate::coach::show_quietly(&w);
+    #[cfg(target_os = "macos")]
+    crate::cg::float_above_all(&a, &w, 102);
     #[cfg(target_os = "macos")]
     let _ = w.show();
 }
@@ -927,6 +1078,8 @@ pub struct Info {
     rec_started: u64,
     /// Mac: Screen Recording is allowed (Windows: always true).
     can_capture: bool,
+    /// Recordings take the microphone too.
+    rec_mic: bool,
 }
 
 #[tauri::command]
@@ -947,6 +1100,7 @@ pub async fn catgpt_info() -> Result<Info, String> {
             can_capture: crate::cg::can_record(),
             #[cfg(windows)]
             can_capture: true,
+            rec_mic: app().map(|a| a.state::<crate::app::AppState>().config.lock().map(|c| c.settings.rec.mic).unwrap_or(false)).unwrap_or(false),
         }
     })
     .await
@@ -987,6 +1141,96 @@ pub async fn catgpt_record(on: bool) -> Result<Option<Item>, String> {
     tauri::async_runtime::spawn_blocking(move || if on { record_start().map(|_| None) } else { record_stop().map(Some) })
         .await
         .map_err(|e| e.to_string())?
+}
+
+/// The controls' page asks what to show when it loads.
+#[tauri::command]
+pub fn catgpt_rec_state() -> RecState {
+    rec_state()
+}
+
+/// Silence the microphone for a while, or let it back in.
+#[tauri::command]
+pub fn catgpt_rec_mute(muted: bool) {
+    if let Some(r) = RECORDING.lock().unwrap().as_ref() {
+        r.job.set_muted(muted);
+    }
+    pill_update();
+}
+
+/// Recording settings from the island or Cat Key: the microphone, where the controls sit.
+#[tauri::command(async)]
+pub fn catgpt_rec_set(app: AppHandle, mic: Option<bool>, spot: Option<String>) -> Result<(), String> {
+    let state = app.state::<crate::app::AppState>();
+    let mut cfg = state.config.lock().map_err(|e| e.to_string())?.clone();
+    if let Some(m) = mic {
+        cfg.settings.rec.mic = m;
+    }
+    if let Some(s) = spot.filter(|s| ["split", "left", "right"].contains(&s.as_str())) {
+        cfg.settings.rec.spot = s;
+    }
+    let cfg = crate::app::apply_config(&app, cfg)?;
+    let _ = app.emit("ck://settings", &cfg.settings);
+    // Recording now: the controls move to their new place.
+    let recording = RECORDING.lock().unwrap().is_some();
+    if recording {
+        pill(true);
+    }
+    Ok(())
+}
+
+/// The pen on the recording's controls: draw over the screen while it records (what you draw
+/// is in the video). Pressed again, the drawing stays and your clicks go through to your
+/// apps; again, and you draw again.
+#[tauri::command(async)]
+pub fn catgpt_annotate() -> Result<u8, String> {
+    let a = app().ok_or("not ready")?;
+    if RECORDING.lock().unwrap().is_none() {
+        return Err("Drawing on a video works while it records.".into());
+    }
+    let now = ANNOTATE.load(Ordering::SeqCst);
+    if now == 0 || a.get_webview_window("canvas").map(|w| !w.is_visible().unwrap_or(false)).unwrap_or(true) {
+        remember_front();
+        *CANVAS_BG.lock().unwrap() = None;
+        LIVE.store(true, Ordering::SeqCst);
+        let (mp, ms, _) = (*REC_SCREEN.lock().unwrap()).or_else(|| screen_here(&a)).ok_or("No screen to draw on.")?;
+        let w = window(&a, "canvas", "canvas.html", true).ok_or("The pen didn't come out.")?;
+        let _ = w.set_ignore_cursor_events(false);
+        let _ = w.set_position(mp);
+        let _ = w.set_size(ms);
+        #[cfg(target_os = "macos")]
+        crate::cg::float_above_all(&a, &w, 101);
+        ANNOTATE.store(1, Ordering::SeqCst);
+        let _ = w.emit("ck://canvas", WHEEL_SEQ.fetch_add(1, Ordering::SeqCst) + 1);
+        let _ = w.show();
+        focus_hard(&w);
+    } else if let Some(w) = a.get_webview_window("canvas") {
+        let drawing = now != 1;
+        let _ = w.set_ignore_cursor_events(!drawing);
+        ANNOTATE.store(if drawing { 1 } else { 2 }, Ordering::SeqCst);
+        let _ = w.emit("ck://canvas-live", drawing);
+        if drawing {
+            focus_hard(&w);
+        } else {
+            give_back();
+        }
+    }
+    pill_raise();
+    pill_update();
+    Ok(ANNOTATE.load(Ordering::SeqCst))
+}
+
+/// The recording stopped: what was drawn over it goes too.
+fn annotate_end() {
+    if ANNOTATE.swap(0, Ordering::SeqCst) == 0 {
+        return;
+    }
+    LIVE.store(false, Ordering::SeqCst);
+    if let Some(w) = app().and_then(|a| a.get_webview_window("canvas")) {
+        let _ = w.set_ignore_cursor_events(false);
+        let _ = w.emit("ck://canvas-live", false);
+        crate::shape::hide(&w);
+    }
 }
 
 #[tauri::command]
@@ -1083,17 +1327,21 @@ pub fn catgpt_clear() -> Result<(), String> {
     Ok(())
 }
 
+/// The basket's folder, in Cat Finder (it has a button for File Explorer or Finder).
 #[tauri::command]
-pub fn catgpt_open_folder() -> Result<(), String> {
+pub fn catgpt_open_folder(app: AppHandle) -> Result<(), String> {
     let _ = std::fs::create_dir_all(dir());
-    crate::win::open_path(&dir().to_string_lossy())
+    crate::finder::open(&app, Some(dir().to_string_lossy().to_string()));
+    Ok(())
 }
 
+/// Open a thing from the basket with its own app, or (`reveal`) show it in Cat Finder.
 #[tauri::command]
-pub fn catgpt_open_item(id: String, reveal: bool) -> Result<(), String> {
+pub fn catgpt_open_item(app: AppHandle, id: String, reveal: bool) -> Result<(), String> {
     let it = items().into_iter().find(|i| i.id == id).ok_or("That's gone from the basket.")?;
     if reveal {
-        crate::win::reveal_path(&it.path)
+        crate::finder::open(&app, Some(it.path.clone()));
+        Ok(())
     } else {
         crate::win::open_path(&it.path)
     }
@@ -1398,6 +1646,25 @@ fn ci_clicks() {
     ci_picture("click-finder");
     pulse("after Finder");
     std::thread::sleep(Duration::from_secs(2));
+    // 2.11: Cat Finder sent to a file (as a recording's "Show in Cat Finder" does): its
+    // folder, with the file picked.
+    let logf = crate::app::config_dir().join("catkey.log").to_string_lossy().replace('\\', "\\\\");
+    page("main", &format!("window.__TAURI__.core.invoke('finder_open', {{ path: '{logf}' }})"));
+    std::thread::sleep(Duration::from_secs(4));
+    page("finder", "window.__TAURI__.core.invoke('page_log', { msg: 'clicks: Cat Finder picked the file: ' + document.querySelectorAll('.it.sel').length + ', sorted ' + (document.getElementById('c-sort-l')?.textContent || '?') })");
+    // The app's first page is your profile, with a way to every other page.
+    page("main", "window.__TAURI__.core.invoke('page_log', { msg: 'clicks: ' + (document.querySelector('.go-grid') ? 'the profile page shows' : 'the profile page is MISSING') })");
+    // Recording settings go through from a page (the app applies them off its own thread).
+    page("main", "window.__TAURI__.core.invoke('catgpt_rec_set', { spot: 'split' })");
+    std::thread::sleep(Duration::from_secs(2));
+    answers("the recording settings");
+    // The island says something.
+    crate::island::notice("paw", "Release check: the island speaks");
+    std::thread::sleep(Duration::from_secs(1));
+    ci_picture("island-note");
+    if let Some(f) = a.get_webview_window("finder") {
+        let _ = f.close();
+    }
     if ok1 && ok2 {
         if let Some(f) = a.get_webview_window("finder") {
             let _ = f.close();

@@ -81,18 +81,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) dres
 // ------------------------------------------------------------------ the eye
 
 const eye = $('#eye');
-const look = $('#look');
-const pupil = $('#pupil');
-(function fibers() {
-  const g = $('#fibers');
-  let d = '';
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * Math.PI * 2 + (i % 2) * 0.05;
-    const r0 = 6 + (i % 3), r1 = 22 + (i % 4);
-    d += `M${(60 + Math.cos(a) * r0).toFixed(1)} ${(32 + Math.sin(a) * r0).toFixed(1)} L${(60 + Math.cos(a) * r1).toFixed(1)} ${(32 + Math.sin(a) * r1).toFixed(1)} `;
-  }
-  g.innerHTML = `<path d="${d}"/>`;
-})();
+const looks = [...document.querySelectorAll('#eye .look')];
+const pupils = [...document.querySelectorAll('#eye .pupil')];
 function blink(slow) {
   if (S.calm) return;
   eye.classList.remove('open');
@@ -106,12 +96,13 @@ document.addEventListener('pointermove', (e) => {
   const dx = e.clientX - cx, dy = e.clientY - cy;
   const d = Math.hypot(dx, dy) || 1;
   const k = Math.min(1, d / 260);
-  look.style.transform = `translate(${((dx / d) * 15 * k).toFixed(1)}px, ${((dy / d) * 7 * k).toFixed(1)}px)`;
+  const t = `translate(${((dx / d) * 11 * k).toFixed(1)}px, ${((dy / d) * 6 * k).toFixed(1)}px)`;
+  for (const l of looks) l.style.transform = t;
 });
 // The pupil opens wide when you look at something, and to a slit when you're typing.
-function pupilTo(rx) { pupil.setAttribute('rx', String(rx)); }
-main.addEventListener('pointerover', (e) => { if (e.target.closest('.tile, .row, .best')) pupilTo(11); });
-main.addEventListener('pointerout', (e) => { if (e.target.closest('.tile, .row, .best')) pupilTo(4.2); });
+function pupilTo(rx) { for (const p of pupils) p.setAttribute('rx', String(rx)); }
+main.addEventListener('pointerover', (e) => { if (e.target.closest('.tile, .row, .best')) pupilTo(10); });
+main.addEventListener('pointerout', (e) => { if (e.target.closest('.tile, .row, .best')) pupilTo(5); });
 
 // ------------------------------------------------------------------ icons
 
@@ -244,7 +235,7 @@ q.addEventListener('input', () => {
   S.q = q.value;
   S.sel = 0;
   show(S.q.trim() ? 'search' : 'home');
-  pupilTo(S.q.trim() ? 2.6 : 4.2);
+  pupilTo(S.q.trim() ? 3 : 5);
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {

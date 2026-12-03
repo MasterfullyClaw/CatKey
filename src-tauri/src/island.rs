@@ -169,8 +169,9 @@ fn watch() {
         let full = s.hide_fullscreen && unsafe { crate::coach::full_screen_app() };
         #[cfg(not(windows))]
         let full = false;
-        // CatGPT's canvas covers the screen: the island waits behind it.
-        let canvas = app.get_webview_window("canvas").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
+        // CatGPT's canvas covers the screen: the island waits behind it (not while you draw
+        // over a recording: then the screen is still yours).
+        let canvas = !crate::catgpt::annotating() && app.get_webview_window("canvas").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
         let full = full || canvas;
         #[cfg(windows)]
         let slim = s.slim && !full && unsafe { maximized_in_front() };
@@ -257,6 +258,11 @@ pub fn island_open_catgpt(app: AppHandle) {
     let _ = app.emit_to("main", "ck://catgpt-open", ());
 }
 
+/// The island is on and on screen.
+pub fn showing() -> bool {
+    settings().on && !HIDDEN.load(Ordering::SeqCst) && app_handle().and_then(|a| a.get_webview_window("island")).map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false)
+}
+
 /// A shortcut opened the island (on a card, if one is named: "music", "amb", "shelf",
 /// "clips", "timer", "ai"). Pressed again, it closes.
 pub fn open_from_shortcut(tab: &str) {
@@ -271,6 +277,59 @@ pub fn open_from_shortcut(tab: &str) {
 #[tauri::command]
 pub fn island_info() -> IslandSettings {
     settings()
+}
+
+/// How wide the island is drawn right now (CSS pixels): the recording's controls sit beside it.
+static BODY_W: Mutex<f64> = Mutex::new(204.0);
+
+#[tauri::command]
+pub fn island_body(app: AppHandle, w: f64) {
+    if !(w.is_finite() && w > 0.0) {
+        return;
+    }
+    *BODY_W.lock().unwrap() = w;
+    let _ = app.emit_to("rec", "ck://island-body", w);
+}
+
+/// Where the island is, when it's showing: its middle and top (physical pixels), how wide
+/// it's drawn (CSS pixels), and "notch" or "island".
+pub struct Spot {
+    pub cx: f64,
+    pub top: f64,
+    pub width: f64,
+    pub style: String,
+}
+
+pub fn spot() -> Option<Spot> {
+    let s = settings();
+    if !s.on || HIDDEN.load(Ordering::SeqCst) {
+        return None;
+    }
+    let w = app_handle()?.get_webview_window("island")?;
+    if !w.is_visible().unwrap_or(false) {
+        return None;
+    }
+    let pos = w.outer_position().ok()?;
+    let size = w.outer_size().ok()?;
+    let width = if SLIM.load(Ordering::SeqCst) { 150.0 } else { *BODY_W.lock().unwrap() };
+    Some(Spot { cx: pos.x as f64 + size.width as f64 / 2.0, top: pos.y as f64, width, style: if s.style == "island" { "island".into() } else { "notch".into() } })
+}
+
+/// Cat Key has something to say: the island grows to say it, then goes back. False when
+/// the island isn't showing (then the app says it its own way).
+pub fn notice(kind: &str, text: &str) -> bool {
+    let Some(app) = app_handle() else { return false };
+    if !settings().on || HIDDEN.load(Ordering::SeqCst) || app.get_webview_window("island").is_none() {
+        return false;
+    }
+    app.emit_to("island", "ck://island-note", serde_json::json!({ "kind": kind, "text": text })).is_ok()
+}
+
+/// The little cat on the open island: Cat Key, on your profile.
+#[tauri::command]
+pub fn island_open_profile(app: AppHandle) {
+    crate::app::show_main(&app);
+    let _ = app.emit_to("main", "ck://goto", "profile");
 }
 
 /// The island's own settings button: open Cat Key on the island's page.

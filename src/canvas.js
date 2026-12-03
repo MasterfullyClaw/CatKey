@@ -14,14 +14,15 @@ const ctx = ink.getContext('2d');
 const COLORS = ['#FF3B5C', '#FFC233', '#2ECC71', '#3B82F6', '#FFFFFF', '#111111'];
 const SIZES = [3, 6, 12];
 const TOOLS = [['pen', '✏️', 'Pen'], ['marker', '🖍️', 'Highlighter'], ['arrow', '↗️', 'Arrow'], ['box', '⬜', 'Box'], ['text', '🔤', 'Text'], ['eraser', '🧽', 'Eraser']];
-const S = { tool: 'pen', color: COLORS[0], size: 1, items: [], redo: [], cur: null, dirty: false, bgSize: null, blank: false, armedClose: 0 };
+const S = { tool: 'pen', color: COLORS[0], size: 1, items: [], redo: [], cur: null, dirty: false, bgSize: null, blank: false, armedClose: 0, live: false, through: false };
 const PREF = 'catkey.catgpt';
 const appPref = () => { try { return JSON.parse(localStorage.getItem(PREF) || '{}'); } catch { return {}; } };
 
 function dress() {
   let u = {};
   try { u = JSON.parse(localStorage.getItem('catkey.ui.now') || 'null') || {}; } catch { /* default look */ }
-  root.className = `ck ${u.dark === false ? 'light' : 'dark'} ${u.skin || 'mochi'}${S.blank ? ' blank' : ''}`;
+  root.className = `ck ${u.dark === false ? 'light' : 'dark'} ${u.skin || 'mochi'}${S.blank && !S.live ? ' blank' : ''}${S.live ? ' live' : ''}${S.through ? ' through' : ''}`;
+  document.documentElement.classList.toggle('live', S.live);
   applyVars(root, u.vars);
 }
 
@@ -65,6 +66,14 @@ function bars() {
 
   const acts = $('#acts');
   acts.textContent = '';
+  if (S.live) {
+    // Drawing over a recording: what's drawn is in the video. Let clicks through to keep it
+    // on screen while you use your apps (the pen beside the island brings the drawing back).
+    acts.append(el('span', 'live-l', '<span class="rec"></span>Drawing on the recording'), el('span', 'sep'),
+      act('🖱️', 'Use my apps', () => invoke('catgpt_annotate').catch(() => {}), 'Keep the drawing and click your apps again (the pen beside the island draws again)'),
+      act('✓', 'Done', () => closeCanvas(), 'Put the pen down (Esc): the drawing goes'));
+    return;
+  }
   const wrap = el('span');
   wrap.style.position = 'relative';
   const nb = act('📄', 'New canvas', () => {
@@ -301,7 +310,7 @@ function confirmLose() {
 
 function closeCanvas() {
   commitText();
-  if (S.dirty && !confirmLose()) return;
+  if (S.dirty && !S.live && !confirmLose()) return;
   invoke('catgpt_canvas_close', { back: true }).catch(() => {});
   reset();
 }
@@ -323,6 +332,8 @@ document.addEventListener('keydown', (e) => {
 async function load() {
   reset();
   const b = await invoke('catgpt_canvas_bg').catch(() => null);
+  S.live = !!b?.live;
+  S.through = false;
   S.blank = !b?.image;
   S.bgSize = b?.image ? { w: b.w, h: b.h } : null;
   if (b?.image) {
@@ -335,6 +346,15 @@ async function load() {
 }
 
 if (T) T.event.listen('ck://canvas', () => load());
+// Over a recording: the pen beside the island switches between drawing and using your apps.
+if (T) T.event.listen('ck://canvas-live', (e) => { S.through = !e.payload; dress(); });
+// The bottom bar sits above the taskbar (Windows' or Cat Key's), never on it.
+function dockRoom() {
+  const reserved = Math.max(0, (screen.height || 0) - (screen.availHeight || 0));
+  document.documentElement.style.setProperty('--dock', `${Math.max(reserved, 64)}px`);
+}
+dockRoom();
+addEventListener('resize', dockRoom);
 load();
 window.addEventListener('storage', (e) => { if (e.key === 'catkey.ui.now') dress(); });
 // The app also says so straight away when your cat or its colour changes (a window that's

@@ -124,7 +124,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tip-label.on { opacity: 1; transform: none; }
 
 /* ---------- right-click menu */
-.menu { position: absolute; min-width: 190px; padding: 6px; border-radius: 13px; background: rgba(14,14,16,.97); box-shadow: inset 0 0 0 1px var(--line), 0 18px 40px -12px rgba(0,0,0,.85); }
+.menu { position: absolute; min-width: 190px; max-height: calc(100vh - 70px); overflow-y: auto; scrollbar-width: thin; padding: 6px; border-radius: 13px; background: rgba(14,14,16,.97); box-shadow: inset 0 0 0 1px var(--line), 0 18px 40px -12px rgba(0,0,0,.85); }
 .menu button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: left; font-size: 12.5px; }
 .menu button:hover { background: var(--s2); }
 .menu button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; color: var(--mu); }
@@ -192,15 +192,21 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .start { width: 38px; height: 34px; border-radius: 10px; align-items: center; justify-content: center; flex: none; transition: background .15s; }
 .start:hover { background: rgba(255,255,255,.07); }
 .start.open { background: var(--acs); }
-.start svg { width: 30px; height: 30px; overflow: visible; }
-.start .eye { transform-origin: 16px 16px; animation: blink 6.5s infinite; }
-.start .lid { fill: #0b0b0e; }
-.start .rim { fill: none; stroke: var(--act); stroke-opacity: .55; stroke-width: 1.3; }
-.start .pupil { fill: #050507; transform-origin: 16px 16px; transition: transform .35s var(--spring); }
-.start .shine { fill: #fff; opacity: .9; }
-.start .iris { filter: drop-shadow(0 0 3px var(--glow)); }
-.start:hover .pupil, .start.open .pupil { transform: scaleX(2.6) scaleY(.92); }
-.start:active .eye { transform: scale(.9); }
+.start svg { width: 32px; height: 32px; overflow: visible; }
+/* Start is the cat's nose, in your cat's colour: it sniffs when the pointer comes near, and
+   now and then on its own. */
+.start .nose { transform-origin: 16px 17px; animation: sniff-idle 11s ease-in-out infinite; }
+.start .pad { filter: drop-shadow(0 0 3px var(--glow)); }
+.start .rim { fill: none; stroke: rgba(0,0,0,.35); stroke-width: .8; }
+.start .nos { fill: none; stroke: rgba(40,8,20,.6); stroke-width: 1.25; stroke-linecap: round; transform-box: fill-box; transform-origin: center; }
+.start .shine { fill: #fff; opacity: .55; }
+.start:hover .nose, .start:focus-visible .nose { animation: sniff .95s ease-in-out infinite; }
+.start:hover .nos, .start:focus-visible .nos { animation: nostril .95s ease-in-out infinite; }
+.start.open .nose { animation: none; transform: scale(1.06); }
+.start:active .nose { transform: scale(.88); animation: none; }
+@keyframes sniff { 0%, 52%, 100% { transform: scale(1) translateY(0); } 10% { transform: scale(1.07, .93) translateY(.4px); } 20% { transform: scale(.97, 1.04) translateY(-.3px); } 32% { transform: scale(1.07, .93) translateY(.4px); } 42% { transform: scale(.98, 1.03); } }
+@keyframes nostril { 0%, 52%, 100% { transform: scale(1); } 10%, 32% { transform: scale(1.45, 1.2); } 20%, 42% { transform: scale(.85); } }
+@keyframes sniff-idle { 0%, 88%, 100% { transform: scale(1); } 90% { transform: scale(1.06, .94); } 92% { transform: scale(.98, 1.03); } 94% { transform: scale(1.06, .94); } 96% { transform: scale(1); } }
 @keyframes blink { 0%, 91%, 100% { transform: scaleY(1); } 93.5% { transform: scaleY(.08); } 96% { transform: scaleY(1); } }
 
 /* ---------- the network, sound and battery: one button for Windows' quick settings */
@@ -227,21 +233,19 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .tb.left .clock b, .tb.right .clock b { font-size: 12.5px; text-align: center; white-space: pre; line-height: 1.1; }
 .tb.left .clock span, .tb.right .clock span { display: none; }
 .tb.left .bar > .clock, .tb.right .bar > .clock, .tb.left .bar > .sys, .tb.right .bar > .sys { margin-top: 0; }
-.calm .start .eye { animation: none; }
+.calm .start .nose, .calm .start .nos { animation: none !important; }
 .tb.left .tile, .tb.right .tile { height: auto; width: 38px; padding: 5px 0; gap: 5px; }
 .tb.left .tile .time, .tb.right .tile .time { font-size: 9.5px; }
 .tb.left .tail, .tb.right .tail { transform-origin: 50% 50%; bottom: -34px; }
 
-/* ---------- CatGPT, beside Start: a little pill in an aurora of the accent (like the island's) */
+/* ---------- CatGPT, beside Start: just its sparkle in a ring of the accent (like the island's) */
 .cgpt { display: none; }
-.tb .cgpt { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px 0 9px; margin-top: 8px; align-self: center; flex: none; border-radius: 16px; border: 1.5px solid transparent;
+.tb .cgpt { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; margin-top: 8px; align-self: center; flex: none; border-radius: 17px; border: 1.5px solid transparent;
   background: linear-gradient(#0b0b0e, #0b0b0e) padding-box, linear-gradient(120deg, var(--ac), #9C8CFF 55%, #5EC8FF) border-box; transition: box-shadow .2s, transform .2s var(--spring); }
 .tb .cgpt:hover { box-shadow: 0 0 18px -6px var(--glow); transform: translateY(-1px); }
-.cgpt svg { width: 15px; height: 15px; fill: none; stroke: var(--ac); stroke-width: 1.9; stroke-linejoin: round; animation: twinkle 3.6s ease-in-out infinite; }
-.cgpt span { font: 650 12px Geist, sans-serif; background: linear-gradient(100deg, var(--act), #CFC6FF 60%, #A9E2FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cgpt svg { width: 17px; height: 17px; fill: none; stroke: var(--ac); stroke-width: 1.9; stroke-linejoin: round; animation: twinkle 3.6s ease-in-out infinite; }
 @keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.15) rotate(12deg); } }
 .tb.left .cgpt, .tb.right .cgpt { width: 38px; height: 38px; padding: 0; justify-content: center; margin-top: 0; border-radius: 19px; }
-.tb.left .cgpt span, .tb.right .cgpt span { display: none; }
 .calm .cgpt svg { animation: none; }
 
 /* ---------- Cat Finder, beside Start: a folder with cat's ears that looks back at you */

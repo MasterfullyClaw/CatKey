@@ -154,25 +154,22 @@ pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
         std::mem::replace(&mut *g, cfg.clone())
     };
     save_config_file(&state.dir, &cfg)?;
-    // Asleep, the whole cat sleeps: no Dock, paw prints, switcher or coach tips either.
-    let mut awake = cfg.settings.clone();
-    if !cfg.enabled {
-        awake.coach = false;
-        awake.dock.on = false;
-        awake.paws.on = false;
-        awake.switcher.on = false;
-    }
+    // Asleep, the whole cat sleeps: the shortcuts, and everything you didn't keep awake in
+    // Sleep's choices (the island, the taskbar, widgets, the wallpaper, the switcher, paws,
+    // tips, the cat ball, key sounds, ambience). Your settings stay as they are for waking.
+    let awake = awake_settings(&cfg);
     crate::coach::set_settings(&awake);
     crate::dock::set_settings(&awake.dock);
     crate::paws::set_settings(&awake.paws);
     crate::switcher::set_settings(&awake.switcher);
-    // The island isn't a keyboard thing: it stays while the cat naps (music, the shelf).
-    crate::island::set_settings(&cfg.settings.island);
-    crate::appdock::set_settings(&cfg.settings.app_dock);
-    crate::widgets::set_settings(&cfg.settings.widgets);
-    crate::wallpaper::set_settings(&cfg.settings.wallpaper);
-    crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds, cfg.settings.sound_volume);
+    crate::island::set_settings(&awake.island);
+    crate::appdock::set_settings(&awake.app_dock);
+    crate::widgets::set_settings(&awake.widgets);
+    crate::wallpaper::set_settings(&awake.wallpaper);
+    let keys_asleep = !cfg.enabled && cfg.settings.sleep.key_sounds;
+    crate::keysound::configure(&cfg.settings.key_sounds, !keys_asleep && cfg.settings.sounds, cfg.settings.sound_volume);
     crate::ambience::configure(&cfg.settings.ambience, cfg.settings.purr_volume);
+    nap_ambience(!cfg.enabled && cfg.settings.sleep.ambience);
     if old.settings.launch_at_startup != cfg.settings.launch_at_startup
         || old.settings.admin_mode != cfg.settings.admin_mode
     {
@@ -185,6 +182,62 @@ pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
     }
     tray::refresh(app);
     Ok(cfg)
+}
+
+/// The settings each part runs with right now: yours, with what sleeps switched off while
+/// the cat is asleep.
+pub fn awake_settings(cfg: &Config) -> Settings {
+    let mut a = cfg.settings.clone();
+    if cfg.enabled {
+        return a;
+    }
+    let z = cfg.settings.sleep.clone();
+    if z.coach {
+        a.coach = false;
+    }
+    if z.dock {
+        a.dock.on = false;
+    }
+    if z.paws {
+        a.paws.on = false;
+        a.paws.cursor = false;
+        a.paws.style = 0;
+    }
+    if z.switcher {
+        a.switcher.on = false;
+    }
+    if z.island {
+        a.island.on = false;
+    }
+    if z.taskbar {
+        a.app_dock.on = false;
+    }
+    if z.widgets {
+        a.widgets.on = false;
+    }
+    if z.wallpaper {
+        a.wallpaper.on = false;
+    }
+    a
+}
+
+/// The ambience naps with the cat, and what was playing comes back when it wakes.
+static NAPPED: Mutex<Option<Vec<String>>> = Mutex::new(None);
+fn nap_ambience(nap: bool) {
+    let mut g = NAPPED.lock().unwrap();
+    if nap && g.is_none() {
+        let on: Vec<String> = crate::ambience::state().layers.iter().filter(|l| l.on).map(|l| l.id.to_string()).collect();
+        if !on.is_empty() {
+            crate::ambience::stop_all();
+        }
+        *g = Some(on);
+    } else if !nap {
+        if let Some(on) = g.take() {
+            for id in on {
+                crate::ambience::set(&id, Some(true), None);
+            }
+        }
+    }
 }
 
 pub fn set_enabled(app: &AppHandle, enabled: bool) {
@@ -475,17 +528,12 @@ pub fn run(args: Vec<String>) {
         hook::start(compiled.clone(), cfg.enabled, tx);
     }
 
-    let settings = cfg.settings.clone();
-    // Started asleep: the Dock, paw prints, switcher and coach sleep too.
-    let mut coach_settings = cfg.settings.clone();
-    if !cfg.enabled {
-        coach_settings.coach = false;
-        coach_settings.dock.on = false;
-        coach_settings.paws.on = false;
-        coach_settings.switcher.on = false;
-    }
+    // Started asleep: what naps with the cat starts napping.
+    let coach_settings = awake_settings(&cfg);
+    let settings = coach_settings.clone();
     crate::ambience::configure(&cfg.settings.ambience, cfg.settings.purr_volume);
-    crate::keysound::configure(&cfg.settings.key_sounds, cfg.enabled && cfg.settings.sounds, cfg.settings.sound_volume);
+    let keys_asleep = !cfg.enabled && cfg.settings.sleep.key_sounds;
+    crate::keysound::configure(&cfg.settings.key_sounds, !keys_asleep && cfg.settings.sounds, cfg.settings.sound_volume);
     let state = AppState {
         stats: Mutex::new(load_stats(&dir)),
         dir,
@@ -558,6 +606,10 @@ pub fn run(args: Vec<String>) {
             crate::commands::key_sound_preview,
             crate::updater::update_check,
             crate::switcher::bow_edge,
+            crate::switcher::bow_alive,
+            crate::switcher::switch_minimize,
+            crate::switcher::switch_pin,
+            crate::switcher::switch_open_pin,
             crate::catgpt::editor_open,
             crate::catgpt::editor_item,
             crate::catgpt::editor_bytes,
@@ -614,6 +666,7 @@ pub fn run(args: Vec<String>) {
             crate::finder::finder_places,
             crate::finder::finder_launch,
             crate::finder::finder_reveal,
+            crate::finder::finder_native,
             crate::finder::finder_copy,
             crate::finder::finder_paste,
             crate::finder::finder_move,
@@ -637,6 +690,7 @@ pub fn run(args: Vec<String>) {
             crate::widgets::widgets_move,
             crate::widgets::widgets_open_settings,
             crate::wallpaper::wallpaper_info,
+            crate::wallpaper::wallpaper_status,
             crate::wallpaper::wallpaper_paused,
             crate::wallpaper::wallpaper_files,
             crate::wallpaper::wallpaper_add_file,
@@ -649,6 +703,12 @@ pub fn run(args: Vec<String>) {
             crate::ambience::ambience_volume,
             crate::ambience::ambience_stop,
             crate::island::island_open_settings,
+            crate::island::island_open_profile,
+            crate::island::island_body,
+            crate::catgpt::catgpt_rec_state,
+            crate::catgpt::catgpt_rec_mute,
+            crate::catgpt::catgpt_rec_set,
+            crate::catgpt::catgpt_annotate,
             crate::media::media_now,
             crate::media::media_do,
             crate::dock::dock_open,

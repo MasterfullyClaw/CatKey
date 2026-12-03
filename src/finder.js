@@ -12,9 +12,15 @@ const MAC = /Mac/.test(navigator.platform);
 
 const S = {
   path: '', listing: null, entries: [], shown: [], sel: new Set(), anchor: null, back: [], fwd: [],
-  view: localStorage.getItem('finder.view') || 'grid', sort: JSON.parse(localStorage.getItem('finder.sort') || '{"by":"name","desc":false}'),
+  view: localStorage.getItem('finder.view') || 'grid',
+  // Newest first, the way you'd want to find what you just saved or recorded.
+  sort: (() => { try { return JSON.parse(localStorage.getItem('finder.sort.v2')) || { by: 'modified', desc: true }; } catch { return { by: 'modified', desc: true }; } })(),
+  // Folders on top, like File Explorer (the Mac's Finder mixes them in).
+  foldersFirst: (localStorage.getItem('finder.foldersFirst') ?? (MAC ? '0' : '1')) === '1',
+  pins: (() => { try { return JSON.parse(localStorage.getItem('finder.pins')) || []; } catch { return []; } })(),
   hidden: localStorage.getItem('finder.hidden') === '1', q: '', cut: new Set(), places: [], thumbs: new Map(), icons: new Map(), renaming: null,
 };
+const NATIVE = MAC ? 'Mac Finder' : 'File Explorer';
 const items = $('#items');
 const pane = $('#pane');
 const menu = $('#menu');
@@ -199,20 +205,40 @@ async function go(path, { push = true, keepSel = false } = {}) {
   S.entries = l.entries;
   if (moved) { S.sel.clear(); S.anchor = null; S.q = ''; $('#find').value = ''; pane.scrollTop = 0; }
   else if (!keepSel) { const have = new Set(l.entries.map((e) => e.path)); for (const p of [...S.sel]) if (!have.has(p)) S.sel.delete(p); }
+  // Sent to a file (a recording, say): its folder, with the file picked and in view.
+  if (l.select) { S.sel = new Set([l.select]); S.anchor = l.select; }
   render();
+  if (l.select) items.querySelector(`.it[data-path="${CSS.escape(l.select)}"]`)?.scrollIntoView({ block: 'center' });
   return true;
 }
 const refresh = () => (S.path ? go(S.path, { push: false, keepSel: true }) : null);
+
+const SORTS = [
+  ['name', 'Name', 'A to Z', 'Z to A'],
+  ['modified', 'Date modified', 'Oldest first', 'Newest first'],
+  ['created', 'Date created', 'Oldest first', 'Newest first'],
+  ['type', 'Type', 'A to Z', 'Z to A'],
+  ['size', 'Size', 'Smallest first', 'Largest first'],
+];
+const sortInfo = (by) => SORTS.find((x) => x[0] === by) || SORTS[1];
+// Dates and sizes start with the newest or biggest; names and types from A.
+const startsDesc = (by) => by === 'modified' || by === 'created' || by === 'size';
+function setSort(by, desc) {
+  S.sort = { by, desc: desc ?? (S.sort.by === by ? !S.sort.desc : startsDesc(by)) };
+  localStorage.setItem('finder.sort.v2', JSON.stringify(S.sort));
+  render();
+}
 
 function sorted() {
   const { by, desc } = S.sort;
   const q = S.q.trim().toLowerCase();
   const list = S.entries.filter((e) => (S.hidden || !e.hidden) && (!q || e.name.toLowerCase().includes(q)));
-  const key = (e) => (by === 'size' ? e.size : by === 'modified' ? e.modified : by === 'type' ? typeName(e).toLowerCase() + e.name.toLowerCase() : e.name.toLowerCase());
+  const key = (e) => (by === 'size' ? e.size : by === 'modified' ? e.modified : by === 'created' ? (e.created || e.modified) : by === 'type' ? typeName(e).toLowerCase() + e.name.toLowerCase() : e.name.toLowerCase());
   list.sort((a, b) => {
-    if (a.dir !== b.dir) return a.dir ? -1 : 1;
+    if (S.foldersFirst && a.dir !== b.dir) return a.dir ? -1 : 1;
     const x = key(a), y = key(b);
-    const c = typeof x === 'number' ? x - y : x.localeCompare(y, undefined, { numeric: true });
+    let c = typeof x === 'number' ? x - y : x.localeCompare(y, undefined, { numeric: true });
+    if (!c) c = a.name.toLowerCase().localeCompare(b.name.toLowerCase(), undefined, { numeric: true });
     return desc ? -c : c;
   });
   return list;
@@ -226,7 +252,12 @@ function render() {
   S.shown = sorted();
   items.className = `items ${S.view}`;
   $('#cols').hidden = S.view !== 'list';
+  const dateCol = $('#col-date');
+  dateCol.dataset.sort = S.sort.by === 'created' ? 'created' : 'modified';
+  dateCol.textContent = S.sort.by === 'created' ? 'Date created' : 'Date modified';
   for (const b of document.querySelectorAll('#cols button')) { b.classList.toggle('on', b.dataset.sort === S.sort.by); b.classList.toggle('desc', S.sort.desc); }
+  const [, byName, up, down] = sortInfo(S.sort.by);
+  $('#c-sort-l').textContent = `${byName} · ${S.sort.desc ? down : up}`;
   $('#v-grid').classList.toggle('on', S.view === 'grid');
   $('#v-list').classList.toggle('on', S.view === 'list');
   items.textContent = '';
@@ -238,6 +269,7 @@ function render() {
   for (const e of S.shown) frag.append(itemEl(e));
   items.append(frag);
   status();
+  updateCmd();
   $('#back').disabled = !S.back.length;
   $('#fwd').disabled = !S.fwd.length;
   $('#up').disabled = !S.listing?.parent;
@@ -249,7 +281,7 @@ function itemEl(e) {
   const el = h('div', { class: `it${S.sel.has(e.path) ? ' sel' : ''}${S.cut.has(e.path) ? ' cut' : ''}`, role: 'option', 'aria-selected': String(S.sel.has(e.path)), 'data-path': e.path, draggable: 'true', title: big ? `${e.name}\n${typeName(e)}${e.dir ? '' : ` · ${size(e.size)}`}\n${when(e.modified)}` : null });
   const name = h('span', { class: `nm${e.hidden ? ' hid' : ''}`, text: e.name });
   if (big) el.append(iconFor(e, true), name);
-  else el.append(h('span', { class: 'nmc' }, iconFor(e, false), name), h('span', { class: 'c', text: when(e.modified) }), h('span', { class: 'c', text: typeName(e) }), h('span', { class: 'c r', text: e.dir ? '' : size(e.size) }));
+  else el.append(h('span', { class: 'nmc' }, iconFor(e, false), name), h('span', { class: 'c', text: when(S.sort.by === 'created' ? e.created || e.modified : e.modified) }), h('span', { class: 'c', text: typeName(e) }), h('span', { class: 'c r', text: e.dir ? '' : size(e.size) }));
   el._e = e;
   return el;
 }
@@ -281,12 +313,24 @@ function editPath() {
   input.focus(); input.select();
 }
 
+const PIN_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3v1H7v-1l3-3z"/><path d="M12 14v6"/></svg>';
+const baseName = (p) => (p || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p;
+const isPinned = (path) => S.pins.some((p) => samePath(p, path));
+function setPin(path, on) {
+  S.pins = S.pins.filter((p) => !samePath(p, path));
+  if (on) S.pins.push(path);
+  localStorage.setItem('finder.pins', JSON.stringify(S.pins));
+  renderSide();
+  updateCmd();
+  toast(on ? `Pinned ${baseName(path)} to the side.` : `Unpinned ${baseName(path)}.`);
+}
+
 function renderSide() {
   const side = $('#side');
   side.textContent = '';
   const mk = (p) => {
     const used = p.total ? 1 - p.free / p.total : 0;
-    const b = h('button', { class: `place${samePath(p.path, S.path) ? ' on' : ''}`, type: 'button', title: p.path, onclick: () => go(p.path) },
+    const b = h('button', { class: `place${samePath(p.path, S.path) ? ' on' : ''}${p.pin ? ' pinned' : ''}`, type: 'button', title: p.path, 'data-path': p.path, onclick: () => go(p.path) },
       h('span', { class: 'pi', html: PLACE_ICON[p.id] || PLACE_ICON.drive }),
       h('span', { class: 'nm' }, p.label, p.total ? h('span', { class: `use${used > 0.9 ? ' full' : ''}` }, h('i', { style: { width: `${(used * 100).toFixed(1)}%` } })) : null,
         p.total ? h('span', { class: 'sub', text: `${size(p.free)} free of ${size(p.total)}` }) : null));
@@ -295,7 +339,17 @@ function renderSide() {
   };
   const folders = S.places.filter((p) => !['drive', 'usb', 'net'].includes(p.id));
   const drives = S.places.filter((p) => ['drive', 'usb', 'net'].includes(p.id));
-  side.append(h('h3', { text: 'Places' }), ...folders.map(mk));
+  // Pinned folders on top: right-click a folder, or drag it here.
+  const head = h('h3', { text: 'Pinned' });
+  const pins = S.pins.map((path) => mk({ id: 'pin', label: baseName(path), path, pin: true }));
+  for (const b of pins) b.querySelector('.pi').innerHTML = PIN_ICON;
+  const hint = pins.length ? null : h('div', { class: 'pinhint', text: 'Right-click a folder and pick “Pin to the side”, or drag it here.' });
+  for (const zone of [head, hint].filter(Boolean)) {
+    zone.addEventListener('dragover', (e) => { if (dragging.some((p) => S.shown.find((x) => x.path === p)?.dir)) { e.preventDefault(); zone.classList.add('drop'); } });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drop'));
+    zone.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('drop'); for (const p of dragging) if (S.shown.find((x) => x.path === p)?.dir && !isPinned(p)) setPin(p, true); });
+  }
+  side.append(head, ...pins, hint || '', h('h3', { text: 'Places' }), ...folders.map(mk));
   if (drives.length) side.append(h('h3', { text: MAC ? 'Locations' : 'Drives' }), ...drives.map(mk));
 }
 
@@ -308,6 +362,69 @@ function status() {
   $('#st-r').innerHTML = l && l.total ? `${size(l.free)} free of ${size(l.total)}<span class="meter"><i style="width:${(100 * (1 - l.free / l.total)).toFixed(1)}%"></i></span>` : '';
 }
 
+// ------------------------------------------------------------------ the command bar
+
+// What the bar acts on: what's picked, or (nothing picked) this folder.
+const targets = () => { const s = selected(); return s.length ? s : null; };
+function pinTarget() {
+  const s = selected();
+  if (s.length === 1 && s[0].dir) return s[0].path;
+  return s.length ? null : S.path;
+}
+function updateCmd() {
+  const n = S.sel.size;
+  for (const id of ['c-cut', 'c-copy', 'c-del']) $(`#${id}`).disabled = !n;
+  $('#c-rename').disabled = n !== 1;
+  const pt = pinTarget();
+  const pinned = pt && isPinned(pt);
+  const pin = $('#c-pin');
+  pin.disabled = !pt;
+  pin.classList.toggle('on', !!pinned);
+  $('#c-pin-l').textContent = pinned ? 'Unpin' : 'Pin';
+  pin.title = !pt ? 'Pick one folder to pin it' : `${pinned ? 'Unpin' : 'Pin'} “${baseName(pt)}” ${pinned ? 'from' : 'to'} the side`;
+  const t = targets();
+  $('#c-path').title = t ? (t.length > 1 ? `Copy the paths of the ${t.length} picked` : `Copy the path of “${t[0].name}”`) : 'Copy this folder’s path';
+  $('#c-native-l').textContent = t ? `Show in ${NATIVE}` : `Open in ${NATIVE}`;
+  $('#c-native').title = t ? `Show ${t.length > 1 ? 'them' : `“${t[0].name}”`} in ${NATIVE}, picked` : `Open this folder in ${NATIVE}`;
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* older ways below */ }
+  const ta = h('textarea', { style: { position: 'fixed', opacity: '0' } });
+  ta.value = text; document.body.append(ta); ta.select();
+  const ok = document.execCommand('copy'); ta.remove(); return ok;
+}
+async function copyPath(paths) {
+  const list = paths || (targets() || []).map((x) => x.path);
+  const text = (list.length ? list : [S.path]).join('\n');
+  toast((await copyText(text)) ? (list.length > 1 ? `${list.length} paths copied.` : 'Path copied.') : 'Couldn’t reach the clipboard.');
+}
+function openNative(path, select) {
+  invoke('finder_native', { path, select }).catch((err) => toast(String(err)));
+}
+function nativeHere() {
+  const t = targets();
+  if (t) openNative(t[0].path, true); else openNative(S.path, false);
+}
+function sortMenu(x, y) {
+  const rows = ['Sort by'];
+  for (const [by, label] of SORTS) rows.push(['none', label, () => setSort(by, S.sort.by === by ? S.sort.desc : startsDesc(by)), null, { on: S.sort.by === by }]);
+  const [, , up, down] = sortInfo(S.sort.by);
+  rows.push(null, 'Order', ['none', up, () => setSort(S.sort.by, false), null, { on: !S.sort.desc }], ['none', down, () => setSort(S.sort.by, true), null, { on: S.sort.desc }]);
+  rows.push(null, ['none', 'Folders first', () => { S.foldersFirst = !S.foldersFirst; localStorage.setItem('finder.foldersFirst', S.foldersFirst ? '1' : '0'); render(); }, null, { on: S.foldersFirst }],
+    ['none', 'Hidden files', () => { S.hidden = !S.hidden; localStorage.setItem('finder.hidden', S.hidden ? '1' : '0'); render(); }, null, { on: S.hidden }]);
+  openMenu(x, y, rows);
+}
+$('#c-new').addEventListener('click', () => newFolder());
+$('#c-cut').addEventListener('click', () => copy(true));
+$('#c-copy').addEventListener('click', () => copy(false));
+$('#c-paste').addEventListener('click', () => paste());
+$('#c-rename').addEventListener('click', () => { if (S.sel.size === 1) rename([...S.sel][0]); });
+$('#c-del').addEventListener('click', () => del());
+$('#c-sort').addEventListener('click', (e) => { const r = e.currentTarget.getBoundingClientRect(); sortMenu(r.left, r.bottom + 6); });
+$('#c-pin').addEventListener('click', () => { const pt = pinTarget(); if (pt) setPin(pt, !isPinned(pt)); });
+$('#c-path').addEventListener('click', () => copyPath());
+$('#c-native').addEventListener('click', nativeHere);
+
 // ------------------------------------------------------------------ choosing
 
 function paintSel() {
@@ -317,6 +434,7 @@ function paintSel() {
     el.setAttribute('aria-selected', String(on));
   }
   status();
+  updateCmd();
 }
 function selectOnly(path) { S.sel = new Set(path ? [path] : []); S.anchor = path; paintSel(); }
 function selected() { return S.shown.filter((e) => S.sel.has(e.path)); }
@@ -479,6 +597,9 @@ const MI = {
   path: '<svg class="i" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   reveal: '<svg class="i" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
   folder: '<svg class="i" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM12 10v6M9 13h6"/></svg>',
+  pin: '<svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3v1H7v-1l3-3z"/><path d="M12 14v6"/></svg>',
+  out: '<svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  none: '<svg class="i" viewBox="0 0 24 24"></svg>',
   eye: '<svg class="i" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
   refresh: '<svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/></svg>',
 };
@@ -487,8 +608,10 @@ function openMenu(x, y, rows) {
   menu.textContent = '';
   for (const r of rows) {
     if (!r) { menu.append(h('hr')); continue; }
+    if (typeof r === 'string') { menu.append(h('div', { class: 'mh', text: r })); continue; }
     const [ic, text, fn, key, opts = {}] = r;
-    menu.append(h('button', { type: 'button', role: 'menuitem', class: opts.warn ? 'warn' : null, disabled: opts.off || null, html: `${MI[ic]}<span>${text}</span>${key ? `<span class="k">${K(key)}</span>` : ''}`, onclick: () => { closeMenu(); fn(); } }));
+    const check = opts.on ? '<svg class="i ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '';
+    menu.append(h('button', { type: 'button', role: opts.on !== undefined ? 'menuitemcheckbox' : 'menuitem', 'aria-checked': opts.on !== undefined ? String(!!opts.on) : null, class: [opts.warn ? 'warn' : '', opts.on ? 'on' : ''].join(' ').trim() || null, disabled: opts.off || null, html: `${MI[ic]}<span>${text}</span>${key ? `<span class="k">${K(key)}</span>` : ''}${check}`, onclick: () => { closeMenu(); fn(); } }));
   }
   menu.hidden = false;
   const m = menu.getBoundingClientRect();
@@ -511,8 +634,9 @@ pane.addEventListener('contextmenu', (e) => {
       one?.dir ? ['paste', 'Paste into this folder', () => invoke('finder_paste', { to: one.path }).then((n) => { toast(`Pasted ${n} into ${one.name}.`); refresh(); }).catch((err) => toast(String(err)))] : false,
       null,
       ['rename', 'Rename', () => rename(it.dataset.path), 'F2', { off: S.sel.size !== 1 }],
-      ['path', 'Copy the path', () => { navigator.clipboard?.writeText(selected().map((x) => x.path).join('\n')).then(() => toast('Path copied.')).catch(() => {}); }],
-      ['reveal', MAC ? 'Show in Finder' : 'Show in File Explorer', () => invoke('finder_reveal', { path: it.dataset.path }).catch((err) => toast(String(err)))],
+      one?.dir ? ['pin', isPinned(one.path) ? 'Unpin from the side' : 'Pin to the side', () => setPin(one.path, !isPinned(one.path))] : false,
+      ['path', S.sel.size > 1 ? 'Copy the paths' : 'Copy the path', () => copyPath()],
+      ['out', `Show in ${NATIVE}`, () => openNative(it.dataset.path, true)],
       null,
       ['trash', `Delete${S.sel.size > 1 ? ` ${S.sel.size} items` : ''}`, del, 'Del', { warn: true }],
     ].filter((r) => r !== false));
@@ -523,9 +647,26 @@ pane.addEventListener('contextmenu', (e) => {
       null,
       ['refresh', 'Refresh', refresh, 'F5'],
       ['eye', S.hidden ? 'Hide hidden files' : 'Show hidden files', () => { S.hidden = !S.hidden; localStorage.setItem('finder.hidden', S.hidden ? '1' : '0'); render(); }],
-      ['reveal', MAC ? 'Open in Finder' : 'Open in File Explorer', () => invoke('finder_reveal', { path: S.path }).catch(() => {})],
+      null,
+      ['pin', isPinned(S.path) ? 'Unpin this folder' : 'Pin this folder to the side', () => setPin(S.path, !isPinned(S.path))],
+      ['path', 'Copy this folder’s path', () => copyPath([S.path])],
+      ['out', `Open in ${NATIVE}`, () => openNative(S.path, false)],
     ]);
   }
+});
+// The places on the left: pin, unpin, copy the path, open in Explorer/Finder.
+$('#side').addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  const b = e.target.closest('.place');
+  if (!b) return;
+  const path = b.dataset.path;
+  openMenu(e.clientX, e.clientY, [
+    ['open', 'Open', () => go(path)],
+    null,
+    ['pin', isPinned(path) ? 'Unpin from the side' : 'Pin to the side', () => setPin(path, !isPinned(path))],
+    ['path', 'Copy the path', () => copyPath([path])],
+    ['out', `Open in ${NATIVE}`, () => openNative(path, false)],
+  ]);
 });
 
 // ------------------------------------------------------------------ keys
@@ -587,11 +728,7 @@ window.addEventListener('mouseup', (e) => { if (e.button === 3) backward(); if (
 $('#find').addEventListener('input', (e) => { S.q = e.target.value; render(); });
 $('#v-grid').addEventListener('click', () => { S.view = 'grid'; localStorage.setItem('finder.view', 'grid'); render(); });
 $('#v-list').addEventListener('click', () => { S.view = 'list'; localStorage.setItem('finder.view', 'list'); render(); });
-for (const b of document.querySelectorAll('#cols button')) b.addEventListener('click', () => {
-  S.sort = { by: b.dataset.sort, desc: S.sort.by === b.dataset.sort ? !S.sort.desc : false };
-  localStorage.setItem('finder.sort', JSON.stringify(S.sort));
-  render();
-});
+for (const b of document.querySelectorAll('#cols button')) b.addEventListener('click', () => setSort(b.dataset.sort));
 $('#w-min').addEventListener('click', () => invoke('finder_window', { what: 'min' }));
 $('#w-max').addEventListener('click', () => invoke('finder_window', { what: 'max' }));
 $('#w-close').addEventListener('click', () => invoke('finder_window', { what: 'close' }));

@@ -20,8 +20,9 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
-/// How deep the window is (CSS pixels): the bar, plus room for the icons to grow and the labels.
-const DEPTH: f64 = 168.0;
+/// How deep the window is (CSS pixels), how far it reaches from its edge: the bar, the icons rising over it, and room
+/// above for its menus (the window is clipped to what shows, so the rest takes no clicks).
+const DEPTH: f64 = 420.0;
 /// In the taskbar's place, how much of the edge Windows keeps free for it (CSS pixels): the
 /// bar (46) and the air under it (5). Maximized windows stop at the top of the bar, and its
 /// ears sit over them.
@@ -92,6 +93,16 @@ pub fn set_settings(s: &AppDockSettings) {
     if s.on && s.replace && !s.windows_pins {
         let app3 = app.clone();
         std::thread::spawn(move || bring_windows_pins(&app3));
+    }
+    // Pins brought over before 2.11 that point at Update.exe (which opens nothing on its
+    // own): switch them to the app itself, once.
+    #[cfg(windows)]
+    if s.on && s.pinned.iter().any(|p| crate::win::file_name_lower(&p.path) == "update.exe") {
+        static FIXED: AtomicBool = AtomicBool::new(false);
+        if !FIXED.swap(true, Ordering::SeqCst) {
+            let app4 = app.clone();
+            std::thread::spawn(move || fix_update_pins(&app4));
+        }
     }
     if s.on {
         let app2 = app.clone();
@@ -240,7 +251,15 @@ fn apps(s: &AppDockSettings) -> Vec<DockApp> {
     let mut opened: Vec<DockApp> = Vec::new();
     for w in &wins {
         let key = key_of(&w.path, &w.app);
-        if let Some(a) = out.iter_mut().find(|a| a.key == key) {
+        // A pinned app that's open shows once: the same program, the same Windows app id
+        // (Store apps, Claude, Discord…), or the shortcut's program.
+        #[cfg(windows)]
+        let aumid = window_aumid_cached(&w.id);
+        #[cfg(windows)]
+        let same = |a: &DockApp| a.key == key || (a.pinned && crate::win::pin_matches(&a.path, &a.name, &w.path, &w.app, &aumid));
+        #[cfg(not(windows))]
+        let same = |a: &DockApp| a.key == key;
+        if let Some(a) = out.iter_mut().find(|a| same(a)) {
             a.windows.push(w.id.clone());
             a.front |= w.front;
         } else if s.running {
@@ -256,6 +275,77 @@ fn apps(s: &AppDockSettings) -> Vec<DockApp> {
     opened.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     out.extend(opened);
     out
+}
+
+/// The switcher's list with the Cat Taskbar's pins in it: each open window says whether its
+/// app is pinned, and pinned apps that aren't open come last (closed).
+pub fn with_pins(mut items: Vec<crate::switcher::SwitchItem>) -> Vec<crate::switcher::SwitchItem> {
+    let s = settings();
+    if !s.on {
+        return items;
+    }
+    let mut open_pins = vec![false; s.pinned.len()];
+    for it in items.iter_mut() {
+        for (i, p) in s.pinned.iter().enumerate() {
+            #[cfg(windows)]
+            let same = p.path.eq_ignore_ascii_case(&it.path) || crate::win::pin_matches(&p.path, &p.name, &it.path, &it.app, &window_aumid_cached(&it.id));
+            #[cfg(not(windows))]
+            let same = p.path.eq_ignore_ascii_case(&it.path);
+            if same {
+                it.pinned = true;
+                open_pins[i] = true;
+            }
+        }
+    }
+    for (i, p) in s.pinned.iter().enumerate() {
+        if !open_pins[i] {
+            items.push(crate::switcher::SwitchItem {
+                id: format!("pin:{}", p.path),
+                title: String::new(),
+                app: p.name.clone(),
+                exe: String::new(),
+                path: p.path.clone(),
+                front: false,
+                min: false,
+                can_close: false,
+                pinned: true,
+                closed: true,
+            });
+        }
+    }
+    items
+}
+
+/// Open a pinned app (a program, a shortcut or a Store app).
+pub fn open_pinned(path: &str) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        crate::win::launch(path, "")
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        Err("Windows only.".into())
+    }
+}
+
+/// A window's Windows app id, looked up once a while per window.
+#[cfg(windows)]
+fn window_aumid_cached(id: &str) -> String {
+    use std::collections::HashMap;
+    static CACHE: Mutex<Option<(std::time::Instant, HashMap<String, String>)>> = Mutex::new(None);
+    let mut g = CACHE.lock().unwrap();
+    let fresh = g.as_ref().map(|(at, _)| at.elapsed().as_secs() < 30).unwrap_or(false);
+    if !fresh {
+        *g = Some((std::time::Instant::now(), HashMap::new()));
+    }
+    let map = &mut g.as_mut().unwrap().1;
+    if let Some(v) = map.get(id) {
+        return v.clone();
+    }
+    let v = id.parse::<usize>().map(crate::win::window_aumid).unwrap_or_default();
+    map.insert(id.to_string(), v.clone());
+    v
 }
 
 /// Should the dock tuck itself away right now (a maximized window or a game in front)?
@@ -649,7 +739,13 @@ pub fn windows_taskbar_pins() -> Vec<DockPin> {
             if !p.extension().map(|x| x.eq_ignore_ascii_case("lnk")).unwrap_or(false) {
                 continue;
             }
-            let Some(target) = crate::win::shortcut_target(&p).filter(|t| !t.is_empty()) else { continue };
+            let Some(mut target) = crate::win::shortcut_target(&p).filter(|t| !t.is_empty()) else { continue };
+            // Update.exe (Claude, Discord, Slack…) only starts the app with the shortcut's own
+            // arguments: keep the app by its Windows app id (or the shortcut) instead.
+            if crate::win::file_name_lower(&target) == "update.exe" {
+                let id = crate::win::shortcut_ident(&p).unwrap_or_default();
+                target = if id.aumid.is_empty() { p.to_string_lossy().to_string() } else { format!("shell:AppsFolder\\{}", id.aumid) };
+            }
             let name = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
             let file = p.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
             let at = find(&file).unwrap_or(usize::MAX / 2 + i);
@@ -673,6 +769,32 @@ pub fn windows_taskbar_pins() -> Vec<DockPin> {
         }
     }
     out
+}
+
+/// Update.exe pins → the app by its Windows app id (from the Start menu, by name).
+#[cfg(windows)]
+fn fix_update_pins(app: &AppHandle) {
+    let starts = crate::win::start_apps();
+    let state = app.state::<crate::app::AppState>();
+    let mut cfg = state.config.lock().unwrap().clone();
+    let mut changed = Vec::new();
+    for p in cfg.settings.app_dock.pinned.iter_mut() {
+        if crate::win::file_name_lower(&p.path) != "update.exe" {
+            continue;
+        }
+        let want = p.name.trim().to_lowercase();
+        if let Some((_, id)) = starts.iter().find(|(n, _)| n.trim().to_lowercase() == want) {
+            p.path = format!("shell:AppsFolder\\{id}");
+            changed.push(p.name.clone());
+        }
+    }
+    if changed.is_empty() {
+        return;
+    }
+    crate::log(&format!("cat taskbar: pins that pointed at Update.exe now open the app itself: {}", changed.join(", ")));
+    if let Ok(cfg) = crate::app::apply_config(app, cfg) {
+        let _ = app.emit("ck://settings", &cfg.settings);
+    }
 }
 
 /// Once: the apps pinned to Windows' taskbar join the Cat Taskbar, in Windows' order, ahead

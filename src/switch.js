@@ -29,6 +29,8 @@ function h(tag, props, ...kids) {
 
 const PAW = '<svg class="sw-paw" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="5" ry="4"/><circle cx="6.5" cy="10.5" r="2.2"/><circle cx="10" cy="7" r="2.2"/><circle cx="14" cy="7" r="2.2"/><circle cx="17.5" cy="10.5" r="2.2"/></svg>';
 const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const MIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16h12"/></svg>';
+const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v1H7v-1l3-3z"/><path d="M12 14v6"/></svg>';
 const PALETTE = ['#4F6FE0', '#0F8A7A', '#C0500C', '#7C3AED', '#C0266D', '#0A6CA8', '#4D7C0F', '#A85B07'];
 const colorFor = (s) => {
   let n = 0;
@@ -81,11 +83,13 @@ const isMac = () => S.platform === 'mac';
 
 function lines(it) {
   const app = plain(it.app) || 'Window';
+  if (it.closed) return { main: app, sub: 'Pinned · not open' };
   const title = shortTitle(it.title, app);
   const main = title && title.toLowerCase() !== app.toLowerCase() ? title : app;
   const bits = [];
   if (main !== app) bits.push(app);
-  if (it.min) bits.push(isMac() ? 'not on screen' : 'minimised');
+  if (!it.front) bits.push(it.min ? (isMac() ? 'not on screen' : 'minimised') : 'open');
+  if (it.pinned) bits.push('pinned');
   return { main, sub: bits.join(' · ') };
 }
 
@@ -131,7 +135,8 @@ function render() {
   $('#acts').hidden = isMac();
   const shown = S.items.filter((it) => matches(it, S.q));
   S.shown = shown;
-  $('#count').textContent = String(shown.length);
+  $('#count').textContent = String(shown.filter((it) => !it.closed).length);
+  $('#count').title = 'Open windows';
   $('#sub').textContent = keys
     ? (S.q ? `${shown.length} found` : 'Pick one, or type to find it')
     : (isMac() ? 'Click one to bring it to the front' : 'Click one to jump to it');
@@ -142,24 +147,32 @@ function render() {
       h('b', { text: S.q ? 'Nothing by that name' : (isMac() ? 'No other apps open' : 'No other windows open') }),
       h('span', { text: S.q ? 'Try another word.' : 'Everything is tidy. Purr.' })));
   }
+  const tool = (cls, html, label, fn) => h('button', {
+    class: `sw-x ${cls}`, type: 'button', html, 'aria-label': label, title: label,
+    onclick: (e) => { e.stopPropagation(); fn(); },
+  });
+  let pinsHead = false;
   shown.forEach((it, i) => {
     const { main, sub } = lines(it);
+    if (it.closed && !pinsHead) {
+      pinsHead = true;
+      list.append(h('div', { class: 'sw-sec', text: 'Pinned, not open' }));
+    }
     const row = h('div', {
-      class: `sw-row${i === S.sel ? ' sel' : ''}${it.min ? ' min' : ''}`, role: 'option', 'aria-selected': String(i === S.sel),
+      class: `sw-row${i === S.sel ? ' sel' : ''}${it.min ? ' min' : ''}${it.closed ? ' closed' : ''}${it.front ? ' front' : ''}`, role: 'option', 'aria-selected': String(i === S.sel),
       'data-id': it.id, style: { '--i': Math.min(i, 10) }, title: plain(it.title) || plain(it.app),
       onclick: () => jump(it), onmouseenter: () => select(i, false),
       onauxclick: (e) => { if (e.button === 1 && it.canClose) { e.preventDefault(); closeIt(it, row); } },
     },
     iconEl(it),
     h('span', { class: 'sw-tx' }, h('b', {}, marked(main, S.q)), sub ? h('small', {}, marked(sub, S.q)) : null),
-    it.front ? h('span', { class: 'sw-badge', text: 'now' }) : null,
+    it.front ? h('span', { class: 'sw-badge', text: 'In front' }) : null,
     keys && i < 9 && !S.q ? h('span', { class: 'sw-key', text: String(i + 1) }) : null,
     h('span', { html: PAW, style: { display: 'contents' } }),
-    it.canClose ? h('button', {
-      class: 'sw-x', type: 'button', html: X, 'aria-label': isMac() ? `Quit ${plain(it.app)}` : `Close ${main}`,
-      title: isMac() ? 'Quit the app' : 'Close the window',
-      onclick: (e) => { e.stopPropagation(); closeIt(it, row); },
-    }) : null);
+    !isMac() && !it.closed && !it.min ? tool('sw-min', MIN, `Minimise ${main}`, () => { row.classList.add('min'); invoke('switch_minimize', { id: it.id }); }) : null,
+    !isMac() && it.path ? tool(`sw-pin${it.pinned ? ' on' : ''}`, PIN, it.pinned ? `Unpin ${plain(it.app)} from the taskbar` : `Pin ${plain(it.app)} to the taskbar`,
+      () => invoke('switch_pin', { path: it.path, name: plain(it.app) || main, pin: !it.pinned })) : null,
+    it.canClose ? tool('sw-close', X, isMac() ? `Quit ${plain(it.app)}` : `Close ${main}`, () => closeIt(it, row)) : null);
     list.append(row);
   });
   const foot = $('#foot');
@@ -167,7 +180,7 @@ function render() {
   if (keys) {
     foot.append(h('kbd', { text: '↑' }), h('kbd', { text: '↓' }), ' pick ·', h('kbd', { text: 'Enter' }), ' jump ·', h('kbd', { text: 'Esc' }), ' close');
   } else {
-    foot.append(isMac() ? 'Click to bring it forward · move away to close' : 'Click to jump · middle-click closes · move away to close');
+    foot.append(isMac() ? 'Click to bring it forward · move away to close' : 'Click to jump · minimise, pin or close on the right · move away to close');
   }
 }
 
@@ -202,7 +215,7 @@ function open(p) {
   S.q = '';
   search.value = '';
   // With the keys, start on the window before this one (like Alt+Tab); with the mouse, on none.
-  S.sel = S.how === 'keys' ? Math.max(0, S.items.findIndex((it) => !it.front)) : -1;
+  S.sel = S.how === 'keys' ? Math.max(0, S.items.findIndex((it) => !it.front && !it.closed)) : -1;
   if (S.how === 'keys' && !S.items.length) S.sel = -1;
   origin(S.at);
   root.classList.remove('on', 'off');
@@ -237,6 +250,7 @@ function close() {
 function jump(it) {
   if (!it) return;
   close();
+  if (it.closed) { invoke('switch_open_pin', { path: it.path }); return; }
   invoke('switch_to', { id: it.id, reopen: !!(isMac() && it.min) });
 }
 

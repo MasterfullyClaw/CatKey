@@ -11,7 +11,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; }
 .cv-bar { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 18px; background: var(--s1);
   border: 1.5px solid var(--line); box-shadow: 0 14px 40px -12px rgba(0,0,0,.55); z-index: 5; cursor: default; }
 .cv-tools { top: 14px; }
-.cv-acts { bottom: 18px; }
+.cv-acts { bottom: calc(var(--dock, 64px) + 18px); }
+/* drawing over a recording: no picture behind, the screen itself shows through */
+html.live, html.live body { background: transparent; }
+#cv.live { background: transparent; }
+#cv.live #bg { display: none; }
+#cv.live.through { cursor: default; }
+#cv.live .cv-tools { top: 62px; }
+#cv.live.through .cv-bar { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(8px); }
+.cv-bar { transition: opacity .2s, transform .25s; }
+.cv-bar .live-l { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 6px; font-weight: 800; white-space: nowrap; }
+.cv-bar .live-l .rec { width: 9px; height: 9px; border-radius: 50%; background: #FF4D5E; box-shadow: 0 0 0 3px rgba(255,77,94,.22); animation: cvblink 1.2s infinite; }
+@keyframes cvblink { 50% { opacity: .35; } }
 .cv-bar button { height: 38px; min-width: 38px; padding: 0 10px; border-radius: 12px; border: 0; background: transparent; color: var(--tx); font: 800 13px Nunito, sans-serif; cursor: pointer;
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: background .12s, transform .12s; }
 .cv-bar button:hover { background: var(--s3); }

@@ -58,6 +58,9 @@ const I = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   quick: '<rect x="3.5" y="4" width="7" height="7" rx="2"/><rect x="13.5" y="4" width="7" height="7" rx="2"/><rect x="3.5" y="14" width="7" height="7" rx="2"/><path d="M17 14v7M13.5 17.5h7"/>',
   go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  warn: '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5M12 17.2v.1"/>',
+  mic: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  micOff: '<path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 4.7 2.5M5.5 11a6.5 6.5 0 0 0 10.2 5.3M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M4 4l16 16"/>',
 };
 const FILLED = new Set(['play', 'pause', 'next', 'prev', 'paw']);
 const icon = (n) => `<svg class="i${FILLED.has(n) ? ' fill' : ''}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
@@ -164,7 +167,25 @@ isl.addEventListener('pointerleave', () => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
 
 // The window is clipped to the island (and its ears): clicks anywhere else go through.
-const shape = autoShape([['#isl .body', 0], ['#isl .ear', 0], ['#isl .sh', 0], ['#isl .tail', 0], ['#isl .paw', 0]]);
+// The ears, tail, paws and the notch's shoulders are cut out exactly: their boxes would
+// show as dark boxes on some screens.
+const shape = autoShape([['#isl .body', 0], ['#isl .ear', 0, 'fine'], ['#isl .sh', 0, 'fine'], ['#isl .tail', 0, 'fine'], ['#isl .paw', 0, 'fine']]);
+// How wide the island is drawn: a recording's controls sit beside it and move with it.
+(() => {
+  let last = 0, at = 0, t = 0;
+  const send = () => {
+    const w = Math.round($('#body').getBoundingClientRect().width);
+    if (w && Math.abs(w - last) > 1) { last = w; at = performance.now(); invoke('island_body', { w }).catch(() => {}); }
+  };
+  new ResizeObserver(() => {
+    clearTimeout(t);
+    if (performance.now() - at > 90) send();
+    t = setTimeout(send, 100);
+  }).observe($('#body'));
+})();
+// The tail swishes by itself (no change on the page says so): follow it while it does.
+$('#isl .tail')?.addEventListener('animationiteration', () => setTimeout(() => shape.now(2400), 4700));
+setTimeout(() => shape.now(2400), 4700);
 
 // ------------------------------------------------------------------ resting
 
@@ -194,9 +215,10 @@ function renderRest() {
   isl.classList.toggle('note', mode === 'note');
   isl.classList.toggle('wide', mode === 'music' || mode === 'timer' || mode === 'amb');
   if (mode === 'note') {
-    L.append(h('span', { class: 'note-ic', html: icon(S.note.kind === 'drop' ? 'down' : S.note.kind === 'copy' ? 'clip' : 'paw') }));
+    const k = S.note.kind;
+    L.append(h('span', { class: `note-ic ${k}`, html: k === 'rec' ? '<span class="rec-dot"></span>' : icon(NOTE_ICON[k] || 'paw') }));
     M.textContent = S.note.text;
-    R.append(eyes(true));
+    R.append(eyes(k !== 'warn'));
   } else if (mode === 'timer') {
     const t = S.timer;
     L.append(ring(t.totalMs ? 1 - (timerLeft() * 1000) / t.totalMs : 0));
@@ -220,18 +242,33 @@ function renderRest() {
   if (mode !== 'idle') R.style.color = '';
 }
 
-/** A note on the resting island for a moment: a copy, a drop… */
-function note(kind, text, ms = 2600) {
+const NOTE_ICON = { drop: 'down', copy: 'clip', shot: 'camera', warn: 'warn', mic: 'mic', paw: 'paw' };
+// How wide the note's words are, so the island grows just enough to say them.
+const measure = (() => { const c = document.createElement('canvas').getContext('2d'); return (t) => { c.font = '550 12.5px Geist, "Segoe UI", sans-serif'; return c.measureText(t).width; }; })();
+
+/** Cat Key says something: the island grows down and out to say it, then goes back. */
+function note(kind, text, ms) {
+  text = String(text || '').trim();
+  if (!text) return;
+  const long = text.length > 46;
+  ms = ms || Math.min(8000, 2400 + text.length * 45);
   S.note = { kind, text };
   S.noteUntil = Date.now() + ms;
-  isl.classList.remove('twitch'); void isl.offsetWidth; isl.classList.add('twitch');
+  const w = long ? 470 : Math.max(250, Math.min(470, Math.ceil(measure(text)) + 116));
+  isl.style.setProperty('--nw', `${w}px`);
+  isl.classList.toggle('note2', long);
+  isl.classList.remove('twitch', 'ping'); void isl.offsetWidth; isl.classList.add('twitch', 'ping');
   sounds.islandNote();
   renderRest();
-  setTimeout(renderRest, ms + 30);
+  clearTimeout(note.t);
+  note.t = setTimeout(() => { isl.classList.remove('note2', 'ping'); renderRest(); shape.now(900); }, ms + 30);
+  shape.now(1200);
 }
 
 // ------------------------------------------------------------------ open: the cards
 
+// Your cat's face, in its own fur, for the profile button.
+const CAT_FACE = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="f" d="M6.5 13.5 5 4.5l7 4.2a12 12 0 0 1 8 0l7-4.2-1.5 9A11 11 0 1 1 6.5 13.5z"/><path class="in" d="M7.4 7.6l3.2 2M24.6 7.6l-3.2 2"/><ellipse class="e" cx="12" cy="17.5" rx="1.7" ry="2.2"/><ellipse class="e" cx="20" cy="17.5" rx="1.7" ry="2.2"/><path class="n" d="M14.6 21.4h2.8L16 23z"/></svg>';
 const TABS = [['ai', 'CatGPT', 'sparkle'], ['music', 'Music', 'music'], ['ctl', 'Control centre', 'sliders'], ['web', 'The web', 'globe'], ['amb', 'Ambience', 'rain'], ['shelf', 'Shelf', 'shelf'], ['clips', 'What you copied', 'clip'], ['timer', 'Focus timer', 'timer'], ['pc', 'How hard your computer works', 'chip']];
 function renderCard() {
   const tabs = $('#tabs');
@@ -245,7 +282,8 @@ function renderCard() {
       onclick: () => { S.tab = id; try { localStorage.setItem('catkey.island.tab', id); } catch { /* fine */ } sounds.islandTab(); invoke('island_vitals', { open: id === 'pc' }).catch(() => {}); renderCard(); } },
       n ? h('span', { class: 'badge', text: n > 9 ? '9+' : String(n) }) : null));
   }
-  tabs.append(h('span', { class: 'sp' }), h('button', { class: 'tab', type: 'button', title: 'Island settings in Cat Key', 'aria-label': 'Island settings', html: icon('gear'), onclick: () => invoke('island_open_settings') }));
+  tabs.append(h('span', { class: 'sp' }), h('button', { class: 'tab', type: 'button', title: 'Island settings in Cat Key', 'aria-label': 'Island settings', html: icon('gear'), onclick: () => invoke('island_open_settings') }),
+    h('button', { class: 'me', type: 'button', title: 'Your profile in Cat Key', 'aria-label': 'Your profile in Cat Key', html: CAT_FACE, onclick: () => { setOpen(false); invoke('island_open_profile').catch(() => {}); } }));
   const pane = $('#pane');
   pane.textContent = '';
   isl.classList.toggle('tall', false);
@@ -371,7 +409,11 @@ function aiPane() {
       act('record', info.recording ? 'Stop' : 'Record', info.recording ? 'stop' : 'rec', info.recording ? 'The recording' : 'Light video'),
       act('files', 'Files', 'files', 'Add some')),
     h('div', { class: 'ai-row' }, ask, ...list.map((a) => h('button', { class: 'ai-send', type: 'button', title: `Open a new ${a.name} chat with it, as a draft`, html: `${icon('send')}<span>${AI_NAMES[a.id] || a.name}</span>`, onclick: () => aiSend(a.id, ask.value.trim()) }))),
-    h('div', { class: 'ai-foot' }, h('span', { text: fresh ? `${fresh} in the basket` : 'The basket is empty: a screenshot is taken when you send.' }),
+    h('div', { class: 'ai-foot' }, h('span', { class: 'ai-n', text: fresh ? `${fresh} in the basket` : 'Empty basket: sending takes a screenshot' }),
+      h('button', { class: `ai-mic${info.recMic ? ' on' : ''}`, type: 'button', disabled: info.recording || null,
+        title: info.recording ? 'Change it before the next recording' : info.recMic ? 'Recordings take the microphone too: press to record without it' : 'Press to record the microphone too',
+        html: `${icon(info.recMic ? 'mic' : 'micOff')}<span>${info.recMic ? 'Mic on' : 'Mic off'}</span>`,
+        onclick: () => invoke('catgpt_rec_set', { mic: !info.recMic }).then(() => { S.ai = { ...info, recMic: !info.recMic }; renderCard(); }).catch((e) => note('warn', String(e))) }),
       h('button', { class: 'ai-link', type: 'button', text: 'Open the basket', onclick: () => invoke('island_open_catgpt').catch(() => {}) })));
 }
 
@@ -581,7 +623,7 @@ function shelfPane() {
     const card = h('div', { class: 'it', title: files ? 'Drag it out to a folder or an app' : it.text.slice(0, 200) },
       h('div', { class: 'acts' },
         ib('copy', 'Copy', () => invoke('dock_copy_item', { id: it.id }).then(() => note('copy', 'Copied')).catch(() => {})),
-        files ? ib('folder', 'Show in folder', () => invoke('dock_reveal', { id: it.id }).catch(() => {})) : null,
+        files ? ib('folder', 'Show in Cat Finder', () => invoke('dock_reveal', { id: it.id }).catch(() => {})) : null,
         ib('x', 'Remove', () => invoke('dock_remove', { id: it.id }))),
       ico, h('b', { text: title || '(empty)' }), h('span', { class: 'sub', text: files ? (it.cut ? 'Moves when dragged' : 'Copies when dragged') : it.kind === 'link' ? 'Link' : `${it.text.length.toLocaleString()} characters` }));
     card.addEventListener('dblclick', () => (files || it.kind === 'link' ? invoke('dock_open_item', { id: it.id }) : invoke('dock_copy_item', { id: it.id }).then(() => note('copy', 'Copied'))).catch(() => {}));

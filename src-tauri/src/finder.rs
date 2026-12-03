@@ -19,6 +19,8 @@ pub struct Entry {
     pub size: u64,
     /// Seconds since 1970.
     pub modified: u64,
+    /// When it was made (seconds since 1970; 0 when the disk doesn't keep it).
+    pub created: u64,
     pub ext: String,
     pub hidden: bool,
 }
@@ -32,6 +34,8 @@ pub struct Listing {
     /// Free and total bytes on the drive it's on.
     pub free: u64,
     pub total: u64,
+    /// Asked to go to a file: its folder is listed, and this is the file to pick in it.
+    pub select: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -83,7 +87,15 @@ fn is_hidden(name: &str, md: &std::fs::Metadata) -> bool {
 }
 
 fn list(path: &str) -> Result<Listing, String> {
-    let p = if path.is_empty() { home() } else { PathBuf::from(path) };
+    let mut p = if path.is_empty() { home() } else { PathBuf::from(path) };
+    // A file: its folder, with the file picked.
+    let mut select = None;
+    if p.is_file() {
+        if let Some(parent) = p.parent() {
+            select = Some(p.to_string_lossy().to_string());
+            p = parent.to_path_buf();
+        }
+    }
     let rd = std::fs::read_dir(&p).map_err(|e| match e.kind() {
         std::io::ErrorKind::PermissionDenied => "Cat Key isn't allowed to look in there.".to_string(),
         std::io::ErrorKind::NotFound => "That folder isn't there any more.".to_string(),
@@ -95,11 +107,13 @@ fn list(path: &str) -> Result<Listing, String> {
         let Ok(md) = e.metadata() else { continue };
         let dir = md.is_dir();
         let ext = if dir { String::new() } else { Path::new(&name).extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default() };
-        let modified = md.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
-        entries.push(Entry { hidden: is_hidden(&name, &md), name, path: e.path().to_string_lossy().to_string(), dir, size: if dir { 0 } else { md.len() }, modified, ext });
+        let secs = |t: std::io::Result<std::time::SystemTime>| t.ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
+        let modified = secs(md.modified());
+        let created = secs(md.created());
+        entries.push(Entry { hidden: is_hidden(&name, &md), name, path: e.path().to_string_lossy().to_string(), dir, size: if dir { 0 } else { md.len() }, modified, created, ext });
     }
     let (free, total) = space(&p);
-    Ok(Listing { path: p.to_string_lossy().to_string(), parent: p.parent().map(|x| x.to_string_lossy().to_string()), entries, free, total })
+    Ok(Listing { path: p.to_string_lossy().to_string(), parent: p.parent().map(|x| x.to_string_lossy().to_string()), entries, free, total, select })
 }
 
 fn places() -> Vec<Place> {
@@ -357,6 +371,17 @@ pub fn finder_launch(path: String) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         std::process::Command::new("open").arg(&path).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+}
+
+/// This folder in Windows' File Explorer (or the Mac's Finder): opened, or with `select`,
+/// the folder it's in with it picked.
+#[tauri::command]
+pub fn finder_native(path: String, select: bool) -> Result<(), String> {
+    if select {
+        crate::win::reveal_path(&path)
+    } else {
+        crate::win::open_path(&path)
     }
 }
 

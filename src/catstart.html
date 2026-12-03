@@ -9,31 +9,52 @@
 <div class="start" id="start" role="dialog" aria-label="Cat Start">
   <header class="top">
     <div class="eye" id="eye" aria-hidden="true">
-      <svg viewBox="0 0 120 64">
+      <svg viewBox="0 0 200 64">
         <defs>
-          <radialGradient id="ir" cx="50%" cy="46%" r="58%">
+          <radialGradient id="ir" cx="50%" cy="42%" r="60%">
             <stop offset="0" style="stop-color: var(--irl)"/>
-            <stop offset=".45" style="stop-color: var(--ac)"/>
-            <stop offset=".86" style="stop-color: var(--ird)"/>
+            <stop offset=".5" style="stop-color: var(--ac)"/>
+            <stop offset=".9" style="stop-color: var(--ird)"/>
             <stop offset="1" stop-color="#140810"/>
           </radialGradient>
-          <radialGradient id="pu" cx="50%" cy="50%" r="50%"><stop offset=".7" stop-color="#020203"/><stop offset="1" stop-color="#020203" stop-opacity="0"/></radialGradient>
-          <clipPath id="almond"><path d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z"/></clipPath>
+          <radialGradient id="pu" cx="50%" cy="50%" r="50%"><stop offset=".72" stop-color="#020203"/><stop offset="1" stop-color="#020203" stop-opacity="0"/></radialGradient>
+        <clipPath id="all"><path d="M24 34 C32 5 80 5 88 34 C80 63 32 63 24 34 Z"/></clipPath>
+        <clipPath id="alr"><path d="M112 34 C120 5 168 5 176 34 C168 63 120 63 112 34 Z"/></clipPath>
         </defs>
-        <path class="white" d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z"/>
-        <g clip-path="url(#almond)">
-          <g class="look" id="look">
-            <circle cx="60" cy="32" r="25" fill="url(#ir)"/>
-            <g class="fibers" id="fibers"></g>
-            <circle cx="60" cy="32" r="25" class="limbus"/>
-            <ellipse class="pupil" id="pupil" cx="60" cy="32" rx="4.2" ry="21" fill="url(#pu)"/>
-            <ellipse class="shine" cx="69" cy="20" rx="5.5" ry="4"/>
-            <circle class="shine sm" cx="51" cy="42" r="1.8"/>
+        <g class="one l">
+          <path class="lash" d="M29 24 q-7 -3 -10 -9"/><path class="lash" d="M36 18 q-5 -5 -6 -12"/><path class="lash" d="M45 14 q-2 -6 -1 -12"/>
+          <path class="white" d="M24 34 C32 5 80 5 88 34 C80 63 32 63 24 34 Z"/>
+          <g clip-path="url(#all)">
+            <g class="look">
+              <circle cx="56" cy="34" r="23" fill="url(#ir)"/>
+              <circle cx="56" cy="34" r="23" class="limbus"/>
+              <ellipse class="pupil" cx="56" cy="34" rx="5" ry="18" fill="url(#pu)"/>
+              <circle class="shine" cx="64" cy="24" r="5.6"/>
+              <circle class="shine sm" cx="49" cy="43" r="2.4"/>
+            </g>
+            <path class="lid up" d="M16 -40 H96 V34 C80 5 32 5 16 34 Z"/>
+            <path class="lid dn" d="M16 110 H96 V34 C80 63 32 63 16 34 Z"/>
           </g>
-          <path class="lid up" d="M0 -40 H120 V32 C96 6 24 6 0 32 Z"/>
-          <path class="lid dn" d="M0 104 H120 V32 C96 58 24 58 0 32 Z"/>
+          <path class="rim" d="M24 34 C32 5 80 5 88 34 C80 63 32 63 24 34 Z"/>
+          <path class="closed" d="M26 32 Q56 48 86 32"/>
         </g>
-        <path class="rim" d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z"/>
+        <g class="one r">
+          <path class="lash" d="M171 24 q7 -3 10 -9"/><path class="lash" d="M164 18 q5 -5 6 -12"/><path class="lash" d="M155 14 q2 -6 1 -12"/>
+          <path class="white" d="M112 34 C120 5 168 5 176 34 C168 63 120 63 112 34 Z"/>
+          <g clip-path="url(#alr)">
+            <g class="look">
+              <circle cx="144" cy="34" r="23" fill="url(#ir)"/>
+              <circle cx="144" cy="34" r="23" class="limbus"/>
+              <ellipse class="pupil" cx="144" cy="34" rx="5" ry="18" fill="url(#pu)"/>
+              <circle class="shine" cx="152" cy="24" r="5.6"/>
+              <circle class="shine sm" cx="137" cy="43" r="2.4"/>
+            </g>
+            <path class="lid up" d="M104 -40 H184 V34 C168 5 120 5 104 34 Z"/>
+            <path class="lid dn" d="M104 110 H184 V34 C168 63 120 63 104 34 Z"/>
+          </g>
+          <path class="rim" d="M112 34 C120 5 168 5 176 34 C168 63 120 63 112 34 Z"/>
+          <path class="closed" d="M114 32 Q144 48 174 32"/>
+        </g>
       </svg>
     </div>
     <label class="find">

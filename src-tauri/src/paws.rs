@@ -3,7 +3,9 @@
 //! that never takes the keyboard; it's only on screen while there are paws on it.
 //!
 //! The mouse comes from the coach's raw input on Windows and from a listen-only event
-//! tap on a Mac, and lands here through a channel, so the mouse never waits on us.
+//! tap on a Mac, and lands here through a channel, so the mouse never waits on us. A
+//! touchpad's scrolling and taps don't come through raw input on Windows (Windows makes
+//! them up itself), so a low-level mouse hook listens too; what both hear only counts once.
 
 use catkey_core::config::PawSettings;
 use serde::Serialize;
@@ -52,6 +54,10 @@ pub fn start(app: &AppHandle, s: &PawSettings) {
 
 pub fn set_settings(s: &PawSettings) {
     ON.store(s.on, Ordering::SeqCst);
+    #[cfg(windows)]
+    if s.on {
+        touchpad::listen();
+    }
     #[cfg(target_os = "macos")]
     if s.on {
         crate::mac_paws::start();
@@ -113,6 +119,9 @@ fn worker(app: AppHandle, rx: Receiver<Input>) {
     let mut held = false;
     let mut trail = (0.0f64, 0.0f64);
     let mut last_scroll = Instant::now() - Duration::from_secs(1);
+    // The same click heard twice (raw input and the hook) counts once.
+    let mut last_down = Instant::now() - Duration::from_secs(1);
+    let mut last_right = Instant::now() - Duration::from_secs(1);
     loop {
         let ev = match rx.recv_timeout(Duration::from_millis(250)) {
             Ok(ev) => ev,
@@ -138,6 +147,10 @@ fn worker(app: AppHandle, rx: Receiver<Input>) {
         let Ok(c) = app.cursor_position() else { continue };
         let paw = match ev {
             Input::Down => {
+                if last_down.elapsed() < Duration::from_millis(70) {
+                    continue;
+                }
+                last_down = Instant::now();
                 held = true;
                 trail = (c.x, c.y);
                 Some(("click", 0.0))
@@ -146,7 +159,13 @@ fn worker(app: AppHandle, rx: Receiver<Input>) {
                 held = false;
                 None
             }
-            Input::Right => Some(("right", 0.0)),
+            Input::Right => {
+                if last_right.elapsed() < Duration::from_millis(70) {
+                    continue;
+                }
+                last_right = Instant::now();
+                Some(("right", 0.0))
+            }
             Input::Scroll(d) => {
                 if last_scroll.elapsed() < Duration::from_millis(140) {
                     None
@@ -211,4 +230,52 @@ pub fn paws_try() {
 #[tauri::command]
 pub fn paws_colors(app: AppHandle) -> Vec<String> {
     app.state::<crate::app::AppState>().config.lock().map(|c| c.settings.paws.colors.clone()).unwrap_or_default()
+}
+
+/// A touchpad's scrolling and taps: Windows makes them up as mouse input of its own, which
+/// a low-level mouse hook hears (raw input doesn't). The hook only passes them on.
+#[cfg(windows)]
+mod touchpad {
+    use super::{enabled, input, Input};
+    use std::ptr::null_mut;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+    use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CallNextHookEx, DispatchMessageW, GetMessageW, SetWindowsHookExW, HC_ACTION, MSG, MSLLHOOKSTRUCT, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP,
+        WM_MOUSEWHEEL, WM_RBUTTONDOWN,
+    };
+
+    static STARTED: AtomicBool = AtomicBool::new(false);
+
+    pub fn listen() {
+        if STARTED.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let _ = std::thread::Builder::new().name("catkey-touchpad".into()).spawn(|| unsafe {
+            let h = SetWindowsHookExW(WH_MOUSE_LL, Some(proc_), GetModuleHandleW(null_mut()), 0);
+            if h.is_null() {
+                crate::log("paws: couldn't listen to the touchpad");
+                return;
+            }
+            let mut msg: MSG = std::mem::zeroed();
+            while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+                DispatchMessageW(&msg);
+            }
+        });
+    }
+
+    unsafe extern "system" fn proc_(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+        if code == HC_ACTION as i32 && enabled() {
+            let m = &*(lparam as *const MSLLHOOKSTRUCT);
+            match wparam as u32 {
+                WM_MOUSEWHEEL => input(Input::Scroll((m.mouseData >> 16) as i16 as i32)),
+                WM_LBUTTONDOWN => input(Input::Down),
+                WM_LBUTTONUP => input(Input::Up),
+                WM_RBUTTONDOWN => input(Input::Right),
+                _ => {}
+            }
+        }
+        CallNextHookEx(null_mut(), code, wparam, lparam)
+    }
 }

@@ -121,6 +121,9 @@ pub const NEEDS_PERMISSION: &str = "macOS needs your OK first: allow Cat Key in 
 // ------------------------------------------------------------------ light screen recording
 
 pub struct Recording {
+    /// The microphone is in the recording (macOS's screencapture records it with -g).
+    pub mic: bool,
+    pub mic_note: Option<String>,
     child: Child,
     raw: PathBuf,
     out: PathBuf,
@@ -138,20 +141,35 @@ pub struct RecDone {
 
 /// Start recording the screen under the pointer. macOS's screencapture records it; when it
 /// stops, avconvert makes it small. Stills for the AI are taken every 3 seconds.
-pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64) -> Result<Recording, String> {
+pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool) -> Result<Recording, String> {
     if !can_record() {
         return Err(NEEDS_PERMISSION.into());
     }
     let raw = out.with_extension("raw.mov");
     let d = display_number().to_string();
     let secs = max_secs.to_string();
-    let child = Command::new("/usr/sbin/screencapture")
-        .args(["-v", "-x", "-k", "-V", &secs, "-D", &d, &raw.to_string_lossy()])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("screencapture: {e}"))?;
+    let spawn = |mic: bool| {
+        let mut args: Vec<&str> = vec!["-v", "-x", "-k", "-V", secs.as_str(), "-D", d.as_str()];
+        if mic {
+            args.push("-g");
+        }
+        let raw = raw.to_string_lossy().to_string();
+        Command::new("/usr/sbin/screencapture").args(&args).arg(raw).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
+    };
+    let mut child = spawn(want_mic).map_err(|e| format!("screencapture: {e}"))?;
+    let mut mic = want_mic;
+    let mut mic_note = None;
+    // With the microphone: if macOS says no to it, screencapture stops at once. Then
+    // record without sound, and say why.
+    if want_mic {
+        std::thread::sleep(Duration::from_millis(900));
+        if let Ok(Some(_)) = child.try_wait() {
+            mic = false;
+            mic_note = Some("macOS is keeping the microphone from Cat Key: allow it in System Settings → Privacy & Security → Microphone.".into());
+            let _ = std::fs::remove_file(&raw);
+            child = spawn(false).map_err(|e| format!("screencapture: {e}"))?;
+        }
+    }
     let stop_stills = Arc::new(AtomicBool::new(false));
     let (stop2, dir, num) = (stop_stills.clone(), frames_dir.to_path_buf(), d.clone());
     let stills = std::thread::spawn(move || {
@@ -173,10 +191,17 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64) -> Result<Reco
         }
         out
     });
-    Ok(Recording { child, raw, out: out.to_path_buf(), started: Instant::now(), stop_stills, stills })
+    Ok(Recording { mic, mic_note, child, raw, out: out.to_path_buf(), started: Instant::now(), stop_stills, stills })
 }
 
 impl Recording {
+    /// macOS's screencapture can't be muted part way: the microphone stays on.
+    pub fn set_muted(&self, _muted: bool) {}
+
+    pub fn muted(&self) -> bool {
+        false
+    }
+
     pub fn stop(mut self) -> Result<RecDone, String> {
         let secs = self.started.elapsed().as_secs_f64();
         self.stop_stills.store(true, Ordering::SeqCst);

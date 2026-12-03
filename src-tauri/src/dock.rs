@@ -550,10 +550,12 @@ pub fn dock_open_item(id: String) -> Result<(), String> {
 
 /// Show a dropped file in its folder.
 #[tauri::command]
-pub fn dock_reveal(id: String) -> Result<(), String> {
+pub fn dock_reveal(app: AppHandle, id: String) -> Result<(), String> {
     let it = item(&id).ok_or("It isn't in the bowl any more.")?;
     let p = it.paths.first().ok_or("Nothing to show.")?;
-    crate::win::reveal_path(p)
+    // In Cat Finder, picked (it has a button for File Explorer or Finder).
+    crate::finder::open(&app, Some(p.clone()));
+    Ok(())
 }
 
 /// Put a kept thing on the clipboard (files from the litter box paste as a move).

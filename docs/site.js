@@ -421,14 +421,15 @@ const APPS = [
   ['Photos', '#E1306C', '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 8"/>', false, true],
 ];
 const cbar = $('#cbar');
-const EYE = '<svg viewBox="0 0 32 32"><g class="eye"><path class="lid" d="M2.5 16 C8 6.5 24 6.5 29.5 16 C24 25.5 8 25.5 2.5 16 Z"/><circle class="iris" cx="16" cy="16" r="7.6"/><ellipse class="pupil" cx="16" cy="16" rx="1.9" ry="6.6"/><circle cx="18.6" cy="12.6" r="1.6" fill="#fff"/><path class="rim" d="M2.5 16 C8 6.5 24 6.5 29.5 16 C24 25.5 8 25.5 2.5 16 Z"/></g></svg>';
+// Start is the cat's nose, in your cat's colour: it sniffs when you come near.
+const EYE = '<svg viewBox="0 0 32 32"><defs><linearGradient id="nosefill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--act)"/><stop offset=".6" stop-color="var(--ac)"/><stop offset="1" stop-color="color-mix(in srgb, var(--ac) 70%, black)"/></linearGradient></defs><g class="nose"><path class="pad" d="M16 22.6C14.6 22.6 13.3 21.4 11.6 19.4 9 16.4 7.2 14.2 7.4 12 7.6 10.2 9.4 9.4 12 9.3h8c2.6.1 4.4.9 4.6 2.7.2 2.2-1.6 4.4-4.2 7.4-1.7 2-3 3.2-4.4 3.2z" fill="url(#nosefill)"/><path class="nos" d="M11 16.9q1 1.6 2.7 1.9"/><path class="nos" d="M21 16.9q-1 1.6-2.7 1.9"/><ellipse class="shine" cx="12.8" cy="11.6" rx="2.8" ry="1.15" transform="rotate(-6 12.8 11.6)"/><path class="rim" d="M16 22.6C14.6 22.6 13.3 21.4 11.6 19.4 9 16.4 7.2 14.2 7.4 12 7.6 10.2 9.4 9.4 12 9.3h8c2.6.1 4.4.9 4.6 2.7.2 2.2-1.6 4.4-4.2 7.4-1.7 2-3 3.2-4.4 3.2z"/></g></svg>';
 const FOLDER = '<svg viewBox="0 0 24 24"><path class="fo" d="M3 8.2a2 2 0 0 1 2-2h1.3l1.4-3.3 1.8 3.3h1.4l1.4-3.3 1.8 3.3H19a2 2 0 0 1 2 2v9.3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle class="fe" cx="9.2" cy="12.4" r="1.15"/><circle class="fe" cx="14.8" cy="12.4" r="1.15"/><path class="fm" d="M10.4 15.4q1.6 1.2 3.2 0"/></svg>';
 cbar.innerHTML = `
   <svg class="ear l" viewBox="0 0 30 23"><path class="o" d="M2.5 23 L11.5 3.5 Q15 -1.4 18.5 3.5 L27.5 23 Z"/><path class="in" d="M8.6 21.6 L13.6 10 Q15 7.8 16.4 10 L21.4 21.6 Z"/></svg>
   <svg class="ear r" viewBox="0 0 30 23"><path class="o" d="M2.5 23 L11.5 3.5 Q15 -1.4 18.5 3.5 L27.5 23 Z"/><path class="in" d="M8.6 21.6 L13.6 10 Q15 7.8 16.4 10 L21.4 21.6 Z"/></svg>
   <button class="cb-start" type="button" data-tip="Cat Start">${EYE}</button>
   <button class="cb-finder" type="button" data-tip="Cat Finder">${FOLDER}</button>
-  <span class="cb-gpt" data-tip="CatGPT">${ico('ai')}CatGPT</span>
+  <span class="cb-gpt" data-tip="CatGPT">${ico('ai')}</span>
   <span class="apps" id="cb-apps"></span>
   <span class="cb-sys"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg><span class="tray" style="background:#1b2838" data-tip="Game launcher">G</span><span class="tray" style="background:#0078D4" data-tip="Cloud drive">C</span>${ico('wifi')}${ico('vol')}<svg viewBox="0 0 28 16" style="width:22px"><rect x="1" y="2" width="22" height="12" rx="3"/><path d="M25.5 6v4"/><rect x="3.2" y="4.2" width="13" height="7.6" rx="1.6" fill="currentColor" stroke="none"/></svg></span>
   <span class="cb-clock"><b id="cb-time"></b><span id="cb-date"></span></span>
@@ -484,22 +485,23 @@ $('.ctail', cbar).addEventListener('click', () => {
   mew(1.2, 0.25);
 });
 
-// ------------------------------------------------------------------ Cat Start's big eye
+// ------------------------------------------------------------------ Cat Start's eyes
 
-$('#bigeye').innerHTML = '<svg viewBox="0 0 120 64"><defs><clipPath id="be"><path d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z"/></clipPath><radialGradient id="beg" cx="50%" cy="46%" r="58%"><stop offset="0" style="stop-color:color-mix(in srgb, var(--ac) 35%, white)"/><stop offset=".45" style="stop-color:var(--ac)"/><stop offset=".9" style="stop-color:color-mix(in srgb, var(--ac) 40%, black)"/></radialGradient></defs>'
-  + '<path d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z" fill="#050507"/><g clip-path="url(#be)"><g id="be-look" style="transition:transform .3s cubic-bezier(.22,1,.36,1)"><circle cx="60" cy="32" r="25" fill="url(#beg)"/><ellipse id="be-p" cx="60" cy="32" rx="4.2" ry="21" fill="#020203" style="transition:rx .3s"/><ellipse cx="69" cy="20" rx="5.5" ry="4" fill="#fff" opacity=".9"/></g>'
-  + '<path id="be-lid" d="M0 -40 H120 V32 C96 6 24 6 0 32 Z" fill="#000" style="transform:translateY(-40px);transition:transform .12s"/></g><path d="M6 32 C24 6 96 6 114 32 C96 58 24 58 6 32 Z" fill="none" style="stroke:var(--act)" stroke-opacity=".6" stroke-width="1.6"/></svg>';
-const beLook = $('#be-look'), beP = $('#be-p'), beLid = $('#be-lid');
+// Two cute cat eyes with eyelashes, like Cat Start's: they watch the pointer and blink.
+$('#bigeye').innerHTML = '<svg viewBox="0 0 200 64"><defs><clipPath id="bel"><path d="M24 34 C32 5 80 5 88 34 C80 63 32 63 24 34 Z"/></clipPath><clipPath id="ber"><path d="M112 34 C120 5 168 5 176 34 C168 63 120 63 112 34 Z"/></clipPath><radialGradient id="beg" cx="50%" cy="42%" r="60%"><stop offset="0" style="stop-color:color-mix(in srgb, var(--ac) 35%, white)"/><stop offset=".5" style="stop-color:var(--ac)"/><stop offset=".9" style="stop-color:color-mix(in srgb, var(--ac) 40%, black)"/></radialGradient></defs>'
+  + '<path class="lash" d="M29 24 q-7 -3 -10 -9"/><path class="lash" d="M36 18 q-5 -5 -6 -12"/><path class="lash" d="M45 14 q-2 -6 -1 -12"/><path class="wh" d="M24 34 C32 5 80 5 88 34 C80 63 32 63 24 34 Z"/><g clip-path="url(#bel)"><g class="be-look"><circle cx="56" cy="34" r="23" fill="url(#beg)"/><ellipse class="be-p" cx="56" cy="34" rx="5" ry="18" fill="#020203"/><circle cx="64" cy="24" r="5.6" fill="#fff" opacity=".95"/><circle cx="49" cy="43" r="2.4" fill="#fff" opacity=".6"/></g></g><path class="rm" d="M24 34 C32 5 80 5 88 34 C80 63 32 63 24 34 Z"/><path class="cl" d="M26 32 Q56 48 86 32"/><path class="lash" d="M171 24 q7 -3 10 -9"/><path class="lash" d="M164 18 q5 -5 6 -12"/><path class="lash" d="M155 14 q2 -6 1 -12"/><path class="wh" d="M112 34 C120 5 168 5 176 34 C168 63 120 63 112 34 Z"/><g clip-path="url(#ber)"><g class="be-look"><circle cx="144" cy="34" r="23" fill="url(#beg)"/><ellipse class="be-p" cx="144" cy="34" rx="5" ry="18" fill="#020203"/><circle cx="152" cy="24" r="5.6" fill="#fff" opacity=".95"/><circle cx="137" cy="43" r="2.4" fill="#fff" opacity=".6"/></g></g><path class="rm" d="M112 34 C120 5 168 5 176 34 C168 63 120 63 112 34 Z"/><path class="cl" d="M114 32 Q144 48 174 32"/></svg>';
+const beLooks = [...document.querySelectorAll('#bigeye .be-look')], bePs = [...document.querySelectorAll('#bigeye .be-p')];
 addEventListener('pointermove', (e) => {
   const r = $('#bigeye').getBoundingClientRect();
   if (r.bottom < -300 || r.top > innerHeight + 300) return;
   const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
   const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 300);
-  beLook.style.transform = `translate(${((dx / d) * 16 * k).toFixed(1)}px, ${((dy / d) * 7 * k).toFixed(1)}px)`;
-  beP.setAttribute('rx', d < 120 ? '10' : '4.2');
+  const t = `translate(${((dx / d) * 11 * k).toFixed(1)}px, ${((dy / d) * 6 * k).toFixed(1)}px)`;
+  for (const l of beLooks) l.style.transform = t;
+  for (const p of bePs) p.setAttribute('rx', d < 120 ? '10' : '5');
 }, { passive: true });
 (function blinkEye() {
-  setTimeout(() => { if (!calm) { beLid.style.transform = 'translateY(0)'; setTimeout(() => { beLid.style.transform = 'translateY(-40px)'; }, 140); } blinkEye(); }, 2800 + Math.random() * 3800);
+  setTimeout(() => { if (!calm) { const e = $('#bigeye'); e.classList.add('shut'); setTimeout(() => e.classList.remove('shut'), 150); } blinkEye(); }, 2800 + Math.random() * 3800);
 })();
 
 // ------------------------------------------------------------------ clocks

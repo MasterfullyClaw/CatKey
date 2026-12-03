@@ -423,7 +423,7 @@ fn win_d_blocked_does_not_open_start() {
 
 #[test]
 fn pause_hotkey_toggles_everything() {
-    let mut cfg = Config::default();
+    let mut cfg = Config { rules: default_rules(), ..Config::default() };
     cfg.settings.pause_hotkey = Some(Shortcut::parse("LCtrl+LAlt+P").unwrap());
     let mut e = engine_cfg(cfg);
     let m = &mut Mock::default();

@@ -238,6 +238,8 @@ pub fn switch_windows() -> Vec<SwitchItem> {
                     front: Some(pid) == front,
                     min: rank.is_none() || app.isHidden(),
                     can_close: true,
+                    pinned: false,
+                    closed: false,
                 },
             ));
         }

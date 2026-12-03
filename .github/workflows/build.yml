@@ -82,7 +82,7 @@ jobs:
           # No release unless Start and Cat Finder open when pressed the way the taskbar presses
           # them, and the app's pages still reach it (and load pictures) afterwards.
           $log = Get-Content "$env:APPDATA\CatKey\catkey.log" -Raw
-          foreach ($must in 'Cat Start after the Start button: shown true', 'Cat Finder after its button: shown true', 'after Finder: this page reaches the app', 'after Finder: a picture loaded', 'painting wallpaper: shown true') {
+          foreach ($must in 'Cat Start after the Start button: shown true', 'Cat Finder after its button: shown true', 'after Finder: this page reaches the app', 'after Finder: a picture loaded', 'Cat Finder picked the file: 1', 'the profile page shows', 'after the recording settings, the app''s own thread still ticks true', 'painting wallpaper: shown true') {
             if (-not $log.Contains($must)) { throw "The click check failed: the log has no '$must'" }
           }
           "Click check passed"

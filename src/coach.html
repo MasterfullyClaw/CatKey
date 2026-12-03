@@ -7,7 +7,7 @@
 @font-face { font-family: 'Nunito'; src: url('assets/fonts/nunito.woff2') format('woff2'); font-weight: 200 1000; }
 @font-face { font-family: 'Fredoka'; src: url('assets/fonts/fredoka.woff2') format('woff2'); font-weight: 300 700; }
 html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; cursor: default; }
-body { font-family: Nunito, 'Segoe UI', sans-serif; color: #F7F0FB; display: flex; align-items: center; justify-content: center; }
+body { font-family: Nunito, 'Segoe UI', sans-serif; color: var(--tx, #F7F0FB); display: flex; align-items: center; justify-content: center; }
 .tip { position: relative; display: flex; flex-direction: column; gap: 9px; box-sizing: border-box; width: calc(100% - 8px); height: calc(100% - 8px); margin: 4px;
   padding: 12px 14px 12px 12px; border-radius: 22px; background: var(--s1, #211B2A); border: 1.5px solid var(--edge, #4a3c5c); box-shadow: 0 10px 28px rgba(0,0,0,.45);
   overflow: hidden; opacity: 0; --from: translateX(40px); transform: var(--from) scale(.96); }
@@ -38,11 +38,11 @@ body[data-anchor="top-center"] .tip { background: #0B0910; border-color: #2a2333
   transition: background .15s, transform .12s; }
 .acts button:hover { background: var(--s3, #3a2f48); }
 .acts button:active { transform: scale(.96); }
-.acts .adjust { background: #FF8CC6; color: #2a1020; }
-.acts .adjust:hover { background: #ff9fd0; }
-.acts .ignore { color: #C9BBD9; }
+.acts .adjust { background: var(--ac, #FF8CC6); color: var(--aci, #2a1020); }
+.acts .adjust:hover { filter: brightness(1.08); }
+.acts .ignore { color: var(--mu, #C9BBD9); }
 .acts button[hidden] { display: none; }
-.bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: linear-gradient(90deg, #FF6FAE, #B79CFF); transform-origin: left; }
+.bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: linear-gradient(90deg, var(--ac, #FF6FAE), var(--act, #B79CFF)); transform-origin: left; }
 .tip.in .bar { animation: drain var(--life, 6s) linear .3s forwards; }
 .tip.hold .bar { animation-play-state: paused; }
 @keyframes drain { to { transform: scaleX(0); } }
@@ -53,16 +53,16 @@ body[data-anchor="top-center"] .tip { background: #0B0910; border-color: #2a2333
 <div class="tip" id="tip" role="status" aria-live="polite">
   <div class="row">
   <svg class="face" viewBox="0 0 64 60" aria-hidden="true">
-    <path d="M10 26 12 6Q13 2 17 4L28 14Z" fill="#FFF7F0" stroke="#6B4A5E" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M54 26 52 6Q51 2 47 4L36 14Z" fill="#FFF7F0" stroke="#6B4A5E" stroke-width="2" stroke-linejoin="round"/>
-    <path d="M15 22 16 10 24 16Z" fill="#FFB8D2"/><path d="M49 22 48 10 40 16Z" fill="#FFB8D2"/>
-    <ellipse cx="32" cy="32" rx="25" ry="20" fill="#FFF7F0" stroke="#6B4A5E" stroke-width="2"/>
+    <path d="M10 26 12 6Q13 2 17 4L28 14Z" style="fill: var(--fur, #FFF7F0); stroke: var(--furline, #6B4A5E)" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M54 26 52 6Q51 2 47 4L36 14Z" style="fill: var(--fur, #FFF7F0); stroke: var(--furline, #6B4A5E)" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M15 22 16 10 24 16Z" style="fill: var(--bean, #FFB8D2)"/><path d="M49 22 48 10 40 16Z" style="fill: var(--bean, #FFB8D2)"/>
+    <ellipse cx="32" cy="32" rx="25" ry="20" style="fill: var(--fur, #FFF7F0); stroke: var(--furline, #6B4A5E)" stroke-width="2"/>
     <ellipse cx="23" cy="31" rx="4.2" ry="5.2" fill="#2E1E47"/><ellipse cx="41" cy="31" rx="4.2" ry="5.2" fill="#2E1E47"/>
     <circle cx="21.6" cy="29" r="1.6" fill="#fff"/><circle cx="39.6" cy="29" r="1.6" fill="#fff"/>
     <ellipse cx="15" cy="38" rx="4" ry="2.2" fill="#FF9EC4" opacity=".7"/><ellipse cx="49" cy="38" rx="4" ry="2.2" fill="#FF9EC4" opacity=".7"/>
-    <path d="M30 36.5Q32 35 34 36.5Q33 38.5 32 39Q31 38.5 30 36.5Z" fill="#FF7FAF"/>
-    <path d="M28 40Q30 42.5 32 40Q34 42.5 36 40" fill="none" stroke="#6B4A5E" stroke-width="1.6" stroke-linecap="round"/>
-    <g class="paw"><ellipse cx="55" cy="50" rx="7" ry="6" fill="#FFF7F0" stroke="#6B4A5E" stroke-width="2"/><path d="M52 47v4M55 46v5M58 47v4" stroke="#6B4A5E" stroke-width="1.2" stroke-linecap="round" opacity=".55"/></g>
+    <path d="M30 36.5Q32 35 34 36.5Q33 38.5 32 39Q31 38.5 30 36.5Z" style="fill: var(--bean, #FF7FAF)"/>
+    <path d="M28 40Q30 42.5 32 40Q34 42.5 36 40" fill="none" style="stroke: var(--furline, #6B4A5E)" stroke-width="1.6" stroke-linecap="round"/>
+    <g class="paw"><ellipse cx="55" cy="50" rx="7" ry="6" style="fill: var(--fur, #FFF7F0); stroke: var(--furline, #6B4A5E)" stroke-width="2"/><path d="M52 47v4M55 46v5M58 47v4" style="stroke: var(--furline, #6B4A5E)" stroke-width="1.2" stroke-linecap="round" opacity=".55"/></g>
   </svg>
   <div class="txt">
     <div class="top"><span class="use" id="use">Try</span><span class="keys" id="keys"></span></div>

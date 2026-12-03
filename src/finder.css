@@ -45,6 +45,26 @@ svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor;
 .win button.x:hover { background: #c42b1c; color: #fff; }
 .win svg.i { width: 15px; height: 15px; }
 
+/* ---------- the command bar: make, cut, copy, paste, rename, delete; sort; pin, copy the path, open in Explorer/Finder */
+.cmd { flex: none; display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 10px; border-bottom: 1px solid var(--line); background: var(--s1); }
+.cb { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border-radius: 9px; color: var(--tx); font-size: 12.5px; white-space: nowrap; transition: background .15s, color .15s, opacity .15s; }
+.cb.ic { width: 34px; padding: 0; justify-content: center; }
+.cb:hover:not(:disabled) { background: var(--s2); }
+.cb:disabled { opacity: .35; cursor: default; }
+.cb.warn:hover:not(:disabled) { background: rgba(255,90,90,.14); color: #FF9A9A; }
+.cb svg.dd { width: 13px; height: 13px; margin-left: -2px; color: var(--mu); }
+.cb.on { color: var(--act); }
+.cb.on svg:first-child { fill: color-mix(in srgb, var(--ac) 40%, transparent); }
+.cb.out { margin-left: 4px; background: var(--acs); color: var(--act); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 35%, transparent); }
+.cb.out:hover { background: color-mix(in srgb, var(--ac) 26%, transparent); }
+.cdiv { width: 1px; height: 20px; margin: 0 6px; background: var(--line); }
+.cflex { flex: 1; }
+@media (max-width: 900px) { .cb .tl { display: none; } .cb:not(.ic) { padding: 0 9px; } #c-sort .tl { display: inline; } }
+@media (max-width: 720px) { #c-sort .tl { display: none; } }
+.menu .mh { padding: 8px 10px 4px; font: 600 10px 'Geist Mono', monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--mu); }
+.menu button .ck { margin-left: auto; width: 15px; height: 15px; color: var(--act); }
+.menu button.on { color: var(--act); }
+
 /* ---------- places and drives */
 .body { flex: 1; min-height: 0; display: flex; }
 .side { flex: none; width: 214px; padding: 12px 10px; overflow-y: auto; border-right: 1px solid var(--line); background: var(--s1); }
@@ -61,6 +81,9 @@ svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor;
 .place .use.full i { background: #ff6b6b; }
 .place .sub { display: block; font-size: 10.8px; color: var(--mu); margin-top: 3px; }
 .place.drop { box-shadow: inset 0 0 0 1.5px var(--ac); }
+.place.pinned .pi { color: var(--ac); }
+.pinhint { margin: 0 10px 4px; padding: 8px 10px; border-radius: 9px; border: 1px dashed var(--line); color: var(--mu); font-size: 11.5px; line-height: 1.4; }
+.pinhint.drop, .side h3.drop { border-color: var(--ac); color: var(--act); }
 
 /* ---------- the folder */
 .pane { position: relative; flex: 1; min-width: 0; overflow-y: auto; padding: 10px 14px 20px; scrollbar-width: thin; scrollbar-color: var(--s3) transparent; }

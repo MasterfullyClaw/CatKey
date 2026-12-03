@@ -141,6 +141,12 @@ pub struct Settings {
     /// The Cat Island at the top of the screen.
     #[serde(default)]
     pub island: IslandSettings,
+    /// Screen recordings: the microphone, and where the controls sit.
+    #[serde(default)]
+    pub rec: RecSettings,
+    /// What naps with the cat (when it's asleep). The shortcuts always do.
+    #[serde(default)]
+    pub sleep: SleepSettings,
     /// Rain, a storm, a fire, wind, waves and a summer night, mixed with the purr.
     #[serde(default)]
     pub ambience: AmbienceSettings,
@@ -221,8 +227,9 @@ fn default_peek() -> String {
     "paw".into()
 }
 
+/// The two bottom corners: where the pointer goes anyway on the way to the taskbar's ends.
 fn default_spot() -> String {
-    "top-left".into()
+    "bottom-left,bottom-right".into()
 }
 fn default_switch_delay() -> u32 {
     150
@@ -344,7 +351,8 @@ fn widget_items() -> Vec<WidgetItem> {
         .collect()
 }
 fn widget_clock() -> String {
-    "cat".into()
+    // 2.11: the tail clock (big, the date centred under it) is the default.
+    "tail".into()
 }
 fn widget_color() -> String {
     "accent".into()
@@ -465,6 +473,66 @@ impl AmbienceSettings {
     /// The level of one sound, with the default for any that's missing.
     pub fn level(&self, id: &str) -> u32 {
         self.levels.get(id).copied().or_else(|| ambience_levels().get(id).copied()).unwrap_or(50).min(100)
+    }
+}
+
+/// What naps with the cat. Everything does unless you keep something awake.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SleepSettings {
+    #[serde(default = "yes")]
+    pub island: bool,
+    /// The Cat Taskbar and Cat Start (Windows' own taskbar comes back).
+    #[serde(default = "yes")]
+    pub taskbar: bool,
+    #[serde(default = "yes")]
+    pub widgets: bool,
+    #[serde(default = "yes")]
+    pub wallpaper: bool,
+    #[serde(default = "yes")]
+    pub switcher: bool,
+    /// Paw prints and the cat pointer.
+    #[serde(default = "yes")]
+    pub paws: bool,
+    #[serde(default = "yes")]
+    pub coach: bool,
+    /// The cat ball on the screen edge.
+    #[serde(default = "yes")]
+    pub dock: bool,
+    /// The cat keyboard sounds.
+    #[serde(default = "yes")]
+    pub key_sounds: bool,
+    /// Rain, the purr and friends (back on when the cat wakes).
+    #[serde(default = "yes")]
+    pub ambience: bool,
+}
+
+impl Default for SleepSettings {
+    fn default() -> Self {
+        Self { island: true, taskbar: true, widgets: true, wallpaper: true, switcher: true, paws: true, coach: true, dock: true, key_sounds: true, ambience: true }
+    }
+}
+
+/// Screen recordings.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RecSettings {
+    /// Record the microphone too (off unless chosen: it asks for the microphone).
+    #[serde(default)]
+    pub mic: bool,
+    /// Where the controls sit while recording, beside the island at the top: "split" (the
+    /// time on its left, the buttons on its right), "left" or "right".
+    #[serde(default = "rec_spot")]
+    pub spot: String,
+}
+
+fn rec_spot() -> String {
+    "split".into()
+}
+
+impl Default for RecSettings {
+    fn default() -> Self {
+        Self { mic: false, spot: rec_spot() }
     }
 }
 
@@ -715,6 +783,8 @@ impl Default for Settings {
             switcher: SwitcherSettings::default(),
             look: LookSettings::default(),
             island: IslandSettings::default(),
+            rec: RecSettings::default(),
+            sleep: SleepSettings::default(),
             ambience: AmbienceSettings::default(),
             app_dock: AppDockSettings::default(),
             widgets: WidgetSettings::default(),
@@ -978,7 +1048,9 @@ impl Default for Config {
         Config {
             version: CONFIG_VERSION,
             enabled: true,
-            rules: default_rules(),
+            // A new computer starts with no shortcuts: the app offers the Mac keys (the
+            // starter set) as one collection, and the Library has the rest.
+            rules: Vec::new(),
             settings: Settings::default(),
             templates: Vec::new(),
             packs: Vec::new(),
@@ -1345,7 +1417,7 @@ mod tests {
 
     #[test]
     fn config_roundtrip_json() {
-        let mut cfg = Config::default();
+        let mut cfg = Config { rules: default_rules(), ..Config::default() };
         cfg.rules.push(Rule {
             id: String::new(),
             enabled: true,
@@ -1446,7 +1518,7 @@ mod tests {
     fn two_point_seven_has_the_cat_taskbar_and_the_cat_clock() {
         let d = Config::default().settings.app_dock;
         assert!(d.replace && !d.autohide && d.win_key && d.start_pins.is_empty() && !d.start_seeded);
-        assert_eq!(Config::default().settings.widgets.clock, "cat");
+        assert_eq!(Config::default().settings.widgets.clock, "tail");
         // An older config gets both; a clock style someone picked stays theirs.
         let mut cfg: Config = serde_json::from_str(r#"{"version":8,"settings":{"appDock":{"on":true,"replace":false},"widgets":{"clock":"big"}}}"#).unwrap();
         assert!(cfg.migrate());
@@ -1579,8 +1651,8 @@ mod tests {
         let json = serde_json::to_string(&cfg).unwrap();
         let back: Config = serde_json::from_str(&json).unwrap();
         assert_eq!(back, cfg);
-        // Templates never become live shortcuts.
-        assert_eq!(compile(&cfg).rule_count(), default_rules().len());
+        // Templates never become live shortcuts (and a new setup starts with none).
+        assert_eq!(compile(&cfg).rule_count(), 0);
     }
 
     #[test]

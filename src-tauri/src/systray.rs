@@ -482,6 +482,16 @@ mod imp {
         }
         let mut pid = 0u32;
         GetWindowThreadProcessId(hwnd, &mut pid);
+        // The click landed in Cat Key's web view (another process), so Windows doesn't count
+        // Cat Key as the one the user just used, and the app couldn't come to the front to
+        // show its menu (a right-click did nothing). An empty mouse event first makes Cat Key
+        // the one, then it hands the front over to the app, as Windows' own tray does.
+        {
+            use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_MOUSE};
+            let mut input: INPUT = std::mem::zeroed();
+            input.r#type = INPUT_MOUSE;
+            SendInput(1, &input, std::mem::size_of::<INPUT>() as i32);
+        }
         windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(pid);
         let mut p = POINT { x: 0, y: 0 };
         GetCursorPos(&mut p);

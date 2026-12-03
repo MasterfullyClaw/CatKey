@@ -28,20 +28,24 @@ svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor;
 
 /* ---------- the eye and the search box */
 .top { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 22px 26px 14px; }
-.eye { width: 132px; height: 70px; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--ac) 35%, transparent)); }
+/* two cute cat eyes, with eyelashes: they blink together and watch the pointer */
+.eye { width: 176px; height: 58px; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--ac) 32%, transparent)); }
 .eye svg { width: 100%; height: 100%; overflow: visible; display: block; }
 .eye .white { fill: #07070A; }
 .eye .rim { fill: none; stroke: color-mix(in srgb, var(--act) 60%, transparent); stroke-width: 1.6; }
+.eye .lash { fill: none; stroke: color-mix(in srgb, var(--act) 85%, white); stroke-width: 2.6; stroke-linecap: round; transition: transform .2s; }
 .eye .limbus { fill: none; stroke: rgba(10,2,8,.55); stroke-width: 3; }
-.eye .fibers path { stroke: var(--irl); stroke-width: .6; opacity: .28; fill: none; }
 .eye .pupil { transition: rx .5s var(--spring); }
-.eye .shine { fill: #fff; opacity: .92; }
-.eye .shine.sm { opacity: .55; }
-.eye .look { transition: transform .45s var(--ease); }
-.eye .lid { fill: #050507; transition: transform .11s ease-in; }
-.eye.shut .lid.up { transform: translateY(27px); }
-.eye.shut .lid.dn { transform: translateY(-27px); }
-.eye.open .lid { transition: transform .5s var(--ease); }
+.eye .shine { fill: #fff; opacity: .95; }
+.eye .shine.sm { opacity: .6; }
+.eye .look { transition: transform .45s var(--ease), opacity .07s; }
+/* a cartoon blink: the open eye gives way to a closed curve for a moment */
+.eye .lid { display: none; }
+.eye.shut .look { opacity: 0; }
+.eye .closed { fill: none; stroke: color-mix(in srgb, var(--act) 85%, white); stroke-width: 2.6; stroke-linecap: round; opacity: 0; transition: opacity .08s; }
+.eye .white, .eye .rim { transition: opacity .08s; }
+.eye.shut .closed { opacity: 1; }
+.eye.shut .white, .eye.shut .rim { opacity: 0; }
 .find { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 16px; border-radius: 22px; background: var(--s2);
   box-shadow: inset 0 0 0 1px var(--line); color: var(--mu); transition: box-shadow .2s, background .2s; }
 .find:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ac) 70%, transparent), 0 0 0 4px var(--acs); background: var(--s1); color: var(--act); }
@@ -112,5 +116,5 @@ svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor;
 .menu hr { border: 0; height: 1px; background: var(--line); margin: 5px 4px; }
 
 .calm .start.in, .calm .view, .calm .menu { animation: none; }
-.calm .eye .lid, .calm .eye .look, .calm .eye .pupil { transition: none; }
+.calm .eye .look, .calm .eye .pupil { transition: none; }
 .find input:focus-visible { outline: none; }

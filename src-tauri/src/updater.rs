@@ -260,6 +260,7 @@ pub fn start_background(app: AppHandle) {
                 Ok(info) if info.newer => {
                     crate::log(&format!("update: {} is out (this is {})", info.latest, info.current));
                     let _ = app.emit("ck://update", &info);
+                    crate::island::notice("paw", &format!("Cat Key {} is out{}", info.latest, if auto { ": it installs while you're away" } else { "" }));
                     if auto {
                         // Wait (up to a day) for a quiet moment.
                         for _ in 0..(24 * 60) {

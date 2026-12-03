@@ -209,15 +209,18 @@ mod imp {
     use std::sync::atomic::{AtomicIsize, Ordering};
     use std::sync::Mutex;
     use std::time::Instant;
-    use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
+    use windows_sys::core::BOOL;
+    use windows_sys::Win32::Foundation::{HWND, LPARAM, POINT, RECT};
+    use windows_sys::Win32::System::Threading::GetCurrentProcessId;
     use windows_sys::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
     use windows_sys::Win32::UI::Shell::{
         SHAppBarMessage, ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABM_GETSTATE, ABM_NEW, ABM_QUERYPOS, ABM_REMOVE, ABM_SETPOS, ABM_SETSTATE, ABS_ALWAYSONTOP,
         ABS_AUTOHIDE, APPBARDATA,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        FindWindowExW, GetCursorPos, GetForegroundWindow, GetShellWindow, GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible, SetForegroundWindow,
-        ShowWindow, ShowWindowAsync, SystemParametersInfoW, SPI_GETWORKAREA, SW_HIDE, SW_SHOWNA, WM_APP,
+        EnumWindows, FindWindowExW, GetCursorPos, GetForegroundWindow, GetShellWindow, GetWindowRect, GetWindowThreadProcessId, IsWindow, IsWindowVisible, IsZoomed,
+        SetForegroundWindow, SetWindowPos, ShowWindow, ShowWindowAsync, SystemParametersInfoW, SPI_GETWORKAREA, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
+        SWP_NOZORDER, SW_HIDE, SW_SHOWNA, WM_APP,
     };
 
     /// The app bar Windows keeps room for: our window, its edge and rectangle, and when it
@@ -399,19 +402,34 @@ mod imp {
             _ => work.bottom == want.top,
         };
         let mut tries = 0u8;
-        if let Some(r) = reg.as_ref() {
+        if let Some(r) = reg.as_mut() {
             let same = r.hwnd == bar as isize && r.edge == edge && r.rc == key;
-            // Not kept yet: ask again a couple of times, a few seconds apart, then leave it.
-            if same && !force && (kept || r.tries >= 3 || r.at.elapsed().as_secs() < 4) {
+            if same && !force && kept {
+                // Kept: now and then, make sure no maximized app is still under the bar.
+                r.tries = 0;
+                if r.at.elapsed().as_millis() >= 1500 {
+                    r.at = Instant::now();
+                    drop(reg);
+                    fit_maximized(mon, edge, want);
+                }
+                return;
+            }
+            // Lost (something reset the work area): ask again, a few seconds apart, and every
+            // fourth time start over (register again), for as long as it takes. Never give up:
+            // a maximized app going under the bar is exactly what this is for.
+            if same && !force && r.at.elapsed().as_secs() < 4 {
                 return;
             }
             if same && !force {
-                tries = r.tries + 1;
+                tries = r.tries.saturating_add(1);
             }
-            if r.hwnd != bar as isize {
+            if r.hwnd != bar as isize || (tries > 0 && tries % 4 == 0) {
                 let mut a = abd(r.hwnd as HWND);
                 SHAppBarMessage(ABM_REMOVE, &mut a);
                 *reg = None;
+                if tries > 0 {
+                    crate::log(&format!("cat taskbar: the room was lost ({tries} times now); registering again"));
+                }
             }
         }
         let mut a = abd(bar);
@@ -443,6 +461,73 @@ mod imp {
             mon.right - mon.left,
             mon.bottom - mon.top
         ));
+    }
+
+    /// Maximized apps on the main screen that still reach under the bar (they kept their old
+    /// size when the room came back, or drew themselves full height): shrink them to the
+    /// work area. Not full-screen ones (games, videos): those aren't maximized. An app that
+    /// keeps growing back is left alone after a few tries.
+    unsafe fn fit_maximized(mon: RECT, edge: u32, want: RECT) {
+        use std::collections::HashMap;
+        static TRIED: Mutex<Option<HashMap<isize, (u8, Instant)>>> = Mutex::new(None);
+        unsafe extern "system" fn each(h: HWND, lp: LPARAM) -> BOOL {
+            let list = &mut *(lp as *mut Vec<HWND>);
+            if IsWindowVisible(h) != 0 && IsZoomed(h) != 0 {
+                list.push(h);
+            }
+            1
+        }
+        let mut list: Vec<HWND> = Vec::new();
+        EnumWindows(Some(each), &mut list as *mut _ as LPARAM);
+        if list.is_empty() {
+            return;
+        }
+        let own = GetCurrentProcessId();
+        let work = work_now();
+        let mut tried = TRIED.lock().unwrap();
+        let tried = tried.get_or_insert_with(HashMap::new);
+        tried.retain(|_, (_, at)| at.elapsed().as_secs() < 120);
+        for h in list {
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(h, &mut pid);
+            if pid == own {
+                continue;
+            }
+            let mut r: RECT = std::mem::zeroed();
+            if GetWindowRect(h, &mut r) == 0 {
+                continue;
+            }
+            // On the main screen?
+            let (cx, cy) = ((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+            if cx < mon.left || cx >= mon.right || cy < mon.top || cy >= mon.bottom {
+                continue;
+            }
+            // How far its frame hangs over the screen's edges when maximized (0 for apps
+            // that draw their own frame, a few pixels for normal ones).
+            let hang = (work.left - r.left).max(work.top - r.top).max(0);
+            let under = match edge {
+                ABE_LEFT => r.left + hang < want.right - 2,
+                ABE_RIGHT => r.right - hang > want.left + 2,
+                _ => r.bottom - hang > want.top + 2,
+            };
+            if !under {
+                continue;
+            }
+            let entry = tried.entry(h as isize).or_insert((0, Instant::now()));
+            if entry.0 >= 3 {
+                continue;
+            }
+            entry.0 += 1;
+            entry.1 = Instant::now();
+            let (x, y, x2, y2) = match edge {
+                ABE_LEFT => (work.left - hang, r.top, r.right, r.bottom),
+                ABE_RIGHT => (r.left, r.top, work.right + hang, r.bottom),
+                _ => (r.left, r.top, r.right, work.bottom + hang),
+            };
+            SetWindowPos(h, std::ptr::null_mut(), x, y, x2 - x, y2 - y, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
+            let exe = crate::win::process_path(pid).map(|p| crate::win::file_name_lower(&p)).unwrap_or_default();
+            crate::log(&format!("cat taskbar: {exe} was maximized under the bar; fitted it to the room above"));
+        }
     }
 
     pub unsafe fn remove_bar() {

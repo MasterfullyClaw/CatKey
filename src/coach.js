@@ -2,6 +2,7 @@
 // on it, and hides itself. Ignore = never again, Dismiss = for now, Adjust = make your own.
 import * as K from './keys.js';
 import { applyVars, lookVars } from './theme.js';
+import { furOf, lum } from './fur.js';
 // The tip wears the app's look: the same surface and accent as every other Cat Key window
 // (a light surface still gets dark tips: they float over anything).
 function dress() {
@@ -11,6 +12,12 @@ function dress() {
   applyVars(document.documentElement, v);
   document.documentElement.style.setProperty('--edge', v ? v['--line'] : '');
   if (!v) document.documentElement.style.removeProperty('--edge');
+  // The little face is your cat's: its fur and its toe-bean pink.
+  const f = furOf(u);
+  const st = document.documentElement.style;
+  st.setProperty('--fur', f.fur);
+  st.setProperty('--furline', lum(f.fur) < 0.05 ? 'rgba(255,255,255,.35)' : f.line);
+  st.setProperty('--bean', f.bean);
 }
 dress();
 window.addEventListener('storage', (e) => { if (e.key === 'catkey.ui.now') dress(); });

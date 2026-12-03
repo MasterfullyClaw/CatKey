@@ -5,6 +5,7 @@ import * as K from './keys.js';
 import { Mascot, SKINS, CATS, GEAR, RANKS, rankFor, gearById, catGroup, CAT_GROUPS } from './mascot.js';
 import { applyVars, lookVars, HOUSE_ACCENT, SURFACES } from './theme.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume, soundOn, PART_DEFAULTS, trainSounds, clickSound } from './sound.js';
+import { AUTHOR, SUPPORT_WAYS } from './author.js';
 
 const backend = window.__TAURI__
   ? { invoke: window.__TAURI__.core.invoke, listen: window.__TAURI__.event.listen }
@@ -70,6 +71,9 @@ const I = {
   dockbar: '<rect x="2.5" y="13" width="19" height="7.5" rx="3.2"/><rect x="5.5" y="15.2" width="3.2" height="3.2" rx="1"/><rect x="10.4" y="15.2" width="3.2" height="3.2" rx="1"/><rect x="15.3" y="15.2" width="3.2" height="3.2" rx="1"/><path d="M5 13l1.4-3.2L8 13M16 13l1.6-3.2L19 13"/>',
   waves: '<path d="M2.5 10c1.6-1.8 3.2-1.8 4.75 0s3.15 1.8 4.75 0 3.2-1.8 4.75 0 3.15 1.8 4.75 0M2.5 15.5c1.6-1.8 3.2-1.8 4.75 0s3.15 1.8 4.75 0 3.2-1.8 4.75 0 3.15 1.8 4.75 0"/>',
   night: '<path d="M19.5 14.6A7.6 7.6 0 1 1 9.4 4.5a6.1 6.1 0 0 0 10.1 10.1z"/><path d="M17 3.5v3M15.5 5h3"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/>',
+  power: '<path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>',
+  user: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
   purr: '<path d="M4.5 10.5 4 4l4.5 3.2h7L20 4l-.5 6.5"/><path d="M4.5 10.5C4.5 16 7.8 19 12 19s7.5-3 7.5-8.5"/><path d="M9.5 12.5h.01M14.5 12.5h.01M11 15.2q1 .8 2 0"/>',
 };
 const FILLED = new Set(['paw', 'more', 'sparkle', 'star']);
@@ -109,11 +113,12 @@ const S = {
   status: { version: '', admin: false, powertoysRunning: false, problems: {} },
   stats: { today: 0, total: 0, perRule: {} },
   filter: 'all',
+  collection: null, // show one collection's shortcuts only (its source), or all
   query: '',
   fresh: new Set(),
   firedTimers: new Map(),
   bannerDismissed: false,
-  view: 'shortcuts', // 'shortcuts' | 'library' | 'templates' | 'ai' | 'train'
+  view: 'warrior', // your profile first; 'shortcuts' | 'library' | 'templates' | 'ai' | 'train' | …
   templates: [], // built-in templates (from Rust); the user's own live in config.templates
   tplReversed: new Set(), // template ids shown (and added) with keys swapped
   tplOpen: new Set(), // template ids showing every shortcut
@@ -422,7 +427,7 @@ const SPOTS = [
   ['left', 'Middle of the left edge'], ['right', 'Middle of the right edge'],
   ['bottom-left', 'Bottom-left corner'], ['bottom-right', 'Bottom-right corner'],
 ];
-const switcherNow = () => ({ on: false, spot: 'top-left', delayMs: 150, bow: true, peek: 'paw', ...(S.config.settings.switcher || {}) });
+const switcherNow = () => ({ on: false, spot: 'bottom-left,bottom-right', delayMs: 150, bow: true, peek: 'paw', ...(S.config.settings.switcher || {}) });
 function setSwitcher(patch) {
   return commitSettings({ switcher: { ...switcherNow(), ...patch } }).then((r) => { if ('peek' in patch) applyLook(); return r; });
 }
@@ -439,7 +444,7 @@ function spotNote(spot, mac) {
   return notes[spot] || '';
 }
 /** The spots in the setting: one ("top-left") or several ("top-left,bottom-right"). */
-const spotList = (v) => [...new Set(String(v || 'top-left').split(',').map((x) => x.trim()).filter((x) => SPOTS.some(([id]) => id === x)))];
+const spotList = (v) => [...new Set(String(v || 'bottom-left,bottom-right').split(',').map((x) => x.trim()).filter((x) => SPOTS.some(([id]) => id === x)))];
 const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 /** Tap spots on and off: it opens from any of them (at least one stays). */
 function spotPicker(cur, mac, onPick) {
@@ -460,7 +465,7 @@ function spotPicker(cur, mac, onPick) {
 /** Cat Key's own tools, for a shortcut's "Open app". */
 const CAT_TOOLS = {
   'catkey://switch': { name: 'App switcher', sub: 'Your open windows, with the keys' },
-  'catkey://catgpt': { name: 'CatGPT wheel', sub: 'Screenshot, draw, record, send to Claude or ChatGPT' },
+  'catkey://catgpt': { name: 'CatGPT', sub: 'Opens CatGPT on the island: screenshot, draw, record, send to Claude or ChatGPT' },
   'catkey://catgpt/shot': { name: 'CatGPT screenshot', sub: 'Straight into the basket' },
   'catkey://catgpt/draw': { name: 'CatGPT canvas', sub: 'Draw and write on the screen' },
   'catkey://catgpt/record': { name: 'CatGPT recording', sub: 'Start or stop a very light recording' },
@@ -503,10 +508,20 @@ function renderAll() {
 // The sidebar: the app's own pages on top, then every setting on a page of its own, with a
 // search that finds any setting from anywhere. Pages that belong together show as tabs.
 const SECTIONS = [
+  { id: 'profile', label: 'Profile', ic: 'user', pages: [['warrior', 'Your profile', 'user']] },
   { id: 'shortcuts', label: 'Shortcut Manager', ic: 'keyboard', pages: [['shortcuts', 'Your shortcuts', 'keyboard'], ['templates', 'Templates', 'layers']] },
   { id: 'library', label: 'Shortcut Library', ic: 'book', pages: [['library', 'Shortcut packs', 'book'], ['ai', 'Cat Builder', 'wand']] },
-  { id: 'train', label: 'Shortcut Trainer', ic: 'target', pages: [['train', 'Trainer', 'target'], ['warrior', 'Cat Warrior', 'star']] },
+  { id: 'train', label: 'Shortcut Trainer', ic: 'target', pages: [['train', 'Trainer', 'target']] },
   { id: 'catgpt', label: 'CatGPT', ic: 'chat', pages: [['catgpt', 'CatGPT', 'chat']] },
+];
+// The sidebar, grouped: your profile on top, then the shortcuts, the AI, what's on your
+// desktop, how it looks and sounds, and the app itself.
+const SIDE_GROUPS = [
+  ['Shortcuts', ['shortcuts', 'library', 'train', 'coach']],
+  ['AI', ['catgpt']],
+  ['Desktop', ['island', 'appdock', 'widgets', 'wallpaper', 'switcher']],
+  ['Look & sound', ['appearance', 'pointer', 'sounds', 'ambience']],
+  ['App', ['general', 'data', 'checkup', 'about']],
 ];
 const SETTINGS_NAV = [
   ['general', 'General', 'sliders', 'Startup, admin apps, the pause key, nap zones and updates.'],
@@ -524,12 +539,12 @@ const SETTINGS_NAV = [
   ['checkup', 'Checkup', 'stethoscope', 'Is everything working? Try a shortcut and see what Cat Key hears.'],
   ['about', 'About', 'info', 'Who makes Cat Key, support, and what’s coming.'],
 ];
-const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
+const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['support', 'Support', 'heart'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
 const PREFS = ['general', 'appearance', 'island', 'appdock', 'widgets', 'wallpaper', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
 /** Things the cat does for you (in the sidebar above the settings). */
 const TOOLS = ['island', 'appdock', 'widgets', 'wallpaper', 'ambience', 'switcher'];
 // Old page names (links, saved views) still land somewhere sensible.
-const VIEW_ALIAS = { settings: 'general', styling: 'appearance', features: 'island', dock: 'island' };
+const VIEW_ALIAS = { settings: 'general', styling: 'appearance', features: 'island', dock: 'island', profile: 'warrior' };
 const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || (view === 'search' ? { id: 'search', pages: [['search']] } : SECTIONS[0]);
 let FIND = '';
 
@@ -545,22 +560,61 @@ function renderSide() {
     oninput: (e) => { FIND = e.target.value; if (FIND.trim()) { if (S.view !== 'search') setView('search'); else renderSettings(); } else if (S.view === 'search') setView('general'); },
     onkeydown: (e) => { if (e.key === 'Escape') { FIND = ''; e.target.value = ''; if (S.view === 'search') setView('general'); } } });
   const on = S.config.enabled;
-  // Shortcuts first (the Coach is one of them), then what the cat does for you, then settings.
-  const foot = Object.fromEntries(SECTIONS_FOOT.map((sec) => [sec.id, sec]));
-  const top = [...SECTIONS.slice(0, 3), foot.coach, ...SECTIONS.slice(3)].filter(Boolean);
+  const all = Object.fromEntries([...SECTIONS, ...SECTIONS_FOOT].map((sec) => [sec.id, sec]));
+  const silent = S.config.settings.sounds === false;
   box.append(
+    supportPin(),
     h('label', { class: 'side-find' }, h('span', { class: 'ic', html: icon('search') }), find),
-    ...top.map(item),
-    h('div', { class: 'side-label', text: 'Tools' }),
-    ...TOOLS.map((id) => foot[id]).filter(Boolean).map(item),
-    h('div', { class: 'side-label', text: 'Settings' }),
-    ...SECTIONS_FOOT.filter((sec) => !TOOLS.includes(sec.id) && sec.id !== 'coach').map(item),
+    item(all.profile),
+    ...SIDE_GROUPS.flatMap(([label, ids]) => [h('div', { class: 'side-label', text: label }), ...ids.map((id) => all[id]).filter(Boolean).map(item)]),
     h('div', { class: 'side-gap' }),
     sideUpdate(),
-    h('button', { class: `side-sleep${on ? '' : ' asleep'}`, type: 'button', role: 'switch', 'aria-checked': String(on), onclick: () => setMaster(!S.config.enabled) },
-      h('span', { class: 'lbl', text: on ? `${cat()} is awake` : `${cat()} is asleep` }),
-      h('span', { class: 'switch', 'aria-checked': String(on) }, h('span', { class: 'knob' }))));
+    h('div', { class: 'side-row' },
+      h('button', { class: `side-sleep${on ? '' : ' asleep'}`, type: 'button', role: 'switch', 'aria-checked': String(on), title: on ? `Put ${cat()} to sleep: the shortcuts and everything chosen in Sleep’s choices nap` : `Wake ${cat()} up`, onclick: () => setMaster(!S.config.enabled) },
+        h('span', { class: 'lbl', text: on ? `${cat()} is awake` : `${cat()} is asleep` }),
+        h('span', { class: 'switch', 'aria-checked': String(on) }, h('span', { class: 'knob' }))),
+      h('button', { class: 'side-mini', type: 'button', title: 'What sleeps with the cat', 'aria-label': 'What sleeps with the cat', html: icon('more'), onclick: (e) => sleepMenu(e.currentTarget) })),
+    h('div', { class: 'side-row' },
+      h('button', { class: `side-mini wide${silent ? ' on' : ''}`, type: 'button', 'aria-pressed': String(silent),
+        title: silent ? 'Cat Key is silent: press for its sounds again' : 'Silence the cat’s sounds (clicks, switching, the cat’s voice, the keyboard). Ambience keeps playing.',
+        html: `${icon(silent ? 'mute' : 'sound')}<span>${silent ? 'Silent' : 'Sounds'}</span>`, onclick: () => commitSettings({ sounds: silent }) }),
+      h('button', { class: 'side-mini wide quit', type: 'button', title: 'Quit Cat Key: everything stops until you open it again', html: `${icon('power')}<span>Quit</span>`, onclick: quitApp })));
   if (hadFocus) { const f = $('#side-find'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); }
+}
+
+/** Support, pinned at the top of the sidebar: rest on it for the ways to support Cat Key;
+ *  click it for the Support page (and who makes it). */
+function supportPin() {
+  const pop = h('div', { class: 'sup-pop', role: 'menu' },
+    h('b', { text: 'Support Cat Key' }),
+    h('span', { class: 'hint', text: 'Free and open source. If it saves you time, buy the cat a coffee:' }),
+    ...SUPPORT_WAYS.map((w) => h('button', { class: 'sup-way', type: 'button', role: 'menuitem', onclick: (e) => { e.stopPropagation(); invoke('open_link', { url: w.url }).catch((err) => toast(String(err), { kind: 'warn' })); } },
+      h('span', { class: 'ic', html: icon(w.icon) }), h('span', { class: 'txt' }, h('b', { text: w.title }), h('span', { text: w.sub })))));
+  return h('div', { class: 'side-sup' },
+    h('button', { class: 'sup-pin', type: 'button', 'aria-current': S.view === 'support' ? 'page' : null, title: 'Support Cat Key', onclick: () => { FIND = ''; setView('support'); } },
+      h('span', { class: 'ic', html: icon('heart') }), h('span', { text: 'Support' }), h('span', { class: 'by', text: `by ${AUTHOR.name}` })),
+    pop);
+}
+
+const SLEEP_PARTS = [
+  ['island', 'The Cat Island'], ['taskbar', 'The Cat Taskbar and Cat Start'], ['widgets', 'Widgets'], ['wallpaper', 'The live wallpaper'],
+  ['switcher', 'The app switcher'], ['paws', 'Paw prints and the cat pointer'], ['coach', 'Shortcut Coach tips'], ['dock', 'The cat ball'],
+  ['keySounds', 'The cat keyboard'], ['ambience', 'Ambience (back on when it wakes)'],
+];
+const sleepNow = () => ({ island: true, taskbar: true, widgets: true, wallpaper: true, switcher: true, paws: true, coach: true, dock: true, keySounds: true, ambience: true, ...(S.config.settings.sleep || {}) });
+/** Sleep's choices: the shortcuts always nap with the cat; everything else does unless kept awake. */
+function sleepMenu(anchor) {
+  const z = sleepNow();
+  showPop(anchor, h('div', { class: 'pop sleep-pop' },
+    h('b', { text: `When ${cat()} sleeps` }),
+    h('p', { class: 'hint', text: 'The shortcuts always nap. Everything ticked naps too; untick what should stay awake.' }),
+    ...SLEEP_PARTS.map(([k, label]) => h('label', { class: 'sleep-check' },
+      h('input', { type: 'checkbox', checked: z[k] !== false, onchange: (e) => commitSettings({ sleep: { ...sleepNow(), [k]: e.target.checked } }) }), h('span', { text: label })))));
+}
+
+async function quitApp() {
+  if (!(await confirmBox('Quit Cat Key?', `Your shortcuts, ${cat()}, the island, the taskbar and widgets all stop until you open Cat Key again. To just hide this window, use the × at the top.`, 'Quit'))) return;
+  invoke('quit_app').catch(() => {});
 }
 
 /** The update button, always in the sidebar: checks GitHub, and installs the new version in one click. */
@@ -591,7 +645,7 @@ function renderTabs() {
   }
 }
 
-const VIEW_BOX = { shortcuts: '#list', library: '#library', templates: '#templates', ai: '#aihelp', train: '#train', warrior: '#warrior', coach: '#coach-page', catgpt: '#catgpt-page', about: '#about-page', soon: '#soon-page', ...Object.fromEntries(PREFS.map((p) => [p, '#prefs-page'])) };
+const VIEW_BOX = { shortcuts: '#list', library: '#library', templates: '#templates', ai: '#aihelp', train: '#train', warrior: '#warrior', coach: '#coach-page', catgpt: '#catgpt-page', about: '#about-page', support: '#about-page', soon: '#soon-page', ...Object.fromEntries(PREFS.map((p) => [p, '#prefs-page'])) };
 function applyView() {
   for (const v of Object.keys(VIEW_BOX)) $('#app').classList.toggle(`view-${v}`, S.view === v);
   if (S.view !== 'shortcuts' && SEL.on) setSelecting(false);
@@ -601,6 +655,7 @@ function applyView() {
   if (S.view !== 'train') { trainStop(); typingStop(); }
   if (S.view === 'warrior') renderWarrior();
   if (S.view === 'about') renderAbout();
+  if (S.view === 'support') renderSupport();
   if (S.view === 'coach') renderCoach();
   if (S.view === 'catgpt') renderCatGPT();
   $('#btn-about')?.setAttribute('aria-pressed', String(S.view === 'about'));
@@ -648,7 +703,9 @@ function renderHero() {
     ? 'Every key works like normal until you wake ' + cat() + ' up.'
     : PLAT() === 'mac'
       ? (active ? `Your shortcuts work in every app. Press one anywhere and ${cat()} taps along.` : `Pick shortcuts from the Library or make your own, and ${cat()} runs them in every app.`)
-      : 'Alt now works like ⌘ on a Mac, in every app. Press one anywhere and ' + cat() + ' taps along.';
+      : rules().some((r) => r.source === STARTER || (r.trigger === 'LAlt+C' && r.action?.keys === 'LCtrl+C'))
+        ? 'Alt now works like ⌘ on a Mac, in every app. Press one anywhere and ' + cat() + ' taps along.'
+        : (active ? `Your shortcuts work in every app. Press one anywhere and ${cat()} taps along.` : `Pick shortcuts from the Library or make your own, and ${cat()} runs them in every app.`);
   const master = $('#master');
   master.setAttribute('aria-checked', String(on));
   master.querySelector('.switch').setAttribute('aria-checked', String(on));
@@ -768,9 +825,9 @@ function checkupRowsFor() {
   if (st.admin) {
     rows.push({ level: 'ok', title: 'Works in admin apps too', desc: 'Running as administrator, so Task Manager and admin terminals get your shortcuts.' });
   } else if (s.adminMode) {
-    rows.push({ level: 'warn', title: 'Admin mode is on, but this copy runs normally', desc: 'Give permission once more so shortcuts reach apps running as administrator.', actions: [['Allow', () => setAdmin(true)]] });
+    rows.push({ level: 'warn', crucial: true, title: 'Admin mode is on, but this copy runs normally', desc: 'Give permission once more so shortcuts reach apps running as administrator.', actions: [['Allow', () => setAdmin(true)]] });
   } else {
-    rows.push({ level: 'info', title: 'Admin apps aren’t covered yet', desc: 'Windows keeps apps running as administrator (Task Manager, admin terminals) apart. Allow once and your shortcuts work there too.', actions: [['Allow', () => setAdmin(true)]] });
+    rows.push({ level: 'warn', crucial: true, title: 'Cat Key isn’t running as administrator', desc: 'Windows keeps apps running as administrator (Task Manager, admin terminals, some games and installers) apart, so your shortcuts, the Windows key and Cat Start don’t reach them. Allow once and they do.', actions: [['Allow', () => setAdmin(true)]] });
   }
   if (st.powertoysRunning) {
     rows.push({ level: 'bad', title: 'PowerToys Keyboard Manager is on: switch it off', desc: 'It changes the same keys as Cat Key, so a press can be handled twice: an error sound, or a shortcut you have to press twice. In PowerToys, open Keyboard Manager and turn it off. Your shortcuts already live here.', actions: [
@@ -804,7 +861,7 @@ function macCheckupRows() {
     setTimeout(refreshStatusNow, 1500);
   };
   if (st.tempPlace) {
-    rows.push({ level: 'warn', title: 'Move Cat Key to Applications first', desc: 'It’s running from the disk image or Downloads, where macOS forgets its permissions. Drag Cat Key into Applications and open it from there.' });
+    rows.push({ level: 'warn', crucial: true, title: 'Move Cat Key to Applications first', desc: 'It’s running from the disk image or Downloads, where macOS forgets its permissions. Drag Cat Key into Applications and open it from there.' });
   }
   if (!st.keyboardAllowed) {
     rows.push({ level: 'bad', title: 'Let Cat Key use the keyboard', desc: 'macOS needs your OK in Privacy & Security → Accessibility. Press Allow, then switch on Cat Key in the list. Already switched on? That switch belongs to the version before this update, which macOS no longer accepts: Allow clears it and asks again.', actions: [['Allow', allow('keyboard')], ['Open Accessibility', page('accessibility')]] });
@@ -959,23 +1016,35 @@ async function refreshStatusNow() {
   if (SETTINGS_OPEN) renderSettings();
 }
 
+// What Cat Key needs to work. Crucial ones (running as administrator, the keyboard engine,
+// another remapper fighting for the keys, macOS's keyboard permission) stay at the top of
+// every page and the island says so now and then, until they're fixed: they can't be
+// hidden. Everything else (start with Windows and the like) waits quietly in Checkup.
+const NAG = { said: '', at: 0 };
 function renderBanners() {
   const box = $('#banners');
   box.textContent = '';
-  const rows = checkupRows();
-  const issues = rows.filter((r) => r.level === 'warn' || r.level === 'bad');
-  if (S.checkupDismissed || (!issues.length && !S.status.firstRun)) return;
-  const shown = S.status.firstRun ? rows : rows.filter((r) => r.level !== 'ok');
-  const head = issues.length
-    ? `${cat()} found ${issues.length === 1 ? 'one thing that needs' : `${issues.length} things that need`} you.`
-    : `All set. ${cat()} checked everything.`;
-  box.append(h('section', { class: 'checkup', role: 'status' },
-    h('div', { class: 'checkup-head' },
-      h('span', { class: 'check-badge', html: icon(issues.length ? 'shield' : 'check') }),
-      h('div', { class: 'txt' }, h('div', { class: 't1 display', text: 'Quick checkup' }), h('div', { class: 't2', text: head })),
-      h('button', { class: 'tbtn', type: 'button', 'aria-label': 'Hide the checkup', title: 'Hide (it’s also in Settings)', html: icon('x'), onclick: () => { S.checkupDismissed = true; renderBanners(); } })),
-    checkupEl(shown)));
+  const crucial = checkupRows().filter((r) => r.crucial || r.level === 'bad');
+  if (!crucial.length) { NAG.said = ''; return; }
+  const one = crucial.length === 1 ? crucial[0] : null;
+  box.append(h('section', { class: 'nag', role: 'alert' },
+    h('span', { class: 'nag-ic', html: icon('warn') }),
+    h('div', { class: 'txt' },
+      h('b', { text: one ? one.title : `${crucial.length} things need fixing for ${cat()} to work everywhere` }),
+      h('span', { text: one ? one.desc : crucial.map((r) => r.title).join(' · ') })),
+    h('div', { class: 'acts' },
+      ...(crucial[0].actions || []).slice(0, 2).map(([label, fn], i) => h('button', { class: `btn small${i ? '' : ' strong'}`, type: 'button', text: label, onclick: fn })),
+      h('button', { class: 'btn small ghost', type: 'button', text: 'Checkup', title: 'Everything Cat Key checks', onclick: () => setView('checkup') }))));
+  // The island says it too: when it's new, then every 20 minutes until it's fixed.
+  const key = crucial.map((r) => r.title).join('|');
+  if (key !== NAG.said || Date.now() - NAG.at > 20 * 60 * 1000) {
+    NAG.said = key;
+    NAG.at = Date.now();
+    window.__TAURI__?.event.emit('ck://island-note', { kind: 'warn', text: `${crucial[0].title}. Open Cat Key to fix it.` }).catch(() => {});
+  }
 }
+// Keep saying it while it's not fixed, even when nothing else changes.
+setInterval(() => { if (NAG.said && Date.now() - NAG.at > 20 * 60 * 1000) renderBanners(); }, 60 * 1000);
 
 // ------------------------------------------------------------------ list
 
@@ -989,7 +1058,9 @@ function matches(r, q) {
 
 function visibleRules() {
   const q = S.query.trim().toLowerCase();
+  if (S.collection != null && !rules().some((r) => (r.source || '') === S.collection)) S.collection = null;
   return rules().filter((r) => {
+    if (S.collection != null && (r.source || '') !== S.collection) return false;
     const perApp = r.scope.mode === 'only' && r.scope.apps.length > 0;
     if (S.filter === 'global' && perApp) return false;
     if (S.filter === 'apps' && !perApp) return false;
@@ -1058,7 +1129,71 @@ function fillCard(el, r) {
   el.append(main, uses, sw, more);
 }
 
+// ------------------------------------------------------------------ collections
+
+// What you add from the Library (or a template) comes in as a collection: named after the
+// pack, switched on or off in one go, each shortcut still yours to change. The Library's
+// pack itself never changes.
+function collectionName(src) {
+  if (!src) return 'Your own';
+  const t = S.templates.find((x) => x.id === src);
+  if (src === STARTER) return 'Mac keys';
+  if (t) return t.name;
+  const p = (L.data ? libPacks() : []).find((x) => x.id === src) || (S.config.packs || []).find((x) => x.id === src);
+  if (p) return p.name;
+  return src.replace(/^(builtin|lib|pack)-/, '').replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
+}
+function collections() {
+  const by = new Map();
+  for (const r of rules()) {
+    const k = r.source || '';
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(r);
+  }
+  return [...by.entries()].map(([src, list]) => ({ src, name: collectionName(src), list, on: list.filter((r) => r.enabled).length }));
+}
+async function setCollection(src, on) {
+  await commit({ ...S.config, rules: rules().map((r) => ((r.source || '') === src ? { ...r, enabled: on } : r)) });
+  sounds[on ? 'on' : 'off']?.();
+}
+async function removeCollection(c) {
+  if (!(await confirmBox(`Remove “${c.name}”?`, `Its ${c.list.length} shortcut${c.list.length === 1 ? '' : 's'} leave your list. The Library still has it: add it again any time.`, 'Remove', true))) return;
+  const before = rules();
+  await commit({ ...S.config, rules: before.filter((r) => (r.source || '') !== c.src) });
+  if (S.collection === c.src) S.collection = null;
+  toast(`Removed “${c.name}”.`, { ms: 8000, action: { label: 'Undo', fn: () => commit({ ...S.config, rules: before }) } });
+}
+const MAC_KEYS_NO = 'catkey.macKeysOffer';
+function renderCollections() {
+  const box = $('#collections');
+  if (!box) return;
+  box.textContent = '';
+  const all = collections();
+  // A new computer starts with no shortcuts: offer the Mac keys (Alt works like ⌘), once.
+  const hasMac = rules().some((r) => r.source === STARTER);
+  let offerOff = false;
+  try { offerOff = localStorage.getItem(MAC_KEYS_NO) === '1'; } catch { /* show it */ }
+  const starter = S.templates.find((t) => t.id === STARTER);
+  if (PLAT() !== 'mac' && starter && !hasMac && !offerOff && rules().length < 6) {
+    box.append(h('section', { class: 'mac-offer' },
+      h('span', { class: 'mo-keys' }, kcaps('Alt+C'), h('span', { class: 'mo-eq', text: '=' }), h('span', { class: 'mo-cmd', text: '⌘ C' })),
+      h('div', { class: 'txt' }, h('b', { text: 'Coming from a Mac?' }), h('span', { text: `Alt works like ⌘: Alt + C copies, Alt + V pastes, Alt + W closes a tab… ${starter.rules.length} shortcuts, as one collection you can switch off any time.` })),
+      h('div', { class: 'acts' },
+        h('button', { class: 'btn small strong', type: 'button', text: 'Use Mac keys', onclick: (e) => addTemplate(starter, e.currentTarget) }),
+        h('button', { class: 'btn small ghost', type: 'button', text: 'No thanks', onclick: () => { try { localStorage.setItem(MAC_KEYS_NO, '1'); } catch { /* fine */ } renderCollections(); } }))));
+  }
+  if (!all.length || (all.length === 1 && !all[0].src)) return;
+  const chip = (c) => h('div', { class: `coll${S.collection === c.src ? ' on' : ''}${c.on ? '' : ' off'}` },
+    h('button', { class: 'coll-name', type: 'button', title: S.collection === c.src ? 'Show every shortcut again' : `Show only “${c.name}”`,
+      onclick: () => { S.collection = S.collection === c.src ? null : c.src; renderList(); renderCollections(); } },
+      h('span', { text: c.name }), h('span', { class: 'n', text: c.on === c.list.length ? String(c.list.length) : `${c.on}/${c.list.length}` })),
+    switchEl(c.on > 0, `${c.name}: switch all of it on or off`, () => setCollection(c.src, c.on === 0)),
+    c.src ? h('button', { class: 'coll-more', type: 'button', title: `Remove “${c.name}”`, 'aria-label': `Remove ${c.name}`, html: icon('x'), onclick: () => removeCollection(c) }) : null);
+  box.append(h('div', { class: 'coll-row' }, h('span', { class: 'coll-label', text: 'Collections' }), ...all.map(chip)));
+}
+
 function renderList() {
+  renderCollections();
   const box = $('#list');
   const list = visibleRules();
   $('#list-head').classList.toggle('none', !list.length);
@@ -1287,8 +1422,9 @@ function wire() {
   });
   backend.listen('ck://settings', (e) => {
     if (!e.payload) return;
-    S.config = { ...S.config, settings: { ...S.config.settings, dock: e.payload.dock, purrVolume: e.payload.purrVolume, ambience: e.payload.ambience } };
+    S.config = { ...S.config, settings: { ...S.config.settings, dock: e.payload.dock, purrVolume: e.payload.purrVolume, ambience: e.payload.ambience, rec: e.payload.rec } };
     if (SETTINGS_OPEN) renderSettings();
+    if (S.view === 'catgpt') renderCatGPT();
   });
   $('#cat-switch').onclick = () => { setView('warrior'); setTimeout(() => $('.wardrobe')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); };
   $('#hero-profile').onclick = () => setView('warrior');
@@ -2017,7 +2153,8 @@ async function addTemplate(t, btn) {
   let clashes = 0;
   for (const x of tplRules(t)) {
     if (inList(x)) continue;
-    const r = { ...clone(x), id: newId() };
+    // It comes in as a collection named after the template (switch it on or off in one go).
+    const r = { ...clone(x), id: newId(), source: x.source || t.id };
     // Keys you already use stay yours: the template's copy comes in switched off.
     r.enabled = !clashFor(r, [...rules(), ...fresh]);
     if (!r.enabled) clashes++;
@@ -2601,14 +2738,14 @@ const WIDGET_KINDS = [
   ['timer', 'Focus timer', 'Start a focus timer right from the desktop (the same one the island has).'],
   ['todo', 'To do', 'Your to-do list: add, tick off, clear. It’s kept in your data folder (todo.json).'],
 ];
-const widgetsNow = () => ({ on: true, clock: 'cat', color: 'accent', items: [], locked: false, ...(S.config.settings.widgets || {}) });
+const widgetsNow = () => ({ on: true, clock: 'tail', color: 'accent', items: [], locked: false, ...(S.config.settings.widgets || {}) });
 const CLOCK_NOTES = {
   cat: 'A black cat’s head: its eyes follow your pointer and blink, the pupils open wide at night, and the time is written in strokes like a cat’s tail, with two toe beans keeping the seconds.',
   big: 'The day number in huge letters, with the weekday, month and time beside it.',
   clock: 'The time, very large, with the date under it.',
   minimal: 'The time and date, quiet.',
   eye: 'Small: the time and date beside a little see-through cat’s eye that watches your pointer and blinks now and then.',
-  tail: 'Small: the time with a cat’s tail curling off the last number (it swishes now and then), the date under it.',
+  tail: 'The time in big letters with a cat’s tail curling off the last number (it swishes now and then), and the date centred under it.',
   line: 'Small: the time and date on one line, with a paw between them.',
 };
 const setWidgets = (p) => commitSettings({ widgets: { ...widgetsNow(), ...p } });
@@ -2625,10 +2762,10 @@ function widgetsSection() {
       switchEl(w.on, 'Widgets on the desktop', () => setWidgets({ on: !w.on }))),
     ...WIDGET_KINDS.map(([k, title, desc]) => settingRow(title, desc,
       switchEl(!!item(k)?.on, title, () => setWidgets({ items: w.items.map((i) => (i.kind === k ? { ...i, on: !i.on } : i)) })))),
-    settingRow('Date and time style', CLOCK_NOTES[w.clock] || CLOCK_NOTES.cat,
+    settingRow('Date and time style', CLOCK_NOTES[w.clock] || CLOCK_NOTES.tail,
       h('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-end' } },
-        seg('Big clocks', w.clock, [['cat', 'Cat clock'], ['big', 'Big date'], ['clock', 'Big time'], ['minimal', 'Minimal']], (v) => setWidgets({ clock: v })),
-        seg('Small clocks', w.clock, [['eye', 'Little eye'], ['tail', 'Tail'], ['line', 'One line']], (v) => setWidgets({ clock: v })))),
+        seg('Big clocks', w.clock, [['tail', 'Tail'], ['cat', 'Cat clock'], ['big', 'Big date'], ['clock', 'Big time'], ['minimal', 'Minimal']], (v) => setWidgets({ clock: v })),
+        seg('Small clocks', w.clock, [['eye', 'Little eye'], ['line', 'One line']], (v) => setWidgets({ clock: v })))),
     settingRow('Lock the widgets', w.locked ? 'Locked: the mouse can’t move them. Their buttons (the timer, the to-do list) still work. Turn this off to move them again.' : 'Off: drag any widget where you like.',
       switchEl(!!w.locked, 'Lock the widgets', () => setWidgets({ locked: !w.locked }))),
     settingRow('Colour', 'For the date and time, today on the calendar and the timer.',
@@ -2670,6 +2807,28 @@ async function wallFiles(force) {
   if (S.view === 'wallpaper') renderSettings();
   return WALL.files;
 }
+// Whether the wallpaper really is on the desktop, checked while this page is open.
+function wallStatus(el, on) {
+  const say = (st) => {
+    const by = st?.by || 'Another wallpaper app';
+    const [kind, text] = !on ? ['', '']
+      : st?.state === 'covered' ? ['warn', `${by} is covering it. Pause or quit ${by}, then pick a wallpaper here again.`]
+      : st?.state === 'no-layer' ? ['warn', 'Windows didn’t give it a place behind your icons. Restart Windows Explorer (or sign out and in), then turn it on again.']
+      : st?.state === 'starting' ? ['', 'Starting…']
+      : st?.state === 'showing' ? ['ok', 'On your desktop now.']
+      : ['', ''];
+    el.className = `wall-status${kind ? ` ${kind}` : ''}`;
+    el.textContent = text;
+    el.hidden = !text;
+  };
+  if (!on) return say(null);
+  const tick = async () => {
+    if (!el.isConnected) return;
+    say(await invoke('wallpaper_status').catch(() => null));
+    setTimeout(tick, 2000);
+  };
+  tick();
+}
 function wallpaperSection() {
   const w = wallNow();
   if (PLAT() === 'mac') return h('section', { style: { gap: '0' } }, h('h2', { text: 'Live wallpaper', style: { marginBottom: '4px' } }), h('p', { class: 'hint', text: 'Live wallpapers are for Windows for now.' }));
@@ -2689,9 +2848,12 @@ function wallpaperSection() {
     catch (e) { toast(String(e), { kind: 'warn', ms: 8000 }); }
     WALL.busy = ''; wallFiles(true);
   };
+  const status = h('div', { class: 'wall-status', role: 'status', 'aria-live': 'polite' });
+  wallStatus(status, w.on);
   return h('section', { style: { gap: '0' } }, h('h2', { text: 'Live wallpaper', style: { marginBottom: '4px' } }),
     settingRow('Live wallpaper', 'Plays behind your desktop icons, where the wallpaper is. Turned off, your own wallpaper comes straight back.',
       switchEl(w.on, 'Live wallpaper', () => setWall({ on: !w.on }))),
+    status,
     h('div', { class: 'wall-grid' }, ...WALL_SCENES.map(([id, t, sub]) => card(`scene:${id}`, t, sub, `assets/wall/${id}.jpg`))),
     h('div', { class: 'setting', style: { display: 'block' } },
       h('div', { class: 't1', text: 'Our paintings', style: { marginBottom: '4px' } }),
@@ -2791,7 +2953,7 @@ function lookSections() {
   return [
     h('section', { class: 'look-pv-sec' }, h('h2', { text: 'Preview' }), pv),
     h('section', {}, h('h2', { text: 'Background' }),
-      h('p', { class: 'hint', text: 'Behind everything Cat Key shows: this window, the Cat Island, the switcher, tips and the CatGPT wheel. Black is the default.' }),
+      h('p', { class: 'hint', text: 'Behind everything Cat Key shows: this window, the Cat Island, the switcher and tips. Black is the default.' }),
       h('div', { class: 'surf-grid', role: 'radiogroup', 'aria-label': 'Background' },
         ...SURFACES.map(([id, label]) => tile(id, label)), tile('auto', mac ? 'Match macOS' : 'Match Windows'))),
     h('section', { style: { gap: '0' } }, h('h2', { text: 'Accent colour', style: { marginBottom: '4px' } }),
@@ -2810,9 +2972,9 @@ function featureCard(title, desc, actions) {
 }
 function featureExtras() {
   return [
-    featureCard('CatGPT wheel', `Ask about anything on your screen from any app: screenshots, drawings, recordings and notes go to Claude or ChatGPT in one go.`,
+    featureCard('CatGPT', `Ask about anything on your screen from any app: screenshots, drawings, recordings and notes go to Claude or ChatGPT in one go.`,
       [h('button', { class: 'btn small', type: 'button', html: `${icon('chat')}<span>Open CatGPT</span>`, onclick: () => setView('catgpt') })]),
-    featureCard('Screenshots & recordings', 'Take them from the CatGPT wheel. Then press Edit on one in the basket to draw on it, trim a video, or draw on a video while it plays.',
+    featureCard('Screenshots & recordings', 'Take them from CatGPT on the island. Then press Edit on one in the basket to draw on it, trim a video, or draw on a video while it plays.',
       [h('button', { class: 'btn small', type: 'button', html: `${icon('edit')}<span>Open the basket</span>`, onclick: () => setView('catgpt') })]),
   ];
 }
@@ -2840,9 +3002,8 @@ function stylingExtras() {
   return [pointerSection()];
 }
 
-const ME = { name: 'Masterfully', github: 'https://github.com/MasterfullyClaw', x: 'https://x.com/MasterfullyClaw', site: 'https://masterfullyclaw.github.io/CatKey/' };
-
-const SUPPORT = { kofi: 'https://ko-fi.com/masterfully', crypto: 'https://cryptocoffee.dev/u/masterfully' };
+// Who makes Cat Key and where to find them: author.js, in one place.
+const ME = AUTHOR;
 
 // ---- updates: Cat Key looks once a day and can install the new version itself
 const UPD = { state: 'idle', info: null, error: '' };
@@ -2917,6 +3078,34 @@ function openAbout() {
   requestAnimationFrame(() => $('#tabs')?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }));
 }
 
+/** Support: the ways to support Cat Key, and who makes it (GitHub, X). The heart pinned at
+ *  the top of the sidebar opens it. */
+function renderSupport() {
+  const box = $('#about-page');
+  if (!box) return;
+  ABOUT_CAT?.destroy();
+  box.textContent = '';
+  const go = (url) => () => invoke('open_link', { url }).catch((e) => toast(String(e), { kind: 'warn' }));
+  const link = (ic, title, sub, url) => h('button', { class: 'about-link', type: 'button', title: url.replace('https://', ''), onclick: go(url) },
+    h('span', { class: 'ic', html: icon(ic) }), h('span', { class: 'txt' }, h('b', { text: title }), h('span', { text: sub })));
+  const holder = h('span', { class: 'about-cat' });
+  box.append(
+    h('div', { class: 'about-hero' }, holder,
+      h('div', { class: 'txt' },
+        h('h2', { class: 'display', text: 'Support Cat Key' }),
+        h('p', { class: 'hint', text: `Cat Key is free and open source, made by ${ME.name}. If it saves you time, buy the cat a coffee: it keeps new things coming.` }))),
+    h('section', { class: 'about-block' }, h('h3', { text: 'Buy the cat a coffee' }),
+      h('div', { class: 'about-links' }, ...SUPPORT_WAYS.map((w) => link(w.icon, w.title, w.sub, w.url)))),
+    h('section', { class: 'about-block' }, h('h3', { text: `Made by ${ME.name}` }),
+      h('p', { class: 'hint', text: 'Follow along for what’s next, or say hi.' }),
+      h('div', { class: 'about-links' },
+        link('link', 'GitHub', `@${ME.handle}`, ME.github),
+        link('link', 'X (Twitter)', `@${ME.handle}`, ME.x),
+        link('globe', 'Website', ME.site.replace('https://', '').replace(/\/$/, ''), ME.site),
+        link('star', 'Star Cat Key on GitHub', 'It helps other people find it', `https://github.com/${REPO}`))));
+  ABOUT_CAT = new Mascot(holder, { size: 104, look: myLook() });
+}
+
 /** About: who makes Cat Key and where to find them. Its own page, opened from the top bar. */
 let ABOUT_CAT = null;
 function renderAbout() {
@@ -2934,18 +3123,9 @@ function renderAbout() {
         h('h2', { class: 'display', text: 'Cat Key' }),
         h('span', { class: 'about-ver', text: `Version ${S.status.version || ''}`.trim() }),
         h('p', { class: 'hint', text: 'The app that makes you use shortcuts: every shortcut of every app in one place, a game that trains your hands, a coach that catches the long way, and a cat that levels up with you. Free.' }),
-        h('span', { class: 'about-by' }, 'Built by ', h('b', { text: ME.name })))),
-    h('section', { class: 'about-block' }, h('h3', { text: 'Support Cat Key' }),
-      h('p', { class: 'hint', text: 'Cat Key is free and open source. If it saves you time, buy the cat a coffee.' }),
-      h('div', { class: 'about-links' },
-        link('coffee', 'Ko-fi', 'Tip once or every month', SUPPORT.kofi),
-        link('coin', 'CryptoCoffee', 'Tip in crypto from your wallet', SUPPORT.crypto))),
+        h('span', { class: 'about-by' }, 'Built by ', h('button', { class: 'link', type: 'button', text: ME.name, onclick: () => setView('support') })))),
     updatesBlock(),
     reportBlock(),
-    h('section', { class: 'about-block' }, h('h3', { text: `Made by ${ME.name}` }),
-      h('div', { class: 'about-links' },
-        link('link', 'GitHub', '@MasterfullyClaw', ME.github),
-        link('link', 'X (Twitter)', '@MasterfullyClaw', ME.x))),
     h('section', { class: 'about-block' }, h('h3', { text: 'Cat Key' }),
       h('div', { class: 'about-links' },
         link('globe', 'Website', ME.site.replace('https://', '').replace(/\/$/, ''), ME.site),
@@ -3079,7 +3259,7 @@ const LIB_CATS = [
   ['3d', '3D'], ['code', 'Code'], ['browser', 'Browsers'], ['work', 'Work & notes'], ['mine', 'Yours'], ['community', 'Community'],
 ];
 const L = { data: null, loading: null, cat: 'all', q: '', community: null, communityState: 'idle' };
-const REPO = 'MasterfullyClaw/CatKey';
+const REPO = AUTHOR.repo;
 const COMMUNITY_INDEX = `https://raw.githubusercontent.com/${REPO}/main/library/community/index.json`;
 const SHARE_PACK_URL = `https://github.com/${REPO}/issues/new?template=share-a-pack.yml`;
 /** Packs that only make sense on one system: they don't travel to the other one. */
@@ -5301,9 +5481,8 @@ function renderCatGPT() {
   box.append(h('div', { class: 'cp-hero cg-hero' }, holder,
     h('div', { class: 'txt' },
       h('h2', { class: 'display', text: 'CatGPT' }),
-      h('p', { class: 'hint', text: `Show Claude or ChatGPT what’s on your screen, fast. Press your CatGPT keys and a wheel spins out around the pointer: rest on a choice to pick it. Screenshots, drawings on the screen, very light recordings, notes and files wait in the basket; send them to a new chat, the one that’s open or a recent one, left as a draft so you can still pick the model.` }),
+      h('p', { class: 'hint', text: `Show Claude or ChatGPT what’s on your screen, fast. It lives on the Cat Island: press your CatGPT keys (or rest the pointer on the island) and its CatGPT card opens. Screenshots, drawings on the screen, very light recordings, notes and files wait in the basket; send them to a new chat, the one that’s open or a recent one, left as a draft so you can still pick the model.` }),
       h('div', { class: 'row cg-tools' },
-        tool('🌀', 'Open the wheel', () => invoke('catgpt_wheel_open').catch((e) => toast(String(e), { kind: 'warn' }))),
         tool('📸', 'Screenshot', () => cgDo('catgpt_shot', {}, 'Screenshot in the basket.')),
         tool('✏️', 'Draw on the screen', () => cgDo('catgpt_draw', { blank: false })),
         tool(info.recording ? '⏹️' : '🎥', info.recording ? 'Stop recording' : 'Record', () => cgDo('catgpt_record', { on: !info.recording }, info.recording ? '' : 'Recording. Press your CatGPT keys or Stop to finish.')),
@@ -5327,7 +5506,7 @@ function renderCatGPT() {
         const keys = cgDefaultKeys();
         if (rules().some((r) => r.trigger === keys)) { toast(`${kb(keys)} already does something. Choose other keys.`, { kind: 'warn' }); return; }
         commit({ ...S.config, rules: [...rules(), { id: newId(), enabled: true, name: 'CatGPT', trigger: keys, action: { type: 'launch', target: 'catkey://catgpt', args: '' }, scope: { mode: 'all', apps: [] } }] })
-          .then(() => toast(`${kb(keys)} opens the CatGPT wheel, anywhere.`));
+          .then(() => toast(`${kb(keys)} opens CatGPT on the island, anywhere.`));
       } }),
       h('button', { class: 'btn small', type: 'button', text: 'Choose keys', onclick: () => openEditor({ id: newId(), enabled: true, name: 'CatGPT', trigger: '', action: { type: 'launch', target: 'catkey://catgpt', args: '' }, scope: { mode: 'all', apps: [] } }, { isNew: true }) }));
   const appRows = info.apps.map((a) => settingRow(
@@ -5336,10 +5515,10 @@ function renderCatGPT() {
       : a.installed ? `On this computer${a.deep ? '. New chats open with your words already typed in.' : '.'}` : `Not on this computer yet. Get it from ${a.id === 'claude' ? 'claude.com/download' : 'chatgpt.com/download'}.`,
     h('div', { class: 'row' },
       h('label', { class: 'cg-radio' }, h('input', { type: 'radio', name: 'cg-app', checked: p.app === a.id, disabled: !a.installed, onchange: () => cgSetPrefs({ app: a.id }) }), h('span', { text: 'Default' })),
-      switchEl(a.installed && p.use?.[a.id] !== false, `${a.name} in the wheel`, () => cgSetPrefs({ use: { ...(p.use || {}), [a.id]: p.use?.[a.id] === false } })))));
+      switchEl(a.installed && p.use?.[a.id] !== false, `Offer ${a.name}`, () => cgSetPrefs({ use: { ...(p.use || {}), [a.id]: p.use?.[a.id] === false } })))));
   box.append(h('section', { class: 'wr-card cg-setup' },
     h('h3', { text: 'Your CatGPT keys' }),
-    h('p', { class: 'hint', text: `They open the wheel wherever you are. While a recording runs, they stop it.${mac ? ' ⌘ is shown as Win here.' : ''}` }),
+    h('p', { class: 'hint', text: `They open CatGPT on the island wherever you are. While a recording runs, they stop it.${mac ? ' ⌘ is shown as Win here.' : ''}` }),
     keysRow,
     h('h3', { text: 'Connected apps', style: { marginTop: '10px' } }),
     ...appRows,
@@ -5348,7 +5527,14 @@ function renderCatGPT() {
         h('button', { type: 'button', 'aria-pressed': String(!p.now), text: 'Leave it as a draft', onclick: () => cgSetPrefs({ now: false }) }),
         h('button', { type: 'button', 'aria-pressed': String(!!p.now), text: 'Send it right away', onclick: () => cgSetPrefs({ now: true }) }))),
     settingRow('Recordings as video files too', 'AI chats read pictures, so a recording goes as a few stills from it. Switch this on to attach the video file as well.',
-      switchEl(!!p.video, 'Attach video files', () => cgSetPrefs({ video: !p.video })))));
+      switchEl(!!p.video, 'Attach video files', () => cgSetPrefs({ video: !p.video }))),
+    h('h3', { text: 'Recording', style: { marginTop: '10px' } }),
+    settingRow('Record the microphone too', `Your voice goes into the video with the screen.${mac ? ' macOS asks for the microphone the first time.' : ' Windows needs “Let desktop apps access your microphone” switched on (Settings → Privacy & security → Microphone).'} While it records, the microphone button beside the island silences it for a moment.`,
+      switchEl(!!S.config.settings.rec?.mic, 'Record the microphone', () => invoke('catgpt_rec_set', { mic: !S.config.settings.rec?.mic }).catch((e) => toast(String(e), { kind: 'warn' })))),
+    settingRow('Where the controls sit', 'While it records, the time and the buttons (microphone, pen to draw on the video, Stop) hang beside the island at the top, never over it. Split: the time on its left, the buttons on its right.',
+      h('div', { class: 'seg soft', role: 'group', 'aria-label': 'Where the recording controls sit' },
+        ...[['left', 'Left of it'], ['split', 'Split'], ['right', 'Right of it']].map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String((S.config.settings.rec?.spot || 'split') === v), text: l,
+          onclick: () => invoke('catgpt_rec_set', { spot: v }).catch((e) => toast(String(e), { kind: 'warn' })) }))))));
 
   // ---- the basket
   const items = info.items || [];
@@ -5372,7 +5558,7 @@ function renderCatGPT() {
       h('div', { class: 'cg-acts' },
         editable(it) ? h('button', { class: 'tbtn', type: 'button', title: 'Edit: draw on it, trim a video', 'aria-label': 'Edit', html: icon('edit'), onclick: () => invoke('editor_open', { id: it.id }).catch((e) => toast(String(e), { kind: 'warn' })) }) : null,
         it.kind === 'note' ? null : h('button', { class: 'tbtn', type: 'button', title: 'Open', 'aria-label': 'Open', html: icon('launch'), onclick: () => cgDo('catgpt_open_item', { id: it.id, reveal: false }) }),
-        it.kind === 'note' ? null : h('button', { class: 'tbtn', type: 'button', title: 'Show in its folder', 'aria-label': 'Show in its folder', html: icon('folder'), onclick: () => cgDo('catgpt_open_item', { id: it.id, reveal: true }) }),
+        it.kind === 'note' ? null : h('button', { class: 'tbtn', type: 'button', title: 'Show in Cat Finder', 'aria-label': 'Show in Cat Finder', html: icon('folder'), onclick: () => cgDo('catgpt_open_item', { id: it.id, reveal: true }) }),
         h('button', { class: 'tbtn', type: 'button', title: 'Remove', 'aria-label': 'Remove', html: icon('trash'), onclick: () => { CG.sel.delete(it.id); cgDo('catgpt_remove', { ids: [it.id] }); } }))));
   }
   const noteBox = h('textarea', { class: 'field', rows: '2', placeholder: 'Ask something with it (optional): “What’s wrong on this page?”', value: CG.ask, oninput: (e) => { CG.ask = e.target.value; } });
@@ -5654,6 +5840,12 @@ async function renderWarrior() {
         h('button', { class: 'btn small', type: 'button', html: `${icon('up')}<span>Post to the leaderboard</span>`, onclick: postCard })))));
   W.minis.push(new Mascot(holder, { size: 168, look: myLook(), name: cat(), keyboard: true }));
 
+  // ---- everywhere in Cat Key, one click away
+  const allSec = Object.fromEntries([...SECTIONS, ...SECTIONS_FOOT].map((sec) => [sec.id, sec]));
+  box.append(h('section', { class: 'wr-card go-grid-card' }, h('h3', { text: 'Go to' }),
+    h('div', { class: 'go-grid' }, ...SIDE_GROUPS.flatMap(([, ids]) => ids).map((id) => allSec[id]).filter(Boolean).map((sec) =>
+      h('button', { class: 'go-tile', type: 'button', onclick: () => setView(sec.pages[0][0]) }, h('span', { class: 'ic', html: icon(sec.ic) }), h('span', { text: sec.label }))))));
+
   // ---- the numbers
   const stat = (big, small, cls = '') => h('div', { class: `tstat ${cls}` }, h('b', { class: 'display', text: big }), h('span', { text: small }));
   box.append(h('div', { class: 'tdash wr-stats' },
@@ -5934,7 +6126,7 @@ async function copyCardPicture() {
   [`${data.xp.toLocaleString()} XP`, `${fmtTime(data.savedMin * 60000)} saved by shortcuts`, `${data.learned} shortcuts learned · ${data.streak}-day streak`].forEach((line, i) => g.fillText(line, 540, 380 + i * 48));
   g.fillStyle = '#FF6FAE';
   g.font = '800 24px Nunito, sans-serif';
-  g.fillText('github.com/MasterfullyClaw/CatKey', 540, 560);
+  g.fillText(`github.com/${REPO}`, 540, 560);
   try {
     const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);

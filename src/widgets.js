@@ -89,7 +89,7 @@ const shortDate = (d) => `${DAYS[d.getDay()].slice(0, 3)} ${d.getDate()} ${MONTH
 
 function clockW() {
   const d = new Date();
-  const style = S.settings?.clock || 'cat';
+  const style = S.settings?.clock || 'tail';
   if (style === 'cat') return catClock();
   if (style === 'eye') {
     return h('div', { class: 'clock mini eye' }, h('span', { class: 'meye', html: MINI_EYE }),

@@ -877,6 +877,13 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
                     if !WIN_HELD.swap(true, Ordering::SeqCst) || stale {
                         WIN_ALONE.store(true, Ordering::SeqCst);
                         WIN_ATE.store(false, Ordering::SeqCst);
+                        // Tap the unassigned key right away, while the Windows key is down:
+                        // from now on Windows never sees it as a key pressed on its own, so
+                        // its Start can't open even if the release below slips past us (a
+                        // slow moment, another program's hook). Combos like Win+E still work.
+                        if (WIN_START.load(Ordering::SeqCst) || WIN_NUMBERS.load(Ordering::SeqCst)) && !swallow {
+                            lone_win.push(Out::Dummy);
+                        }
                     }
                 } else {
                     WIN_HELD.store(false, Ordering::SeqCst);

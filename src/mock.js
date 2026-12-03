@@ -27,7 +27,7 @@ const TEMPLATES = [
 
 function mockStatus(params) {
   return {
-    version: '2.10.2', admin: false, powertoysRunning: params.get('pt') !== '0', firstRun: params.get('first') === '1', configReset: false,
+    version: '2.11.0', admin: false, powertoysRunning: params.get('pt') !== '0', firstRun: params.get('first') === '1', configReset: false,
     configDir: 'C:\\Users\\me\\AppData\\Roaming\\CatKey', problems: {}, engineRunning: params.get('engine') !== '0',
     startup: params.get('startup') || 'on',
     platform: params.get('mac') === '1' ? 'mac' : 'windows',
@@ -45,7 +45,7 @@ export function createMock() {
   let config = {
     version: 2,
     enabled: params.get('nap') !== '1',
-    rules: DEFAULT_RULES.concat(params.get('extras') === '1' ? [
+    rules: (params.get('fresh') === '1' ? [] : DEFAULT_RULES).concat(params.get('extras') === '1' ? [
       { id: 'x1', enabled: true, name: 'Address bar', trigger: 'LAlt+L', action: { type: 'keys', keys: 'LCtrl+L' }, scope: { mode: 'only', apps: ['chrome.exe'] } },
       { id: 'x2', enabled: false, name: 'Open Terminal', trigger: 'Ctrl+Alt+T', action: { type: 'launch', target: 'wt.exe', args: '' }, scope: { mode: 'all', apps: [] } },
       { id: 'x3', enabled: true, name: '', trigger: 'LAlt+M', action: { type: 'text', text: 'Thanks! I’ll get back to you today.' }, scope: { mode: 'all', apps: [] } },

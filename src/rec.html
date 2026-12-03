@@ -3,56 +3,147 @@
 <head>
 <meta charset="utf-8">
 <title>Recording</title>
-<link rel="stylesheet" href="styles.css">
 <style>
-html, body { background: transparent !important; overflow: hidden; margin: 0; }
-#rec { position: fixed; inset: 3px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 14px; border-radius: 26px; background: var(--s1); border: 1.5px solid var(--line);
-  box-shadow: 0 10px 26px -10px rgba(0,0,0,.6); font: 800 14px Nunito, 'Segoe UI', sans-serif; color: var(--tx); cursor: default; user-select: none; }
-.dot { width: 12px; height: 12px; border-radius: 6px; background: #FF4D5E; box-shadow: 0 0 0 4px rgba(255,77,94,.22); animation: blink 1.1s infinite; }
-@keyframes blink { 50% { opacity: .3; } }
-#t { font-variant-numeric: tabular-nums; min-width: 42px; }
-.sub { color: var(--mu); font-size: 12px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-button { height: 34px; padding: 0 14px; border-radius: 17px; border: 0; background: var(--ac); color: var(--aci); font: 900 13px Nunito, sans-serif; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
-button:active { transform: scale(.96); }
+@font-face { font-family: 'Geist'; src: url('assets/fonts/geist.woff2') format('woff2'); font-weight: 100 900; font-display: fallback; }
+@font-face { font-family: 'Geist Mono'; src: url('assets/fonts/geist-mono.woff2') format('woff2'); font-weight: 100 900; font-display: fallback; }
+/* The recording's controls: black pieces hanging from the top edge beside the island, like
+   the island itself. "split": the time on the island's left, the buttons on its right. */
+:root { --ac: #FF8CC6; --act: #FFC6E2; --acs: rgba(255,140,198,.16); --glow: rgba(255,140,198,.35);
+  --off: 124px; --top: 0px; --spring: cubic-bezier(.34,1.42,.64,1); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; cursor: default;
+  font: 600 12.5px/1 Geist, 'Segoe UI', system-ui, sans-serif; color: #F5F5F6; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+:focus { outline: none; }
+.piece { position: absolute; top: var(--top); height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; background: #000;
+  border-radius: 0 0 16px 16px; box-shadow: 0 10px 24px -12px rgba(0,0,0,.8); white-space: nowrap;
+  transition: left .5s var(--spring), right .5s var(--spring), opacity .25s, transform .45s var(--spring); }
+.piece.L { right: calc(50% + var(--off)); padding: 0 12px 0 10px; }
+.piece.R { left: calc(50% + var(--off)); }
+.piece:empty { display: none; }
+body.float .piece { border-radius: 16px; box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 10px 24px -10px rgba(0,0,0,.7); }
+/* the shoulders melt the piece into the top edge, like the notch */
+.sh { position: absolute; top: 0; width: 12px; height: 12px; pointer-events: none; }
+.sh svg { display: block; width: 100%; height: 100%; } .sh path { fill: #000; }
+.sh.l { left: -12px; } .sh.r { right: -12px; }
+body.float .sh { display: none; }
+/* a Mac: the window is just one side, so the piece sits at its inner edge */
+body.mac .piece.R { left: 12px; } body.mac .piece.L { right: 12px; left: auto; }
+.in { animation: drop .5s var(--spring) both; }
+@keyframes drop { from { transform: translateY(-34px); } }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: #FF4D5E; box-shadow: 0 0 0 3px rgba(255,77,94,.22); animation: blink 1.2s infinite; }
+@keyframes blink { 50% { opacity: .35; } }
+.t { font: 600 12.5px 'Geist Mono', monospace; font-variant-numeric: tabular-nums; min-width: 34px; }
+.b { width: 28px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; color: #C9C9CF; transition: background .15s, color .15s, transform .2s var(--spring); }
+.b:hover { background: #1c1c20; color: #fff; }
+.b:active { transform: scale(.9); }
+.b svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.b.on { color: var(--act); background: var(--acs); }
+.b.off { color: #6c6c74; }
+.b.off:hover { color: #C9C9CF; }
+.b:disabled { cursor: default; opacity: .4; }
+.stop { height: 24px; padding: 0 11px 0 9px; display: inline-flex; align-items: center; gap: 6px; border-radius: 12px; background: var(--ac); color: #000; font-weight: 700; transition: transform .2s var(--spring), filter .15s; }
+.stop:hover { filter: brightness(1.1); }
+.stop:active { transform: scale(.94); }
+.stop i { width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+.stop:disabled { opacity: .7; }
+.lvl { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.lvl i { width: 2.5px; height: 4px; border-radius: 2px; background: var(--ac); animation: lv .8s ease-in-out infinite; }
+.lvl i:nth-child(2) { animation-delay: -.25s; } .lvl i:nth-child(3) { animation-delay: -.5s; }
+.lvl.mute i { animation: none; opacity: .35; }
+@keyframes lv { 0%, 100% { height: 3px; } 50% { height: 12px; } }
 </style>
 </head>
 <body>
-<div id="rec" class="ck dark mochi" role="status">
-  <span class="dot" aria-hidden="true"></span><span id="t">0:00</span><span class="sub">Recording, very light</span>
-  <button id="stop" type="button" title="Stop and keep it in the basket">⏹ Stop</button>
-</div>
+<div class="piece L" id="L"></div>
+<div class="piece R" id="R"></div>
 <script type="module">
-import { applyVars } from './theme.js';
+import { autoShape } from './shape.js';
 const T = window.__TAURI__;
-const root = document.getElementById('rec');
-let started = Date.now(), timer = 0;
+const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__recMock?.(cmd, args) ?? null));
+const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : window.__recListen?.(ev, fn));
+const $ = (s) => document.querySelector(s);
+const SH = (side) => `<span class="sh ${side}" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="${side === 'l' ? 'M0 0H12V12A12 12 0 0 0 0 0Z' : 'M12 0H0V12A12 12 0 0 1 12 0Z'}"/></svg></span>`;
+const IC = {
+  mic: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  micOff: '<path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 4.7 2.5M5.5 11a6.5 6.5 0 0 0 10.2 5.3M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M4 4l16 16"/>',
+  pen: '<path d="M4 20l4-1 10.5-10.5a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3"/>',
+  hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V5.5a1.5 1.5 0 0 1 3 0V14c0 3.9-2.7 7-6.5 7-2.4 0-4-1.2-5.3-3.2L3.6 15a1.6 1.6 0 0 1 2.6-1.8L8 15"/>',
+};
+const svg = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+
+let S = { on: true, started: Date.now(), mic: false, muted: false, canMute: true, spot: 'split', island: 0, style: 'none', draw: 0 };
+let timer = 0, stopping = false, drawn = '';
+
 function dress() {
   let u = {};
-  try { u = JSON.parse(localStorage.getItem('catkey.ui.now') || 'null') || {}; } catch {}
-  root.className = `ck ${u.dark === false ? 'light' : 'dark'} ${u.skin || 'mochi'}`;
-  applyVars(root, u.vars);
+  try { u = JSON.parse(localStorage.getItem('catkey.ui.now') || 'null') || {}; } catch { /* default colours */ }
+  for (const k of ['--ac', '--act', '--acs', '--glow']) if (u.vars?.[k]) document.documentElement.style.setProperty(k, u.vars[k]);
 }
-function tick() {
-  const s = Math.max(0, Math.floor((Date.now() - started) / 1000));
-  document.getElementById('t').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const fmt = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function tick() { const t = $('.t'); if (t) t.textContent = fmt(Date.now() - S.started); }
+
+function place() {
+  // Beside the island with a little room (its shoulders and tail), or together in the middle.
+  const room = S.island > 0 ? S.island / 2 + (S.style === 'notch' ? 24 : 12) : 4;
+  document.documentElement.style.setProperty('--off', `${room}px`);
+  document.documentElement.style.setProperty('--top', S.style === 'island' ? '13px' : '0px');
+  document.body.classList.toggle('float', S.style === 'island');
 }
-function begin(at) {
-  started = at || Date.now();
+
+function render() {
+  const key = JSON.stringify([S.spot, S.mic, S.muted, S.canMute, S.draw, S.mac, stopping]);
+  place();
+  if (key === drawn) return;
+  const first = !drawn;
+  drawn = key;
+  const time = `<span class="dot" aria-hidden="true"></span><span class="t">${fmt(Date.now() - S.started)}</span>`;
+  const micTitle = !S.mic ? 'No microphone in this recording (switch it on in CatGPT’s settings or on the island, before you record)'
+    : !S.canMute ? 'The microphone is recording' : S.muted ? 'The microphone is off: press to let it in again' : 'The microphone is recording: press to silence it';
+  const mic = `<button class="b ${S.mic ? (S.muted ? 'off' : 'on') : 'off'}" id="mic" type="button" title="${micTitle}" aria-label="${micTitle}" ${S.mic && S.canMute ? '' : 'disabled'}>${svg(S.mic && !S.muted ? 'mic' : 'micOff')}</button>`;
+  const lvl = S.mic ? `<span class="lvl${S.muted ? ' mute' : ''}" aria-hidden="true"><i></i><i></i><i></i></span>` : '';
+  const penTitle = S.draw === 1 ? 'Drawing: press to keep the drawing and click your apps again' : S.draw === 2 ? 'Press to draw again' : 'Draw on the screen while it records';
+  const pen = `<button class="b ${S.draw ? 'on' : ''}" id="pen" type="button" title="${penTitle}" aria-label="${penTitle}">${svg(S.draw === 1 ? 'hand' : 'pen')}</button>`;
+  const stop = `<button class="stop" id="stop" type="button" title="Stop and keep it in the basket" ${stopping ? 'disabled' : ''}><i></i>${stopping ? 'Saving…' : 'Stop'}</button>`;
+  const all = `${time}${lvl}${mic}${pen}${stop}`;
+  const L = $('#L'), R = $('#R');
+  document.body.classList.toggle('mac', !!S.mac);
+  const spot = S.mac && S.spot === 'split' ? 'right' : S.spot;
+  const [l, r] = spot === 'left' ? [all, ''] : spot === 'right' ? ['', all] : [`${time}${lvl}`, `${mic}${pen}${stop}`];
+  L.innerHTML = l ? SH('l') + l + SH('r') : '';
+  R.innerHTML = r ? SH('l') + r + SH('r') : '';
+  if (first) for (const p of [L, R]) p.classList.add('in');
+  $('#mic')?.addEventListener('click', () => invoke('catgpt_rec_mute', { muted: !S.muted }).catch(() => {}));
+  $('#pen')?.addEventListener('click', () => invoke('catgpt_annotate').catch(() => {}));
+  $('#stop')?.addEventListener('click', () => {
+    stopping = true;
+    render();
+    invoke('catgpt_record', { on: false }).catch(() => {});
+  });
+  shape.now(900);
+}
+
+// Clipped to the pieces: everything else on the strip lets clicks through.
+const shape = autoShape([['.piece', 0], ['.piece .sh', 0, 'fine']]);
+
+function take(st) {
+  if (!st) return;
+  const restart = st.started && st.started !== S.started;
+  S = { ...S, ...st };
+  if (restart) { stopping = false; drawn = ''; }
   dress();
+  render();
   clearInterval(timer);
   timer = setInterval(tick, 500);
   tick();
-  const b = document.getElementById('stop');
-  b.disabled = false;
-  b.textContent = '⏹ Stop';
 }
-document.getElementById('stop').onclick = (e) => {
-  e.currentTarget.disabled = true;
-  e.currentTarget.textContent = 'Saving…';
-  T?.core.invoke('catgpt_record', { on: false }).catch(() => {});
-};
-if (T) T.event.listen('ck://rec', (e) => begin(e.payload));
-begin();
+
+listen('ck://rec', (e) => take(e.payload));
+listen('ck://island-body', (e) => { S.island = Number(e.payload) || 0; render(); shape.now(700); });
+listen('ck://settings', (e) => { const sp = e.payload?.rec?.spot; if (sp && sp !== S.spot) { S.spot = sp; render(); } });
+listen('ck://look', () => dress());
+invoke('catgpt_rec_state').then(take).catch(() => {});
+dress();
 </script>
 </body>
 </html>

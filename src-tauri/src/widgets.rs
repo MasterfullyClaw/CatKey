@@ -2,9 +2,10 @@
 //! works, the focus timer and a to-do list, sitting on the desktop like stickers.
 //!
 //! One see-through window over the main screen's desktop, clipped to the widgets, so the
-//! icons and everything around them still take clicks. It lives at the very back, under
-//! every app, and comes forward only while you look at the desktop (Show desktop) or type a
-//! to-do. Windows only.
+//! icons and everything around them still take clicks. It belongs to the desktop itself (the
+//! desktop window is its owner), so it always sits right on top of the desktop and under
+//! every app, whether it's locked or not, and it comes up with the desktop when you show the
+//! desktop. Only while you type a to-do does it take the keyboard. Windows only.
 
 use crate::shape::SeeThrough;
 use catkey_core::config::WidgetSettings;
@@ -70,6 +71,7 @@ pub fn set_settings(s: &WidgetSettings) {
             place(&w);
             #[cfg(windows)]
             {
+                own_by_desktop(&w);
                 crate::coach::show_quietly(&w);
                 to_back(&w);
             }
@@ -143,7 +145,7 @@ fn set_no_activate(w: &WebviewWindow, on: bool) {
     }
 }
 
-/// To the very back, under every app (where the desktop is).
+/// To the back, right over the desktop and under every app.
 #[cfg(windows)]
 fn to_back(w: &WebviewWindow) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
@@ -152,32 +154,57 @@ fn to_back(w: &WebviewWindow) {
     }
 }
 
-/// In front of the desktop itself (Show desktop brings the desktop over every window).
+/// The desktop window that holds the icons (Progman, or the WorkerW it moved them into).
 #[cfg(windows)]
-fn over_desktop(w: &WebviewWindow) {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};
-    if let Some(h) = hwnd_of(w) {
-        unsafe { SetWindowPos(h, HWND_TOP, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE) };
+unsafe fn desktop_window() -> windows_sys::Win32::Foundation::HWND {
+    use windows_sys::Win32::Foundation::{HWND, LPARAM};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, FindWindowExW, FindWindowW};
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain(std::iter::once(0)).collect()
     }
-}
-
-/// Is the desktop itself in front (Show desktop, or a click on the wallpaper)?
-#[cfg(windows)]
-fn desktop_in_front() -> bool {
-    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow};
-    unsafe {
-        let fg = GetForegroundWindow();
-        if fg.is_null() {
-            return true;
+    let progman = FindWindowW(wide("Progman").as_ptr(), std::ptr::null());
+    let defview = wide("SHELLDLL_DefView");
+    if !progman.is_null() && !FindWindowExW(progman, std::ptr::null_mut(), defview.as_ptr(), std::ptr::null()).is_null() {
+        return progman;
+    }
+    unsafe extern "system" fn holder(top: HWND, lp: LPARAM) -> windows_sys::core::BOOL {
+        let defview: Vec<u16> = "SHELLDLL_DefView".encode_utf16().chain(std::iter::once(0)).collect();
+        if !FindWindowExW(top, std::ptr::null_mut(), defview.as_ptr(), std::ptr::null()).is_null() {
+            *(lp as *mut HWND) = top;
+            return 0;
         }
-        let mut buf = [0u16; 64];
-        let n = GetClassNameW(fg, buf.as_mut_ptr(), buf.len() as i32);
-        let class = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
-        class == "Progman" || class == "WorkerW"
+        1
+    }
+    let mut found: HWND = std::ptr::null_mut();
+    EnumWindows(Some(holder), &mut found as *mut HWND as LPARAM);
+    if found.is_null() {
+        progman
+    } else {
+        found
     }
 }
 
-/// Keeps the widgets at the back, or just over the desktop while you look at it.
+/// Make the desktop the widgets' owner, so Windows keeps them right over it: under every app,
+/// and up with it when the desktop is shown. Again after Explorer restarts. Returns whether it
+/// changed.
+#[cfg(windows)]
+fn own_by_desktop(w: &WebviewWindow) -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindow, SetWindowLongPtrW, GWLP_HWNDPARENT, GW_OWNER};
+    let Some(h) = hwnd_of(w) else { return false };
+    unsafe {
+        let desk = desktop_window();
+        if desk.is_null() || GetWindow(h, GW_OWNER) == desk {
+            return false;
+        }
+        SetWindowLongPtrW(h, GWLP_HWNDPARENT, desk as isize);
+        crate::log("widgets: on the desktop (it owns them now)");
+        true
+    }
+}
+
+
+/// Keeps the widgets on the desktop: owned by it, and never above an app (locked or not).
+/// They're never brought to the front, so no app can end up under them.
 fn watch() {
     if WATCHING.swap(true, Ordering::SeqCst) {
         return;
@@ -185,29 +212,30 @@ fn watch() {
     std::thread::Builder::new()
         .name("catkey-widgets".into())
         .spawn(|| {
-            #[cfg_attr(not(windows), allow(unused_variables, unused_mut))]
-            let mut on_desk = false;
+            let mut missing = 0u32;
             loop {
-                std::thread::sleep(Duration::from_millis(600));
-                let s = settings();
-                if !s.on || TYPING.load(Ordering::SeqCst) {
-                    continue;
+            std::thread::sleep(Duration::from_millis(700));
+            let s = settings();
+            if !s.on || TYPING.load(Ordering::SeqCst) {
+                continue;
+            }
+            let Some(w) = app_handle().and_then(|a| a.get_webview_window("widgets")) else {
+                // Explorer restarting takes windows it owns with it: make them again.
+                missing += 1;
+                if missing == 4 && s.items.iter().any(|i| i.on) {
+                    crate::log("widgets: their window was gone; making it again");
+                    set_settings(&s);
                 }
-                let Some(w) = app_handle().and_then(|a| a.get_webview_window("widgets")) else { continue };
-                #[cfg(windows)]
-                {
-                    let desk = desktop_in_front();
-                    if desk != on_desk || !desk {
-                        if desk {
-                            over_desktop(&w);
-                        } else {
-                            to_back(&w);
-                        }
-                    }
-                    on_desk = desk;
-                }
-                #[cfg(not(windows))]
-                let _ = w;
+                continue;
+            };
+            missing = 0;
+            #[cfg(windows)]
+            {
+                own_by_desktop(&w);
+                to_back(&w);
+            }
+            #[cfg(not(windows))]
+            let _ = w;
             }
         })
         .ok();
@@ -250,7 +278,7 @@ pub fn widgets_typing(app: AppHandle, on: bool) {
         set_no_activate(&w, !on);
         if on {
             let _ = w.set_focus();
-        } else if !desktop_in_front() {
+        } else {
             to_back(&w);
         }
     }

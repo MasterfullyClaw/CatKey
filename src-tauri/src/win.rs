@@ -1536,6 +1536,8 @@ pub fn switch_windows() -> Vec<SwitchItem> {
                 front: h == front,
                 min,
                 can_close: true,
+                pinned: false,
+                closed: false,
             });
         }
     }
@@ -1633,4 +1635,152 @@ mod task_tests {
         assert_eq!(super::task_command_from_xml(xml).as_deref(), Some("C:\\Users\\me\\AppData\\Local\\Cat Key\\CatKey.exe"));
         assert_eq!(super::task_command_from_xml("<Task/>"), None);
     }
+}
+
+// ---------------------------------------------------------------- which app is which
+
+/// What tells one app from another, for the Cat Taskbar: its program's file name and the
+/// app id Windows groups its taskbar buttons by (AppUserModelID), when it has one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AppIdent {
+    pub exe: String,
+    pub aumid: String,
+}
+
+const PKEY_APPID: windows::Win32::Foundation::PROPERTYKEY = windows::Win32::Foundation::PROPERTYKEY {
+    fmtid: windows::core::GUID::from_u128(0x9F4C2855_9F79_4B39_A8D0_E1D42DE1D5F3),
+    pid: 5,
+};
+
+unsafe fn store_text(store: &windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore) -> String {
+    use windows::Win32::System::Com::StructuredStorage::PropVariantClear;
+    use windows::Win32::System::Variant::VT_LPWSTR;
+    let Ok(mut v) = store.GetValue(&PKEY_APPID) else { return String::new() };
+    let mut out = String::new();
+    {
+        let raw = &v.Anonymous.Anonymous;
+        if raw.vt == VT_LPWSTR {
+            let p = raw.Anonymous.pwszVal.0;
+            if !p.is_null() {
+                let mut n = 0usize;
+                while *p.add(n) != 0 && n < 512 {
+                    n += 1;
+                }
+                out = String::from_utf16_lossy(std::slice::from_raw_parts(p, n));
+            }
+        }
+    }
+    let _ = PropVariantClear(&mut v);
+    out
+}
+
+/// The app id a window says it belongs to ("" if it doesn't say).
+pub fn window_aumid(hwnd: usize) -> String {
+    use windows::Win32::Foundation::HWND as WHWND;
+    use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
+    ensure_com();
+    unsafe {
+        let store: windows::core::Result<IPropertyStore> = SHGetPropertyStoreForWindow(WHWND(hwnd as *mut c_void));
+        store.map(|s| store_text(&s)).unwrap_or_default()
+    }
+}
+
+/// What a pinned app is: a program, a shortcut (its target, and the app id it carries), or a
+/// Store app (shell:AppsFolder\id). Cached: shortcuts are read once.
+pub fn pin_ident(path: &str) -> AppIdent {
+    use std::collections::HashMap;
+    static CACHE: std::sync::Mutex<Option<HashMap<String, AppIdent>>> = std::sync::Mutex::new(None);
+    let key = path.to_lowercase();
+    if let Some(i) = CACHE.lock().ok().and_then(|c| c.as_ref().and_then(|m| m.get(&key).cloned())) {
+        return i;
+    }
+    let id = if let Some(rest) = path.strip_prefix("shell:AppsFolder\\").or_else(|| path.strip_prefix("shell:appsfolder\\")) {
+        AppIdent { exe: String::new(), aumid: rest.to_string() }
+    } else if key.ends_with(".lnk") {
+        shortcut_ident(Path::new(path)).unwrap_or_default()
+    } else {
+        AppIdent { exe: file_name_lower(path), aumid: String::new() }
+    };
+    if let Ok(mut c) = CACHE.lock() {
+        c.get_or_insert_with(HashMap::new).insert(key, id.clone());
+    }
+    id
+}
+
+/// A shortcut's program and app id. Squirrel apps (Claude, Discord, Slack…) point at
+/// Update.exe --processStart "Name.exe": then the program is Name.exe.
+pub fn shortcut_ident(lnk: &Path) -> Option<AppIdent> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::core::{Interface, PCWSTR};
+    use windows::Win32::System::Com::{CoCreateInstance, IPersistFile, CLSCTX_INPROC_SERVER, STGM_READ};
+    use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+    ensure_com();
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        let file = link.cast::<IPersistFile>().ok()?;
+        let w: Vec<u16> = lnk.as_os_str().encode_wide().chain(Some(0)).collect();
+        file.Load(PCWSTR(w.as_ptr()), STGM_READ).ok()?;
+        let mut target = [0u16; 1024];
+        let _ = link.GetPath(&mut target, null_mut(), 0);
+        let mut args = [0u16; 1024];
+        let _ = link.GetArguments(&mut args);
+        let target = from_wide(&target);
+        let args = from_wide(&args);
+        let mut exe = file_name_lower(&target);
+        if exe == "update.exe" {
+            let lower = args.to_lowercase();
+            if let Some(i) = lower.find("--processstart") {
+                let rest = args[i + "--processstart".len()..].trim().trim_start_matches('=').trim();
+                let name: String = if let Some(r) = rest.strip_prefix('"') { r.split('"').next().unwrap_or("").to_string() } else { rest.split_whitespace().next().unwrap_or("").to_string() };
+                if !name.is_empty() {
+                    exe = name.to_lowercase();
+                }
+            }
+        }
+        let aumid = link.cast::<IPropertyStore>().ok().map(|s| store_text(&s)).unwrap_or_default();
+        Some(AppIdent { exe, aumid })
+    }
+}
+
+/// Program files that start or host other apps: never enough on their own to say two are
+/// the same app.
+fn generic_exe(exe: &str) -> bool {
+    matches!(
+        exe,
+        "" | "update.exe" | "explorer.exe" | "applicationframehost.exe" | "cmd.exe" | "powershell.exe" | "pwsh.exe" | "javaw.exe" | "java.exe" | "python.exe" | "pythonw.exe"
+            | "rundll32.exe" | "msedgewebview2.exe" | "chrome_proxy.exe" | "msedge_proxy.exe" | "wscript.exe" | "mshta.exe"
+    )
+}
+
+/// Is this open window one of this pinned app's? `wpath` is the window's program's full path.
+pub fn pin_matches(pin_path: &str, pin_name: &str, wpath: &str, wapp: &str, waumid: &str) -> bool {
+    if !wpath.is_empty() && pin_path.eq_ignore_ascii_case(wpath) {
+        return true;
+    }
+    let id = pin_ident(pin_path);
+    if !id.aumid.is_empty() && !waumid.is_empty() && id.aumid.eq_ignore_ascii_case(waumid) {
+        return true;
+    }
+    // Store apps: the package's folder carries its name and publisher ("OpenAI.ChatGPT-Desktop"
+    // and "2p2nqsd0c76g0" for "OpenAI.ChatGPT-Desktop_2p2nqsd0c76g0!ChatGPT").
+    if !id.aumid.is_empty() {
+        let family = id.aumid.split('!').next().unwrap_or("").to_lowercase();
+        if let Some((name, publisher)) = family.rsplit_once('_') {
+            let w = wpath.to_lowercase();
+            if !name.is_empty() && !publisher.is_empty() && w.contains("\\windowsapps\\") && w.contains(&format!("\\{name}_")) && w.contains(&format!("__{publisher}\\")) {
+                return true;
+            }
+        }
+    }
+    let wexe = file_name_lower(wpath);
+    if !generic_exe(&id.exe) && id.exe == wexe {
+        return true;
+    }
+    // A pin we can't read anything from (an old Update.exe pin): go by the app's name.
+    if (id.exe.is_empty() || id.exe == "update.exe") && id.aumid.is_empty() {
+        let a = pin_name.trim().to_lowercase();
+        return !a.is_empty() && a == wapp.trim().to_lowercase();
+    }
+    false
 }

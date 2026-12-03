@@ -19,6 +19,30 @@ static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
 static NOW: Mutex<Option<WallpaperSettings>> = Mutex::new(None);
 static WATCHING: AtomicBool = AtomicBool::new(false);
 static PAUSED: AtomicBool = AtomicBool::new(false);
+/// What the wallpaper is doing, for its settings page: "off", "starting", "showing",
+/// "covered" (another app's wallpaper sits over ours) or "no-layer" (no desktop layer found).
+static STATUS: Mutex<(&'static str, String)> = Mutex::new(("off", String::new()));
+
+fn set_status(state: &'static str, by: String) {
+    if let Ok(mut s) = STATUS.lock() {
+        *s = (state, by);
+    }
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct WallStatus {
+    pub state: String,
+    /// The app whose wallpaper covers ours, when there is one ("Lively Wallpaper").
+    pub by: String,
+}
+
+/// How the wallpaper is doing, shown on its settings page.
+#[tauri::command]
+pub fn wallpaper_status() -> WallStatus {
+    let (state, by) = STATUS.lock().map(|s| (s.0.to_string(), s.1.clone())).unwrap_or_default();
+    WallStatus { state, by }
+}
 
 /// Files a wallpaper can be.
 const KINDS: [&str; 7] = ["mp4", "webm", "mov", "jpg", "jpeg", "png", "gif"];
@@ -62,6 +86,7 @@ pub fn set_settings(s: &WallpaperSettings) {
         let app2 = app.clone();
         std::thread::spawn(move || {
             if app2.get_webview_window("wallpaper").is_none() {
+                set_status("starting", String::new());
                 if let Some(w) = build(&app2) {
                     #[cfg(windows)]
                     unsafe {
@@ -69,11 +94,16 @@ pub fn set_settings(s: &WallpaperSettings) {
                     };
                     #[cfg(not(windows))]
                     let _ = w;
+                } else {
+                    set_status("no-layer", String::new());
                 }
             }
         });
+        // A new choice: try again even if another wallpaper app won before.
+        GAVE_UP.store(false, Ordering::SeqCst);
         watch();
     } else if before.map(|b| b.on).unwrap_or(false) {
+        set_status("off", String::new());
         if let Some(w) = app.get_webview_window("wallpaper") {
             let _ = w.destroy();
         }
@@ -111,18 +141,61 @@ fn build(app: &AppHandle) -> Option<WebviewWindow> {
     Some(w)
 }
 
-/// Pause while a window is maximized on the main screen or a game fills it.
+/// Set when another wallpaper app kept covering ours: stop fighting it until the
+/// wallpaper settings change.
+static GAVE_UP: AtomicBool = AtomicBool::new(false);
+
+/// Pause while a window is maximized on the main screen or a game fills it. And every couple
+/// of seconds, check that the wallpaper is still where it should be: inside the desktop, right
+/// under the icons, with nothing else over it. Explorer restarting, or another wallpaper app
+/// (Lively, Wallpaper Engine) putting its own window there, can move it or cover it; then it
+/// goes back, and if the other app keeps covering it, the settings page says which app.
 fn watch() {
     if WATCHING.swap(true, Ordering::SeqCst) {
         return;
     }
     std::thread::Builder::new()
         .name("catkey-wallpaper".into())
-        .spawn(|| loop {
+        .spawn(|| {
+            let mut tick = 0u32;
+            #[cfg(windows)]
+            let mut fixes: Vec<std::time::Instant> = Vec::new();
+            #[cfg(windows)]
+            let mut last_reason = String::new();
+            loop {
             std::thread::sleep(Duration::from_millis(1000));
+            tick = tick.wrapping_add(1);
             let s = settings();
             if !s.on {
                 continue;
+            }
+            #[cfg(windows)]
+            if tick % 2 == 0 && !GAVE_UP.load(Ordering::SeqCst) {
+                if let Some(w) = app_handle().and_then(|a| a.get_webview_window("wallpaper")) {
+                    match unsafe { win::check(&w) } {
+                        Ok(()) => {
+                            set_status("showing", String::new());
+                            last_reason.clear();
+                        }
+                        Err((reason, by)) => {
+                            if reason != last_reason {
+                                crate::log(&format!("wallpaper: {reason}; putting it back"));
+                                last_reason = reason;
+                            }
+                            let now = std::time::Instant::now();
+                            fixes.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
+                            fixes.push(now);
+                            if fixes.len() > 4 && !by.is_empty() {
+                                // It keeps coming back: say so instead of flickering with it.
+                                crate::log(&format!("wallpaper: {by} keeps covering it; leaving it until the wallpaper settings change"));
+                                set_status("covered", by);
+                                GAVE_UP.store(true, Ordering::SeqCst);
+                            } else {
+                                unsafe { win::attach(&w) };
+                            }
+                        }
+                    }
+                }
             }
             #[cfg(windows)]
             let covered = unsafe { crate::island::maximized_in_front() || crate::coach::full_screen_app() };
@@ -133,6 +206,7 @@ fn watch() {
                 if let Some(app) = app_handle() {
                     let _ = app.emit_to("wallpaper", "ck://wallpaper-pause", pause);
                 }
+            }
             }
         })
         .ok();
@@ -443,6 +517,70 @@ mod win {
         !progman.is_null() && raised_desktop(progman)
     }
 
+    /// The layer as it is now, without asking the desktop to make one (for the check).
+    unsafe fn layer_now() -> (HWND, Option<HWND>) {
+        let progman = FindWindowW(wide("Progman").as_ptr(), null());
+        if progman.is_null() {
+            return (std::ptr::null_mut(), None);
+        }
+        if raised_desktop(progman) {
+            let icons = FindWindowExW(progman, std::ptr::null_mut(), wide("SHELLDLL_DefView").as_ptr(), null());
+            return (progman, Some(icons));
+        }
+        let child = FindWindowExW(progman, std::ptr::null_mut(), wide("WorkerW").as_ptr(), null());
+        if !child.is_null() {
+            return (child, None);
+        }
+        let mut found: HWND = std::ptr::null_mut();
+        EnumWindows(Some(find_worker), &mut found as *mut HWND as LPARAM);
+        (found, None)
+    }
+
+    /// Which app a window belongs to, by name: "Lively Wallpaper", "Wallpaper Engine", or its exe.
+    unsafe fn owner_name(h: HWND) -> String {
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(h, &mut pid);
+        let exe = crate::win::process_path(pid).map(|p| crate::win::file_name_lower(&p)).unwrap_or_default();
+        if exe.contains("lively") || exe == "mpv.exe" {
+            "Lively Wallpaper".into()
+        } else if exe.starts_with("wallpaper32") || exe.starts_with("wallpaper64") || exe.starts_with("webwallpaper") {
+            "Wallpaper Engine".into()
+        } else if exe == "explorer.exe" {
+            String::new()
+        } else {
+            exe
+        }
+    }
+
+    unsafe fn class_of(h: HWND) -> String {
+        let mut buf = [0u16; 128];
+        let n = GetClassNameW(h, buf.as_mut_ptr(), buf.len() as i32);
+        String::from_utf16_lossy(&buf[..n.max(0) as usize])
+    }
+
+    /// Is the wallpaper where it should be? Err((what's wrong, the app covering it)).
+    pub unsafe fn check(w: &WebviewWindow) -> Result<(), (String, String)> {
+        let Ok(h) = w.hwnd() else { return Ok(()) };
+        let hwnd = h.0 as HWND;
+        let (layer, icons) = layer_now();
+        if layer.is_null() {
+            return Err(("there's no desktop layer".into(), String::new()));
+        }
+        if GetParent(hwnd) != layer {
+            return Err(("it isn't in the desktop layer any more".into(), String::new()));
+        }
+        if IsWindowVisible(hwnd) == 0 {
+            return Err(("it was hidden".into(), String::new()));
+        }
+        // On the new desktop only the icons go over it; on the old one, nothing does.
+        let above = GetWindow(hwnd, GW_HWNDPREV);
+        if !above.is_null() && Some(above) != icons && IsWindowVisible(above) != 0 {
+            let by = owner_name(above);
+            return Err((format!("a {} window{} covers it", class_of(above), if by.is_empty() { String::new() } else { format!(" from {by}") }), by));
+        }
+        Ok(())
+    }
+
     /// Put the wallpaper window into that layer, over the main screen.
     pub unsafe fn attach(w: &WebviewWindow) {
         let Ok(h) = w.hwnd() else { return };
@@ -450,6 +588,7 @@ mod win {
         let (layer, raised) = wallpaper_layer();
         if layer.is_null() {
             crate::log("wallpaper: no wallpaper layer found");
+            super::set_status("no-layer", String::new());
             return;
         }
         let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
@@ -481,11 +620,23 @@ mod win {
             }
         }
         ShowWindow(hwnd, SW_SHOWNA);
+        super::set_status("showing", String::new());
+        // What else lives in the layer (another wallpaper app shows up here).
+        let mut others = Vec::new();
+        let mut c = GetWindow(layer, GW_CHILD);
+        while !c.is_null() && others.len() < 8 {
+            if c != hwnd {
+                let by = owner_name(c);
+                others.push(format!("{}{}", class_of(c), if by.is_empty() { String::new() } else { format!(" ({by})") }));
+            }
+            c = GetWindow(c, GW_HWNDNEXT);
+        }
         crate::log(&format!(
-            "wallpaper: in the desktop layer{}, {mw}x{mh} at {},{}",
+            "wallpaper: in the desktop layer{}, {mw}x{mh} at {},{}; also there: {}",
             if raised.is_some() { " (the new desktop: inside Progman, under the icons)" } else { "" },
             -vx,
-            -vy
+            -vy,
+            if others.is_empty() { "nothing".to_string() } else { others.join(", ") }
         ));
     }
 
