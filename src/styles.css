@@ -1119,6 +1119,10 @@ select.field { padding: 0 10px; }
 @media (max-width: 860px) { .soon-card { grid-template-columns: 1fr; } }
 .soon-art { border-radius: 16px; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--ac) 14%, var(--s2)), var(--s2) 70%); padding: 8px; }
 .soon-art svg { display: block; width: 100%; height: auto; }
+/* A concept render; hover and it shows the thing in use. */
+.soon-art.soon-photo { position: relative; padding: 0; aspect-ratio: 16 / 9; overflow: hidden; background: #000 var(--img) center / cover no-repeat; }
+.soon-art.soon-photo::after { content: ''; position: absolute; inset: 0; background: #000 var(--img2) center / cover no-repeat; opacity: 0; transition: opacity .6s ease; }
+.soon-card:hover .soon-art.soon-photo::after { opacity: 1; }
 .soon-txt { display: flex; flex-direction: column; gap: 6px; }
 .soon-kick { color: var(--act); font-weight: 900; font-size: 11.5px; letter-spacing: .6px; text-transform: uppercase; }
 .soon-txt h3 { margin: 0; font-size: 22px; }

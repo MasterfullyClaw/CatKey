@@ -3434,35 +3434,7 @@ function renderAbout() {
 
 // ------------------------------------------------------------------ Coming soon: the gadgets
 
-/** Concept drawings: a Bluetooth pad of keys with a screen in each, and a cat for your desk. */
-const SOON_KEYS = `<svg viewBox="0 0 360 210" role="img" aria-label="Concept: a pad of six keys, each with a tiny screen">
-  <defs><linearGradient id="sk-cap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3A3046"/><stop offset="1" stop-color="#241D2E"/></linearGradient></defs>
-  <rect x="28" y="22" width="304" height="170" rx="26" fill="#17121F" stroke="#3B3149" stroke-width="2"/>
-  <circle cx="306" cy="42" r="5" fill="#7FE0C2"><animate attributeName="opacity" values="1;.35;1" dur="2.4s" repeatCount="indefinite"/></circle>
-  ${[[52, 50, '✂', 'Split'], [146, 50, '⤺', 'Undo'], [240, 50, '★', 'Mark'], [52, 116, '⧉', 'Copy'], [146, 116, 'CAT', ''], [240, 116, '▶', 'Play']].map(([x, y, g, t], i) => `
-  <g transform="translate(${x} ${y})">
-    <rect width="72" height="58" rx="13" fill="#0E0A14"/>
-    <rect y="-4" width="72" height="56" rx="13" fill="url(#sk-cap)" stroke="${g === 'CAT' ? 'var(--ac)' : '#4A3E5A'}" stroke-width="${g === 'CAT' ? 2.5 : 1.5}"/>
-    <rect x="9" y="4" width="54" height="34" rx="7" fill="#0B0910"/>
-    ${g === 'CAT'
-      ? '<g transform="translate(36 21)"><path d="M-13 -6 -10 -15 -4 -9ZM13 -6 10 -15 4 -9Z" fill="#FFB8D2"/><circle r="11" fill="#FFF7F0"/><circle cx="-4" cy="-1" r="2.2" fill="#2E1E47"/><circle cx="4" cy="-1" r="2.2" fill="#2E1E47"/><path d="M-2 4Q0 6 2 4" stroke="#6B4A5E" stroke-width="1.3" fill="none"/></g>'
-      : `<text x="36" y="22" text-anchor="middle" font-size="15" fill="#FFC6E2" font-family="Nunito, sans-serif" font-weight="800">${g}</text><text x="36" y="34" text-anchor="middle" font-size="8.5" fill="#B7AAC8" font-family="Nunito, sans-serif" font-weight="800">${t}</text>`}
-    ${i === 0 ? '<rect x="9" y="4" width="54" height="34" rx="7" fill="none" stroke="var(--ac)" stroke-width="2"><animate attributeName="opacity" values="0;1;0" dur="1.8s" repeatCount="indefinite"/></rect>' : ''}
-  </g>`).join('')}
-</svg>`;
-const SOON_RING = `<svg viewBox="0 0 360 210" role="img" aria-label="Concept: a ring with a little cat tail; touching the tail's tip opens the app switcher">
-  <defs><linearGradient id="sr-metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F2F2F5"/><stop offset=".5" stop-color="#A9A9B3"/><stop offset="1" stop-color="#E4E4EA"/></linearGradient></defs>
-  <ellipse cx="170" cy="190" rx="70" ry="8" fill="rgba(0,0,0,.3)"/>
-  <g><animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur="4.5s" repeatCount="indefinite"/>
-    <ellipse cx="160" cy="112" rx="58" ry="58" fill="none" stroke="url(#sr-metal)" stroke-width="14"/>
-    <ellipse cx="160" cy="112" rx="58" ry="58" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2" stroke-dasharray="40 300"/>
-    <path d="M208 74C232 52 262 50 272 70C282 90 262 104 248 96" fill="none" stroke="#2A2235" stroke-width="13" stroke-linecap="round"/>
-    <path d="M208 74C232 52 262 50 272 70C282 90 262 104 248 96" fill="none" stroke="#4A3E5A" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 9"/>
-    <circle cx="248" cy="96" r="9" fill="var(--ac)"><animate attributeName="r" values="9;10.5;9" dur="2.2s" repeatCount="indefinite"/></circle>
-    <circle cx="248" cy="96" r="9" fill="none" stroke="var(--ac)" stroke-width="2"><animate attributeName="r" values="9;22" dur="2.2s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.2s" repeatCount="indefinite"/></circle>
-  </g>
-  <g transform="translate(292 150)"><rect x="-38" y="-16" width="76" height="32" rx="10" fill="#17121F" stroke="#3B3149"/><text y="5" text-anchor="middle" font-size="12" fill="#FFC6E2" font-family="Nunito, sans-serif" font-weight="800">tap · then A</text></g>
-</svg>`;
+/** Concept drawing: a cat for your desk (the ring and the paw pad have renders in assets/). */
 const SOON_DESK = `<svg viewBox="0 0 360 210" role="img" aria-label="Concept: a little cat for your desk with a round screen for a face">
   <ellipse cx="180" cy="192" rx="92" ry="9" fill="rgba(0,0,0,.28)"/>
   <path d="M118 74 104 26Q103 16 113 20L150 44Z" fill="#2A2235" stroke="#4A3E5A" stroke-width="2"/>
@@ -3487,8 +3459,11 @@ function renderSoon() {
   const box = $('#soon-page');
   if (!box) return;
   box.textContent = '';
+  // A render (with a second one, in use, on hover) or a drawing.
   const card = (art, kicker, title, text, points) => h('section', { class: 'soon-card' },
-    h('div', { class: 'soon-art', html: art }),
+    Array.isArray(art)
+      ? h('div', { class: 'soon-art soon-photo', role: 'img', 'aria-label': `Concept render: ${title}`, style: `--img: url(assets/${art[0]}); --img2: url(assets/${art[1]})` })
+      : h('div', { class: 'soon-art', html: art }),
     h('div', { class: 'soon-txt' },
       h('span', { class: 'soon-kick', text: kicker }),
       h('h3', { class: 'display', text: title }),
@@ -3498,10 +3473,10 @@ function renderSoon() {
     h('div', { class: 'soon-hero' },
       h('h2', { class: 'display', text: 'Coming soon' }),
       h('p', { class: 'hint', text: `Cat Key is growing past the screen. These are the gadgets on the drawing board: they know your shortcuts, and they wear ${cat()}.` })),
-    card(SOON_RING, 'Concept · Wearable', 'The cat-tail ring',
+    card(['soon-ring.webp', 'soon-ring-hand.webp'], 'Concept · Wearable', 'The cat-tail ring',
       'A ring with a tiny cat tail curled round your finger. Touch the tip of the tail with your thumb and it’s as if the pointer rested on the switcher’s paw: your apps pop out, and any key takes you to one.',
       ['No reaching for the mouse to switch apps', 'Your own switcher keys work with it: tap, then A', 'For Windows and Mac, like Cat Key']),
-    card(SOON_KEYS, 'Concept · Desk', 'The paw pad',
+    card(['soon-pad.webp', 'soon-pad-desk.webp'], 'Concept · Desk', 'The paw pad',
       'A small key pad for your desk with a tiny screen in each key. Every key shows the app it opens (its icon, live), and follows the keys you give apps in the switcher.',
       ['Your apps one press away, with their icons on the keys', 'Changes the moment you give an app a new key', 'One key is your cat: tap it to purr or pause']),
     card(SOON_DESK, 'Concept · Bluetooth', 'Cat Desk Companion',

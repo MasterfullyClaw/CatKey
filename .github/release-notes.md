@@ -1,7 +1,16 @@
-## Cat Key 2.13.3: Cat Finder in columns, your own key for any app, and real drags
+## Cat Key 2.13.4: one click to update, and macOS's questions in front
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- **Updating takes one click.** The window now says how it's going (downloading, unpacking, opening the new version), and another click while it works just waits instead of failing and asking you to click again.
+- Mac: **macOS's permission questions come to the front**, also the one Cat Key asks when it opens after an update (or a recording's Screen Recording question), instead of hiding behind Cat Key's window. System Settings only opens when no question came up.
+- Mac: if an update can't put the new version in place, the Cat Key that opens tells you why (App Management), instead of nothing happening.
+
+**New**
+- **Coming soon** now has concept renders of the cat-tail ring and the paw pad (hover one to see it in use), in the app and on the website.
+
+### Also in 2.13.3
 **New**
 - **Cat Finder: columns**, like the Finder's. Click a folder and it opens in the next column; ← and → walk them; the review pane beside it shows what you picked (Alt+P hides it).
 - **Cat Finder: go to any path** with **⇧⌘G** (Mac) or **Ctrl+Shift+G** (Windows). Paste a path, or start typing one and the names come up (Tab finishes one); type part of a name and it finds the file under your home folder.
