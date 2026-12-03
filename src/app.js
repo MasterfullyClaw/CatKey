@@ -3080,24 +3080,29 @@ function widgetsSection() {
 
 // ---- Live wallpaper (Windows): our paintings (one follows your cat), or your own videos and pictures
 // Our paintings, for the wallpaper (assets/art). The meme cats each have their own.
+// Each cat's own painting, in the order the cats line up (Mochi, the warriors, the meme cats,
+// the house cats), then the four big ones with the whole crew at the end.
+const WALL_CAT_SUB = {
+  sonbol: 'In his helmet, under an orange moon.',
+  khalid: 'In his wrap, over a misty valley.',
+  khidir: 'With his shield, at a glowing gate.',
+  yaqub: 'In the desert, under a full moon.',
+  ismail: 'In his red cape, among the blossoms.',
+  usman: 'Reading old scrolls by lamplight.',
+  jasmine: 'In a field of white flowers.',
+  mochi: 'Typing on a glowing pink keyboard.',
+  teary: 'Thumbs up, in the rain.',
+  wawa: 'Singing under a UFO.',
+};
 const WALL_ART = [
+  ...CAT_GROUPS.flatMap(([g]) => CATS.filter((c) => catGroup(c) === g && WALL_CAT_SUB[c.id]).map((c) => [c.id, '', WALL_CAT_SUB[c.id]])),
   ['moon', 'Rooftop moon', 'A caped cat on a roof, the city and the rain below.'],
   ['crew', 'The crew', 'The meme cats in their capes, over a neon city.'],
   ['squad', 'Super squad', 'Flying over the city, one on a keyboard.'],
   ['memes', 'Meme parade', 'The meme cats on stage, confetti flying.'],
-  ['sonbol', '', 'In his helmet, under an orange moon.'],
-  ['khalid', '', 'In his wrap, over a misty valley.'],
-  ['khidir', '', 'With his shield, at a glowing gate.'],
-  ['yaqub', '', 'In the desert, under a full moon.'],
-  ['ismail', '', 'In his red cape, among the blossoms.'],
-  ['usman', '', 'Reading old scrolls by lamplight.'],
-  ['jasmine', '', 'In a field of white flowers.'],
-  ['mochi', '', 'Typing on a glowing pink keyboard.'],
-  ['teary', '', 'Thumbs up, in the rain.'],
-  ['wawa', '', 'Singing under a UFO.'],
 ];
 const artTitle = (id) => WALL_ART.find(([k]) => k === id)?.[1] || (() => { const c = CATS.find((k) => k.id === id); return c ? catTitle(c) : id; })();
-const catArtId = () => (WALL_ART.slice(4).some(([k]) => k === myCat().id) ? myCat().id : 'crew');
+const catArtId = () => (WALL_CAT_SUB[myCat().id] ? myCat().id : 'crew');
 const WALL = { files: null, busy: '' };
 // The 3D scenes are gone (they kept the graphics card busy): a wallpaper that was one follows your cat now.
 const wallNow = () => { const w = { on: false, source: 'art:cat', quality: 'auto', pauseCovered: true, pauseFocus: false, rain: true, life: true, grain: true, ...(S.config.settings.wallpaper || {}) }; if (/^scene:/.test(w.source)) w.source = 'art:cat'; return w; };

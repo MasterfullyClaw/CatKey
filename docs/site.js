@@ -548,13 +548,14 @@ addEventListener('pointermove', (e) => {
 
 // ------------------------------------------------------------------ the wallpapers: yours, or one of ours
 
-const WALL_CATS = ['sonbol', 'khalid', 'khidir', 'yaqub', 'ismail', 'usman', 'jasmine', 'mochi', 'teary', 'wawa'];
+// Each cat's own painting first, in the order the cats line up above, then the four big
+// ones with the whole crew at the end.
 const WALLS = [
+  ...cats.filter((c) => CAT_ART.has(c.id)).map((c) => ({ id: c.id, name: c.full || c.name, src: `art/cats/${c.id}.webp`, rain: c.id === 'teary' })),
   { id: 'moon', name: 'Rooftop moon', src: 'art/moon.webp', depth: 'art/depth/moon.jpg', rain: true },
   { id: 'crew', name: 'The crew', src: 'art/crew.webp' },
   { id: 'squad', name: 'Super squad', src: 'art/squad.webp' },
   { id: 'memes', name: 'Meme parade', src: 'art/memes.webp' },
-  ...WALL_CATS.map((id) => { const c = CATS.find((k) => k.id === id); return { id, name: c ? c.full || c.name : id, src: `art/cats/${id}.webp`, rain: id === 'teary' }; }),
 ];
 const wallScreen = $('#wall-screen');
 const wallImg = $('#wall-img'), wallVid = $('#wall-vid'), wallTrack = $('#wall-track');
@@ -625,7 +626,7 @@ wallTrack.addEventListener('wheel', (e) => {
 $('#wall-prev').onclick = () => wallTrack.scrollBy({ left: -wallTrack.clientWidth * 0.8, behavior: 'smooth' });
 $('#wall-next').onclick = () => wallTrack.scrollBy({ left: wallTrack.clientWidth * 0.8, behavior: 'smooth' });
 // start once the section is close, so the page opens light
-new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); showWall('moon'); } }, { rootMargin: '600px' }).observe(wallScreen);
+new IntersectionObserver((es, o) => { if (es[0].isIntersecting) { o.disconnect(); const c = cats[current]; showWall(CAT_ART.has(c?.id) ? c.id : WALLS[0].id); } }, { rootMargin: '600px' }).observe(wallScreen);
 
 (function rain() {
   const c = $('#rain');

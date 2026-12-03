@@ -1,7 +1,21 @@
-## Cat Key 2.13.6: Mac settings open again
+## Cat Key 2.14.0: the CatGPT app
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **The CatGPT app**, in its own window (like Cat Finder), on Windows and Mac. Open it from the CatGPT page, right-click CatGPT on the Cat Dock, or give it keys of its own.
+  - **Terminals, made for reading.** Your own shell (zsh on a Mac, PowerShell on Windows, or the one you pick), with your tools, your PATH and your history. Soft colours that stay readable, Geist Mono or your system's font, the size, line spacing and cursor you like, four looks (Cat, Midnight, Ember, Paper). Links open with a click; drop files on it to type their paths.
+  - **A sidebar of terminals**, grouped by folder, each with what it's doing (working, waiting, ended). Rename one with a double-click; restart or close it from the bar or a right-click. They keep running while the window is shut, and everything they printed is still there when it comes back.
+  - **Claude Code and Codex in one click**, each in its own terminal, with a sign when they're working.
+  - **What you made**: every screenshot, drawing, recording, note and file, in one place. Pick the ones to send (or none, and send just your words) to a new Claude, ChatGPT or Gemini chat, or the one that's open.
+  - **Chats & AI apps**: the AI apps open right now (click to go to one), a new chat, the one that's open and your recent chats for each, and the agents running in your terminals.
+  - Keys: **⌘T** a new terminal, **⌘W** closes it, **⌘K** clears it, **⌘1…9** and **⌘[ ⌘]** move between them (on Windows **Ctrl+Shift+T / W / K**, **Ctrl+Tab**; **Ctrl+C** copies when something is picked, **Ctrl+V** pastes).
+  - **Cat Finder: Open a terminal here** (right-click a folder, a file or the empty space).
+- **CatGPT on the island: you choose what goes.** Click the things you want to send (what you just made is picked for you); **All** or **None**; type and send, or send without typing. Nothing picked sends just a screenshot, as before. An eye on each one opens it to look at.
+- **Clear** tidies the island's strip only: everything stays in the CatGPT app.
+- The wallpapers on the website start with each cat's own painting, in the order the cats line up, with the big superhero paintings at the end (the same order in the app).
+
+### Also in 2.13.6
 **Fixed**
 - Mac: **the settings pages open again** (App Switcher, Cat Island, Widgets and the rest). One row on the Cat Dock page (the keys that open Cat Start) tripped, and that stopped every settings page from opening. If a page ever trips again, it says so instead of leaving you stuck.
 
