@@ -97,9 +97,12 @@ fn place(w: &WebviewWindow) {
     let Some(m) = w.primary_monitor().ok().flatten() else { return };
     let k = m.scale_factor();
     let (mx, my, mw, mh) = (m.position().x as f64, m.position().y as f64, m.size().width as f64, m.size().height as f64);
-    let (ww, hh) = (W * k, H * k);
     let s = crate::appdock::settings();
-    let gap = (s.replace.then_some(62.0).unwrap_or(84.0)) * k;
+    // The Mac's Cat Dock is a dock (taller than the taskbar) wherever it is.
+    let tall_dock = cfg!(target_os = "macos") || !s.replace;
+    let gap = (if tall_dock { 84.0 } else { 62.0 }) * k;
+    // A small screen: shorter, so it never covers the bar it opens from.
+    let (ww, hh) = (W * k, (H * k).min(mh - gap - 36.0 * k).max(420.0 * k));
     let (x, y) = match s.edge.as_str() {
         "left" => (mx + gap, my + mh - hh - 12.0 * k),
         "right" => (mx + mw - ww - gap, my + mh - hh - 12.0 * k),

@@ -264,7 +264,7 @@ const tabsEl = $('#isl-tabs');
 const paneEl = $('#isl-pane');
 const chipsEl = $('#isl-chips');
 const capEl = $('#isl-cap');
-const RESTCAP = 'A notch that hangs from the top of your screen, with its paws over the edge. Point at it and it opens.';
+const RESTCAP = 'A notch that hangs from the top of your screen, with its paws over the edge (on a Mac, it sits right in your notch). Point at it and it opens.';
 tabsEl.innerHTML = [...CARDS.map(([k, n]) => `<button type="button" data-k="${k}" aria-label="${n}">${ico(k)}<span>${n}</span></button>`), `<button type="button" aria-label="The web">${ico('web')}</button>`, `<button type="button" aria-label="Shelf">${ico('shelf')}</button>`].join('');
 chipsEl.innerHTML = CARDS.map(([k, n]) => `<button type="button" data-k="${k}">${n}</button>`).join('');
 const S = { tab: 'ai', open: false, hold: 0, step: 0 };

@@ -62,18 +62,30 @@ jobs:
           let b = CGDisplayBounds(CGMainDisplayID())
           print("\(Int(b.width)) \(Int(b.height))")
           EOF
-          read W H < <(swift size.swift)
+          cat > wins.swift <<'EOF'
+          import CoreGraphics
+          let list = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]]) ?? []
+          for w in list where (w[kCGWindowOwnerName as String] as? String ?? "").lowercased().contains("cat key") {
+            print("\(w[kCGWindowNumber as String] ?? 0) layer=\(w[kCGWindowLayer as String] ?? 0) onscreen=\(w[kCGWindowIsOnscreen as String] ?? false) bounds=\(w[kCGWindowBounds as String] ?? "")")
+          }
+          EOF
+          swiftc -O size.swift -o size && swiftc -O move.swift -o move && swiftc -O wins.swift -o wins || true
+          read W H < <(./size)
           echo "screen: ${W}x${H}"
-          swift move.swift $((W / 2)) $((H - 30)) || true
+          ./move $((W / 2)) $((H - 30)) || true
           sleep 2
           screencapture -x pics/2-pointing-at-dock.png || true
-          swift move.swift $((W / 2)) 8 || true
+          ./move $((W / 2)) 8 || true
           sleep 2
           screencapture -x pics/3-pointing-at-island.png || true
-          swift move.swift $((W / 2)) $((H / 2)) || true
-          sleep 9
+          ./move $((W / 2)) $((H / 2)) || true
+          ./wins > pics/windows.txt 2>&1 || true
+          sleep 12
           screencapture -x pics/4-widgets-and-wallpaper.png || true
-          sleep 8
+          ./wins > pics/windows-later.txt 2>&1 || true
+          # Each of Cat Key's windows on its own (the wallpaper under everything, say).
+          while read id rest; do screencapture -x -o -l "$id" "pics/w-$id.png" 2>/dev/null || true; done < <(grep "onscreen=1" pics/windows-later.txt)
+          sleep 10
           screencapture -x pics/5-cat-start.png || true
           defaults read com.apple.dock autohide > pics/dock-during.txt 2>&1 || true
           defaults read com.apple.dock autohide-delay >> pics/dock-during.txt 2>&1 || true
