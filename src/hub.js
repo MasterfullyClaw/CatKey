@@ -46,6 +46,11 @@ const I = {
   copy: svg('<rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>'),
   open: svg('<path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>'),
   file: svg('<path d="M7 3.5h6.5L18 8v11a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M13 3.5V8h5"/>'),
+  camera: svg('<path d="M4 8.5a2 2 0 0 1 2-2h2l1.5-2h5l1.5 2h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/>'),
+  rec: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/>'),
+  stop: svg('<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/>'),
+  pen: svg('<path d="M4 20l4.2-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.2 16 4 20z"/><path d="M13.8 7.4l2.8 2.8"/>'),
+  note: svg('<path d="M6 3.5h9l4 4v12a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M9 11h6M9 14.5h6M9 8h3"/>'),
   refresh: svg('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v3.5H16"/>'),
 };
 const MOD = MAC ? '⌘' : 'Ctrl+Shift+';
@@ -340,10 +345,20 @@ function renderTitle() {
   } else if (VIEW === 'captures') {
     t.append(h('b', { text: 'What you made' }), h('small', { text: `${CAP.items.length} things` }));
     const all = CAP.items.length && CAP.items.every((i) => CAP.pick.has(i.id));
-    tools.append(tb(all ? 'None' : 'All', I.check, () => { CAP.pick = all ? new Set() : new Set(CAP.items.map((i) => i.id)); renderCaptures(); }),
-      tb('Add files', I.plus, () => invoke('catgpt_pick_files').then(loadCaptures).catch((e) => toast(String(e)))),
-      tb('Folder', I.folder, () => invoke('catgpt_open_folder').catch(() => {})),
-      CAP.pick.size ? tb(`Delete ${CAP.pick.size}`, I.trash, delPicked, 'warn') : null);
+    const area = areaOn();
+    tools.append(
+      tb('Screenshot', I.camera, () => capture('catgpt_shot', { area }), '', area ? 'A screenshot of the area you drag around' : 'A screenshot of the whole screen'),
+      tb(CAP.recording ? 'Stop' : 'Record', CAP.recording ? I.stop : I.rec, () => capture('catgpt_record', { on: !CAP.recording, area }), CAP.recording ? 'warn' : '', area ? 'A light video of the area you drag around' : 'A light video of the screen'),
+      h('button', { class: `tb chk${area ? ' on' : ''}`, type: 'button', role: 'checkbox', 'aria-checked': String(area), title: 'Area: screenshots and recordings take just the part of the screen you drag around',
+        onclick: () => { try { localStorage.setItem('catkey.catgpt.area', area ? '0' : '1'); } catch { /* fine */ } renderTitle(); } },
+      h('span', { class: 'box', html: area ? I.check : '' }), h('span', { text: 'Area' })),
+      tb('Note', I.note, (e) => peek(null, e.currentTarget), '', 'Words of your own: a note that goes with what you send'),
+      tb('Files', I.plus, () => invoke('catgpt_pick_files').then(loadCaptures).catch((e) => toast(String(e))), '', 'Add files'),
+      h('span', { class: 'tsep' }),
+      tb(all ? 'None' : 'All', I.check, () => { CAP.pick = all ? new Set() : new Set(CAP.items.map((i) => i.id)); renderCaptures(); }),
+      CAP.pick.size ? tb(`Copy ${CAP.pick.size}`, I.copy, copyPicked, '', 'Copy the picked ones, to paste anywhere: pictures and files as files, notes as words') : null,
+      CAP.pick.size ? tb(`Delete ${CAP.pick.size}`, I.trash, delPicked, 'warn') : null,
+      tb('Folder', I.folder, () => invoke('catgpt_open_folder').catch(() => {})));
   } else {
     t.append(h('b', { text: 'Chats & AI apps' }));
     tools.append(tb('Refresh', I.refresh, loadChats));
@@ -406,6 +421,7 @@ async function loadCaptures() {
   if (!info) return;
   CAP.items = (info.items || []).slice();
   CAP.apps = info.apps || [];
+  CAP.recording = !!info.recording;
   for (const id of [...CAP.pick]) if (!CAP.items.some((i) => i.id === id)) CAP.pick.delete(id);
   $('#n-captures').textContent = CAP.items.length ? String(CAP.items.length) : '';
   if (VIEW === 'captures') renderCaptures();
@@ -437,11 +453,17 @@ function renderCaptures() {
         if (u) pic.style.backgroundImage = `url("${u}")`;
         else invoke('catgpt_image', { id: it.id, frame: it.kind === 'rec' ? 0 : null }).then((x) => { if (x) { CAP.thumbs.set(it.id, x); pic.style.backgroundImage = `url("${x}")`; } }).catch(() => {});
       }
-      grid.append(h('div', { class: `cap${on ? ' on' : ''}`, role: 'checkbox', 'aria-checked': String(on), tabindex: '0',
-        onclick: () => { if (on) CAP.pick.delete(it.id); else CAP.pick.add(it.id); renderCaptures(); },
-        ondblclick: () => invoke('catgpt_open_item', { id: it.id, reveal: false }).catch((e) => toast(String(e))) },
-        pic, h('span', { class: 'ck', html: I.check }), h('span', { class: 'tag', text: KIND[it.kind] || it.kind }),
-        it.kind !== 'note' ? h('button', { class: 'look', type: 'button', title: 'Look at it', html: I.eye, onclick: (e) => { e.stopPropagation(); invoke('catgpt_open_item', { id: it.id, reveal: false }).catch((err) => toast(String(err))); } }) : null,
+      const note = it.kind === 'note';
+      const editable = isPic || it.kind === 'rec' || /\.(mp4|webm|mov)$/i.test(it.name);
+      const toggle = () => { if (CAP.pick.has(it.id)) CAP.pick.delete(it.id); else CAP.pick.add(it.id); renderCaptures(); };
+      grid.append(h('div', { class: `cap${on ? ' on' : ''}${note ? ' is-note' : ''}`, role: note ? 'button' : 'checkbox', 'aria-checked': note ? null : String(on), tabindex: '0',
+        title: note ? 'Click to read and edit it · the circle picks it' : null,
+        onclick: (e) => (note ? peek(it, e.currentTarget) : toggle()),
+        ondblclick: () => (note ? null : invoke('catgpt_open_item', { id: it.id, reveal: false }).catch((e) => toast(String(e)))) },
+        pic, h('span', { class: 'ck', html: I.check, onclick: note ? (e) => { e.stopPropagation(); toggle(); } : null }), h('span', { class: 'tag', text: KIND[it.kind] || it.kind }),
+        !note ? h('span', { class: 'tbtns' },
+          editable ? h('button', { class: 'look', type: 'button', title: 'Edit: draw and write on it' + (it.kind === 'rec' || !isPic ? ', trim it' : ''), html: I.pen, onclick: (e) => { e.stopPropagation(); invoke('editor_open', { id: it.id }).catch((err) => toast(String(err))); } }) : null,
+          h('button', { class: 'look', type: 'button', title: 'Look at it', html: I.eye, onclick: (e) => { e.stopPropagation(); invoke('catgpt_open_item', { id: it.id, reveal: false }).catch((err) => toast(String(err))); } })) : null,
         h('div', { class: 'meta' }, h('b', { text: it.kind === 'note' ? (it.text || '').split('\n')[0] : it.name }), h('small', { text: `${ago(it.added)}${it.sent ? ' · sent' : ''}${it.secs ? ` · ${Math.round(it.secs)} s` : ''}` }))));
     }
     wrap.append(grid);
@@ -449,7 +471,7 @@ function renderCaptures() {
   // Ask, with what you picked.
   const p = cgPrefs();
   const known = CAP.apps.length ? CAP.apps : [{ id: 'claude', installed: true }, { id: 'chatgpt', installed: true }, { id: 'gemini', installed: true }];
-  const choices = known.filter((a) => (a.installed || webFor(p, a.id)) && p.use?.[a.id] !== false);
+  const choices = known.filter((a) => p.use?.[a.id] !== false);
   const def = choices.find((a) => a.id === (P.ai || p.app)) || choices[0] || { id: 'claude' };
   const ask = h('textarea', { id: 'ask', rows: '1', placeholder: CAP.pick.size ? 'Ask about them (or leave it blank)…' : `Ask ${AI[def.id] || def.id} anything…`,
     oninput: () => { ask.style.height = 'auto'; ask.style.height = `${Math.min(160, ask.scrollHeight)}px`; },
@@ -460,7 +482,7 @@ function renderCaptures() {
     h('button', { class: 'more', type: 'button', title: 'Another AI, or a chat that’s going', html: I.chev, onclick: (e) => {
       const r = e.currentTarget.getBoundingClientRect();
       menuAt(r.right - 240, r.top - 10, [
-        { head: 'A new chat in' }, ...choices.map((a) => [AI[a.id] || a.id, null, () => { P.ai = a.id; saveP(); sendNow(a.id); }, a.id === def.id ? 'default' : '']),
+        { head: 'A new chat in' }, ...choices.map((a) => [AI[a.id] || a.id, null, () => { P.ai = a.id; saveP(); sendNow(a.id); }, !ready(a.id) ? 'connect it' : a.id === def.id ? 'default' : '']),
         ...(def.id !== 'gemini' ? [{ head: `In ${AI[def.id]}` }, ['The chat that’s open', null, () => sendNow(def.id, 'open')]] : []),
       ], true);
     } }));
@@ -468,10 +490,19 @@ function renderCaptures() {
     h('div', { class: 'hint', text: `${CAP.pick.size ? `${CAP.pick.size} picked go with it` : 'Nothing picked: just your words'} · Enter sends, Shift+Enter for a new line${p.now ? '' : ` · it waits in ${AI[def.id] || 'the chat'} for you to press Enter`}` })));
   box.append(wrap);
 }
+const AI_GET = { claude: 'https://claude.ai/download', chatgpt: 'https://openai.com/chatgpt/download/' };
+const AI_WEB = { claude: 'claude.ai', chatgpt: 'chatgpt.com', gemini: 'gemini.google.com' };
+/** It can be reached: its app is on this computer, or it opens on the web. */
+function ready(app) {
+  if (webFor(cgPrefs(), app)) return true;
+  if (!CAP.apps.length) return true;
+  return !!CAP.apps.find((a) => a.id === app)?.installed;
+}
 async function sendNow(app, dest = 'new') {
   const p = cgPrefs();
   const text = $('#ask')?.value.trim() || '';
   if (!text && !CAP.pick.size) { toast('Pick something, or type a question.'); return; }
+  if (!ready(app)) { connectBox(app, 'missing', () => sendNow(app, dest)); return; }
   toast(`Sending to ${AI[app] || app}…`);
   try {
     const msg = await invoke('catgpt_send', { req: { app, dest, ids: [...CAP.pick], exact: true, noShot: true, text, now: !!p.now, video: !!p.video, web: webFor(p, app) } });
@@ -479,7 +510,79 @@ async function sendNow(app, dest = 'new') {
     CAP.pick.clear();
     if ($('#ask')) $('#ask').value = '';
     loadCaptures();
+  } catch (e) {
+    const m = String(e);
+    if (/didn.t (come to the front|open)|nothing was pasted|sign/i.test(m)) connectBox(app, 'signin', () => sendNow(app, dest));
+    else toast(m);
+  }
+}
+/** "Connect it first": its app isn't here, or it didn't take the message (not signed in). */
+function connectBox(app, why, again) {
+  document.querySelector('.connect')?.remove();
+  const name = AI[app] || app;
+  const missing = why === 'missing';
+  const close = () => box.remove();
+  const b = (label, fn, strong) => h('button', { class: `tb${strong ? ' strong' : ''}`, type: 'button', text: label, onclick: () => { close(); fn(); } });
+  const box = h('div', { class: 'connect', role: 'dialog' },
+    h('div', { class: 'cin' },
+      h('b', { text: missing ? `Connect ${name} first` : `Is ${name} signed in?` }),
+      h('p', { text: missing
+        ? `${name}’s app isn’t on this computer${app === 'gemini' ? '' : ', and it isn’t set to open on the web'}. Get the app and sign in, or use ${AI_WEB[app]} in your browser (signed in there).`
+        : `${name} didn’t take the message. Open it, sign in, and send again.` }),
+      h('div', { class: 'cbs' },
+        missing && AI_GET[app] ? b(`Get the ${name} app`, () => invoke('open_link', { url: AI_GET[app] }).catch(() => {}), true) : null,
+        missing ? b(`Use ${AI_WEB[app]}`, () => {
+          const q = cgPrefs(); q.open = { ...(q.open || {}), [app]: 'web' };
+          try { localStorage.setItem('catkey.catgpt', JSON.stringify(q)); } catch { /* fine */ }
+          again();
+        }, !AI_GET[app]) : b(`Open ${name} to sign in`, () => invoke('hub_open_chat', { app, dest: 'new', web: webFor(cgPrefs(), app) }).catch(() => {}), true),
+        !missing ? b('Send again', again) : null,
+        b('Not now', () => {}))));
+  box.addEventListener('click', (e) => { if (e.target === box) close(); });
+  document.body.append(box);
+}
+const areaOn = () => { try { return localStorage.getItem('catkey.catgpt.area') === '1'; } catch { return false; } };
+async function capture(cmd, args) {
+  try {
+    await invoke(cmd, args);
+    if (cmd === 'catgpt_record') CAP.recording = !!args.on;
   } catch (e) { toast(String(e)); }
+  loadCaptures(); renderTitle();
+}
+async function copyPicked() {
+  try { toast(await invoke('catgpt_copy', { ids: [...CAP.pick] })); } catch (e) { toast(String(e)); }
+}
+// The peek editor: a note opens to read and edit, and goes away (keeping what you wrote) when
+// the pointer leaves it. The first line is its headline.
+let PEEK = null;
+function peek(it, anchor) {
+  peekClose(true);
+  const r = anchor.getBoundingClientRect();
+  const st = { id: it?.id || null, text: it?.text || '' };
+  const ta = h('textarea', { spellcheck: 'true', placeholder: 'A headline on the first line…\nthen whatever you want to say.', onkeydown: (e) => { if (e.key === 'Escape') peekClose(); } });
+  ta.value = st.text;
+  const head = h('b', { text: ta.value.split('\n')[0] || (it ? 'Note' : 'New note') });
+  ta.addEventListener('input', () => { st.text = ta.value; head.textContent = ta.value.split('\n')[0] || 'New note'; });
+  let t = 0;
+  const box = h('div', { class: 'peek', onpointerenter: () => clearTimeout(t), onpointerleave: () => { t = setTimeout(() => peekClose(), 420); } },
+    h('div', { class: 'pk-top' }, head, h('small', { text: it ? 'Saved as you go' : 'Saved when you leave it' }), h('button', { class: 'tb', type: 'button', text: 'Done', onclick: () => peekClose() })), ta);
+  document.body.append(box);
+  const w = 380, hgt = 260;
+  box.style.left = `${Math.max(10, Math.min(innerWidth - w - 10, r.left + r.width / 2 - w / 2))}px`;
+  box.style.top = `${r.bottom + 8 + hgt > innerHeight ? Math.max(10, r.top - hgt - 8) : r.bottom + 8}px`;
+  anchor.addEventListener('pointerleave', () => { t = setTimeout(() => { if (!box.matches(':hover')) peekClose(); }, 420); }, { once: true });
+  PEEK = { box, st };
+  setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 30);
+}
+function peekClose(quiet) {
+  if (!PEEK) return;
+  const { box, st } = PEEK;
+  PEEK = null;
+  box.remove();
+  const done = () => { if (!quiet) loadCaptures(); };
+  if (st.id) invoke('catgpt_note_set', { id: st.id, text: st.text }).then(done).catch(done);
+  else if (st.text.trim()) invoke('catgpt_note', { text: st.text }).then((n) => { if (n?.id) CAP.pick.add(n.id); done(); }).catch(done);
+  else done();
 }
 async function delPicked() {
   const ids = [...CAP.pick];

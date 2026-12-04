@@ -540,6 +540,34 @@ pub fn clipboard_write_files(paths: &[String], _cut: bool) -> bool {
     })
 }
 
+/// Files and words on the pasteboard together (either may be empty).
+pub fn clipboard_write_mixed(paths: &[String], text: &str) -> bool {
+    use objc2::runtime::ProtocolObject;
+    use objc2_app_kit::{NSPasteboardItem, NSPasteboardWriting};
+    use objc2_foundation::NSArray;
+    if paths.is_empty() {
+        return clipboard_write_text(text);
+    }
+    autoreleasepool(|_| {
+        let mut items: Vec<Retained<ProtocolObject<dyn NSPasteboardWriting>>> = Vec::new();
+        for (k, p) in paths.iter().enumerate() {
+            let Some(url) = NSURL::fileURLWithPath(&ns(p)).absoluteString() else { continue };
+            let item = NSPasteboardItem::new();
+            item.setString_forType(&url, &ns("public.file-url"));
+            if k == 0 && !text.is_empty() {
+                unsafe { item.setString_forType(&ns(text), NSPasteboardTypeString) };
+            }
+            items.push(ProtocolObject::from_retained(item));
+        }
+        if items.is_empty() {
+            return clipboard_write_text(text);
+        }
+        let pb = NSPasteboard::generalPasteboard();
+        pb.clearContents();
+        pb.writeObjects(&NSArray::from_retained_slice(&items))
+    })
+}
+
 #[link(name = "CoreGraphics", kind = "framework")]
 extern "C" {
     fn CGEventSourceButtonState(state: i32, button: u32) -> bool;

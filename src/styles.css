@@ -1661,3 +1661,6 @@ body, .ck { font-family: var(--sans); }
 .perm-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin: 0 0 12px; border-radius: 14px; background: color-mix(in srgb, #FF5A6E 12%, var(--s2)); border: 1px solid color-mix(in srgb, #FF5A6E 45%, transparent); }
 .perm-banner .txt { flex: 1; font-weight: 600; }
 @media (max-width: 720px) { .perm-row { grid-template-columns: 14px 1fr; } .perm-row .perm-state, .perm-row .row { grid-column: 2; } }
+.cg-area { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; font-size: 12.5px; font-weight: 600; color: var(--mu); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.cg-area input { accent-color: var(--ac); margin: 0; }
+.cg-area:has(input:checked) { color: var(--act, var(--ac)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 55%, transparent); }

@@ -1283,6 +1283,44 @@ pub fn clipboard_write_files(paths: &[String], cut: bool) -> bool {
     }
 }
 
+/// Files and words on the clipboard together (either may be empty): paste in a folder for
+/// the files, in a text box for the words.
+pub fn clipboard_write_mixed(paths: &[String], text: &str) -> bool {
+    use windows_sys::Win32::System::DataExchange::{CloseClipboard, EmptyClipboard, RegisterClipboardFormatW};
+    unsafe {
+        if !open_clipboard() {
+            return false;
+        }
+        EmptyClipboard();
+        let mut ok = true;
+        if !paths.is_empty() {
+            let mut bytes: Vec<u8> = Vec::new();
+            bytes.extend(20u32.to_le_bytes());
+            bytes.extend([0u8; 8]);
+            bytes.extend(0u32.to_le_bytes());
+            bytes.extend(1u32.to_le_bytes());
+            for p in paths {
+                for c in p.encode_utf16().chain(Some(0)) {
+                    bytes.extend(c.to_le_bytes());
+                }
+            }
+            bytes.extend([0u8, 0u8]);
+            ok &= put_clipboard(15, &bytes);
+            let effect = RegisterClipboardFormatW(wide("Preferred DropEffect").as_ptr());
+            if effect != 0 {
+                put_clipboard(effect, &1u32.to_le_bytes());
+            }
+        }
+        if !text.is_empty() {
+            let w: Vec<u16> = text.encode_utf16().chain(Some(0)).collect();
+            let bytes: Vec<u8> = w.iter().flat_map(|c| c.to_le_bytes()).collect();
+            ok &= put_clipboard(13, &bytes);
+        }
+        CloseClipboard();
+        ok
+    }
+}
+
 /// Files on the clipboard (copied here or in Explorer), and whether they were cut.
 pub fn clipboard_files() -> Option<(Vec<String>, bool)> {
     use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, RegisterClipboardFormatW};

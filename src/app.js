@@ -5,7 +5,7 @@ import * as K from './keys.js';
 import { Mascot, SKINS, CATS, GEAR, RANKS, rankFor, gearById, catGroup, CAT_GROUPS } from './mascot.js';
 import { applyVars, lookVars, HOUSE_ACCENT, SURFACES } from './theme.js';
 import { sounds, setSoundsEnabled, setSoundParts, setSoundVolume, soundOn, PART_DEFAULTS, trainSounds, clickSound } from './sound.js';
-import { AUTHOR, SUPPORT_WAYS, SOCIALS } from './author.js';
+import { AUTHOR, SUPPORT_WAYS, SOCIALS, APP_SOCIALS } from './author.js';
 
 const backend = window.__TAURI__
   ? { invoke: window.__TAURI__.core.invoke, listen: window.__TAURI__.event.listen }
@@ -644,11 +644,16 @@ function supPop() {
     ...SUPPORT_WAYS.map((w) => h('button', { class: 'sup-way', type: 'button', role: 'menuitem', onclick: (e) => { e.stopPropagation(); supHide(true); invoke('open_link', { url: w.url }).catch((err) => toast(String(err), { kind: 'warn' })); } },
       h('span', { class: 'ic', html: icon(w.icon) }), h('span', { class: 'txt' }, h('b', { text: w.title }), h('span', { text: w.sub })))),
     h('span', { class: 'hint sup-follow', text: `Follow ${AUTHOR.name}:` }),
-    h('div', { class: 'sup-socials' }, ...SOCIALS.map((x) => h('button', { class: 'sup-soc', type: 'button', role: 'menuitem', title: `${x.title} · ${x.sub}`, 'aria-label': `${x.title}, ${x.sub}`,
-      onclick: (e) => { e.stopPropagation(); supHide(true); invoke('open_link', { url: x.url }).catch((err) => toast(String(err), { kind: 'warn' })); } },
-    h('span', { class: 'mk', text: x.mark }), h('span', { class: 'nm', text: x.title })))));
+    socialTiles(SOCIALS),
+    h('span', { class: 'hint sup-follow', text: APP_SOCIALS.length ? 'Follow Cat Key:' : 'Cat Key’s own pages: on the way' }),
+    APP_SOCIALS.length ? socialTiles(APP_SOCIALS) : null);
   layer().append(SUP.pop);
   return SUP.pop;
+}
+function socialTiles(list) {
+  return h('div', { class: 'sup-socials' }, ...list.map((x) => h('button', { class: 'sup-soc', type: 'button', role: 'menuitem', title: `${x.title} · ${x.sub}`, 'aria-label': `${x.title}, ${x.sub}`,
+    onclick: (e) => { e.stopPropagation(); supHide(true); invoke('open_link', { url: x.url }).catch((err) => toast(String(err), { kind: 'warn' })); } },
+  h('span', { class: 'mk', text: x.mark }), h('span', { class: 'nm', text: x.title }))));
 }
 function supShow(anchor, where) {
   clearTimeout(SUP.t);
@@ -3449,7 +3454,10 @@ function renderSupport() {
       h('div', { class: 'about-links' },
         ...SOCIALS.map((x) => link(x.icon, x.title, x.sub, x.url)),
         link('globe', 'Website', ME.site.replace('https://', '').replace(/\/$/, ''), ME.site),
-        link('star', 'Star Cat Key on GitHub', 'It helps other people find it', `https://github.com/${REPO}`))));
+        link('star', 'Star Cat Key on GitHub', 'It helps other people find it', `https://github.com/${REPO}`))),
+    h('section', { class: 'about-block' }, h('h3', { text: 'Cat Key’s own pages' }),
+      APP_SOCIALS.length ? h('div', { class: 'about-links' }, ...APP_SOCIALS.map((x) => link(x.icon, x.title, x.sub, x.url)))
+        : h('p', { class: 'hint about-soon', text: 'Cat Key’s own social pages (and a Discord server) are on the way. They’ll show up right here, under Masterfully’s.' })));
   ABOUT_CAT = new Mascot(holder, { size: 104, look: myLook() });
 }
 
@@ -5890,14 +5898,17 @@ function renderCatGPT() {
   // ---- what it is, and the tools
   const holder = h('span', { class: 'cp-cat' });
   const tool = (em, label, fn, title) => h('button', { class: 'btn small', type: 'button', title: title || label, onclick: fn }, h('span', { class: 'em', text: em }), h('span', { text: label }));
+  const cgArea = () => { try { return localStorage.getItem('catkey.catgpt.area') === '1'; } catch { return false; } };
   box.append(h('div', { class: 'cp-hero cg-hero' }, holder,
     h('div', { class: 'txt' },
       h('h2', { class: 'display', text: 'CatGPT' }),
       h('p', { class: 'hint', text: `Show Claude or ChatGPT what’s on your screen, fast. It lives on the Cat Island: press your CatGPT keys (or rest the pointer on the island) and its CatGPT card opens. Screenshots, drawings on the screen, very light recordings, notes and files wait in the basket; send them to a new chat, the one that’s open or a recent one, left as a draft so you can still pick the model. The CatGPT app keeps all of it in its own window, with your terminals (Claude Code and Codex too) and your AI chats.` }),
       h('div', { class: 'row cg-tools' },
-        tool('📸', 'Screenshot', () => cgDo('catgpt_shot', {}, 'Screenshot in the basket.')),
+        tool('📸', cgArea() ? 'Screenshot an area' : 'Screenshot', () => cgDo('catgpt_shot', { area: cgArea() }, 'Screenshot in the basket.')),
         tool('✏️', 'Draw on the screen', () => cgDo('catgpt_draw', { blank: false })),
-        tool(info.recording ? '⏹️' : '🎥', info.recording ? 'Stop recording' : 'Record', () => cgDo('catgpt_record', { on: !info.recording }, info.recording ? '' : 'Recording. Press your CatGPT keys or Stop to finish.')),
+        tool(info.recording ? '⏹️' : '🎥', info.recording ? 'Stop recording' : cgArea() ? 'Record an area' : 'Record', () => cgDo('catgpt_record', { on: !info.recording, area: cgArea() }, info.recording ? '' : 'Recording. Press your CatGPT keys or Stop to finish.')),
+        h('label', { class: 'cg-area', title: 'Screenshots and recordings take just the part of the screen you drag around (the island and the CatGPT app share this)' },
+          h('input', { type: 'checkbox', checked: cgArea(), onchange: (e) => { try { localStorage.setItem('catkey.catgpt.area', e.target.checked ? '1' : '0'); } catch { /* fine */ } renderCatGPT(); } }), h('span', { text: 'Area' })),
         tool('📎', 'Add files', () => cgDo('catgpt_pick_files'))),
       h('div', { class: 'row cg-tools' },
         h('button', { class: 'btn small strong', type: 'button', title: 'Its own window: everything you made, your terminals (Claude Code and Codex too) and your AI chats', onclick: () => invoke('hub_open', { view: 'captures' }).catch((e) => toast(String(e), { kind: 'err' })) }, h('span', { class: 'em', text: '🐱' }), h('span', { text: 'Open the CatGPT app' })),

@@ -130,14 +130,31 @@ fn size_of_image(p: &Path) -> Option<(u32, u32)> {
 
 /// A picture of the screen under the pointer, as a small JPEG. Returns (width, height).
 pub fn screenshot(out: &Path, max_w: u32, quality: u8) -> Result<(u32, u32), String> {
+    screenshot_area(out, max_w, quality, None)
+}
+
+/// Which part of the screen screencapture takes: the display under the pointer, or a rect
+/// (x, y, w, h in points on the whole desktop).
+fn where_args(area: Option<(i32, i32, i32, i32)>) -> Vec<String> {
+    match area {
+        Some((x, y, w, h)) => vec!["-R".into(), format!("{x},{y},{},{}", w.max(2), h.max(2))],
+        None => vec!["-D".into(), display_number().to_string()],
+    }
+}
+
+/// The screen under the pointer, or just an area of it, as a small JPEG.
+pub fn screenshot_area(out: &Path, max_w: u32, quality: u8, area: Option<(i32, i32, i32, i32)>) -> Result<(u32, u32), String> {
     if !can_record() {
         ask_for_screen();
         return Err(NEEDS_PERMISSION.into());
     }
     let tmp = out.with_extension("full.jpg");
-    let d = display_number().to_string();
     let t = tmp.to_string_lossy().to_string();
-    run("/usr/sbin/screencapture", &["-x", "-C", "-t", "jpg", "-D", &d, &t])?;
+    let w = where_args(area);
+    let mut args: Vec<&str> = vec!["-x", "-C", "-t", "jpg"];
+    args.extend(w.iter().map(|s| s.as_str()));
+    args.push(&t);
+    run("/usr/sbin/screencapture", &args)?;
     let r = shrink(&tmp, out, max_w, quality);
     let _ = std::fs::remove_file(&tmp);
     r
@@ -182,16 +199,17 @@ pub struct RecDone {
 
 /// Start recording the screen under the pointer. macOS's screencapture records it; when it
 /// stops, avconvert makes it small. Stills for the AI are taken every 3 seconds.
-pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool) -> Result<Recording, String> {
+pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool, area: Option<(i32, i32, i32, i32)>) -> Result<Recording, String> {
     if !can_record() {
         ask_for_screen();
         return Err(NEEDS_PERMISSION.into());
     }
     let raw = out.with_extension("raw.mov");
-    let d = display_number().to_string();
+    let wh = where_args(area);
     let secs = max_secs.to_string();
     let spawn = |mic: bool| {
-        let mut args: Vec<&str> = vec!["-v", "-x", "-k", "-V", secs.as_str(), "-D", d.as_str()];
+        let mut args: Vec<&str> = vec!["-v", "-x", "-k", "-V", secs.as_str()];
+        args.extend(wh.iter().map(|s| s.as_str()));
         if mic {
             args.push("-g");
         }
@@ -214,7 +232,7 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
         }
     }
     let stop_stills = Arc::new(AtomicBool::new(false));
-    let (stop2, dir, num) = (stop_stills.clone(), frames_dir.to_path_buf(), d.clone());
+    let (stop2, dir, num) = (stop_stills.clone(), frames_dir.to_path_buf(), wh.clone());
     let stills = std::thread::spawn(move || {
         let mut out = Vec::new();
         let start = Instant::now();
@@ -224,7 +242,10 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
                 let full = dir.join(format!("still{:02}.jpg", out.len() + 1));
                 let p = dir.join(format!("frame{:02}.jpg", out.len() + 1));
                 let f = full.to_string_lossy().to_string();
-                if run("/usr/sbin/screencapture", &["-x", "-C", "-t", "jpg", "-D", &num, &f]).is_ok() && shrink(&full, &p, 1600, 72).is_ok() {
+                let mut a: Vec<&str> = vec!["-x", "-C", "-t", "jpg"];
+                a.extend(num.iter().map(|s| s.as_str()));
+                a.push(&f);
+                if run("/usr/sbin/screencapture", &a).is_ok() && shrink(&full, &p, 1600, 72).is_ok() {
                     out.push(p.to_string_lossy().to_string());
                 }
                 let _ = std::fs::remove_file(&full);

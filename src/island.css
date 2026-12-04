@@ -490,3 +490,46 @@ html.calm .isl .note-ic, html.calm .isl .r-mid, html.calm .isl .body::after { an
 .ai-mi b { font-size: 12.5px; font-weight: 650; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ai-mi span { flex: none; font-size: 11px; color: var(--mu); }
 .ai-mi.on span { color: var(--act); }
+
+/* CatGPT: notes in the holder, edit/look buttons, Copy, Area, the peek editor, connect-it */
+.ai-tbs { position: absolute; right: 3px; top: 3px; display: flex; gap: 2px; }
+.ai-tbs .ai-eye { position: static; }
+.ai-th:hover .ai-tbs .ai-eye { opacity: 1; }
+.ai-th.note { width: 84px; opacity: .8; place-items: end start; padding: 5px 6px 4px 24px; box-sizing: border-box; background: color-mix(in srgb, var(--ac) 10%, var(--s1)); }
+.ai-th.note.on { opacity: 1; }
+.ai-th.note .ai-ck { cursor: pointer; }
+.ai-tx { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 10.5px; line-height: 1.25; font-weight: 650; color: var(--tx); text-align: left; word-break: break-word; }
+.ai-addtx { width: 42px; opacity: .85; color: var(--act, var(--ac)); background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ac) 55%, transparent); border: 0; font-family: inherit; font-weight: 700; font-size: 13px; }
+.ai-addtx i { position: absolute; right: 4px; top: 2px; font-style: normal; font-size: 12px; }
+.ai-addtx:hover { opacity: 1; background: var(--acs); }
+.ai-sb:disabled { opacity: .4; cursor: default; background: none; }
+.ai-area .ai-box { width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px currentColor; display: grid; place-items: center; }
+.ai-area .ai-box svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.ai-area.on .ai-box { background: var(--ac); box-shadow: none; }
+.ai-area.on .ai-box svg { stroke: var(--aci, #000); }
+.ai-area + .ai-mic { margin-left: 0; }
+.ai-area { margin-right: 6px; }
+.aip { position: relative; }
+.ai-peek { position: absolute; left: 0; right: 0; top: 0; bottom: 44px; z-index: 6; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 16px;
+  background: color-mix(in srgb, var(--s1) 94%, #000); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 45%, transparent), 0 18px 36px -14px rgba(0,0,0,.8); animation: ghostin .16s var(--spring, ease) both; }
+.ai-pk-top { display: flex; align-items: center; gap: 10px; }
+.ai-pk-h { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--tx); }
+.ai-pk-top > span { font-size: 10.5px; color: var(--mu); white-space: nowrap; }
+.ai-pk-t { flex: 1; min-height: 0; resize: none; border: 0; outline: 0; border-radius: 10px; padding: 8px 10px; background: rgba(255,255,255,.04); color: var(--tx); font-family: inherit; font-size: 12.5px; line-height: 1.45; }
+.ai-pk-t::first-line { font-weight: 700; }
+.ai-connect { position: absolute; left: 0; right: 0; bottom: 44px; z-index: 6; display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px;
+  background: color-mix(in srgb, var(--s1) 94%, #000); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 45%, transparent), 0 18px 36px -14px rgba(0,0,0,.8); animation: ghostin .16s var(--spring, ease) both; }
+.ai-connect b { font-size: 13.5px; }
+.ai-connect > span { font-size: 11.5px; line-height: 1.4; color: var(--mu); }
+.ai-cbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.ai-cb { height: 26px; padding: 0 12px; border-radius: 13px; font-size: 11.5px; font-weight: 650; color: var(--tx); background: var(--s2); }
+.ai-cb.strong { background: var(--ac); color: var(--aci, #000); }
+.ai-cb:hover { filter: brightness(1.12); }
+/* the shelf: click to pick, then Copy */
+.it .sh-ck { position: absolute; left: 6px; top: 6px; width: 16px; height: 16px; border-radius: 8px; display: grid; place-items: center; background: rgba(0,0,0,.5); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.6); opacity: 0; transition: opacity .15s; }
+.it .sh-ck svg { width: 11px; height: 11px; fill: none; stroke: transparent; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.it:hover .sh-ck, .it.picked .sh-ck { opacity: 1; }
+.it.picked { box-shadow: inset 0 0 0 2px var(--ac); }
+.it.picked .sh-ck { background: var(--ac); box-shadow: none; }
+.it.picked .sh-ck svg { stroke: var(--aci, #000); }
+.shelf-bar .chip.strong { background: var(--ac); color: var(--aci, #000); }

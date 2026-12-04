@@ -73,12 +73,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 /* ---------- the main side */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .bar { flex: none; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--line); }
-.title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.title { flex: 1 0 auto; min-width: 110px; display: flex; align-items: baseline; gap: 10px; }
 .title b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .title b[contenteditable=true] { outline: none; box-shadow: 0 1.5px 0 var(--ac); cursor: text; user-select: text; -webkit-user-select: text; }
 .title small { color: var(--mu); font: 500 11.5px 'Geist Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tools { display: flex; align-items: center; gap: 2px; }
-.tb { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; color: #cfcfd5; font-size: 12.5px; }
+.tools { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tools::-webkit-scrollbar { display: none; }
+.tb { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 9px; white-space: nowrap; flex: none; border-radius: 8px; color: #cfcfd5; font-size: 12.5px; }
 .tb:hover { background: var(--s2); }
 .tb svg { width: 15px; height: 15px; }
 .tb.warn:hover { color: #ff8a8a; }
@@ -183,3 +184,27 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 
 .menu input[type=checkbox], .menu input[type=range] { accent-color: var(--ac); }
 .cap .pic.file svg { width: 34px; height: 34px; color: var(--mu); }
+
+/* captures: the area check, the tile buttons, the note peek, connect-it */
+.tb.chk .box { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px currentColor; display: grid; place-items: center; }
+.tb.chk .box svg { width: 11px; height: 11px; stroke-width: 3; }
+.tb.chk.on { color: var(--act, var(--ac)); }
+.tb.chk.on .box { background: var(--ac); box-shadow: none; color: var(--aci, #000); }
+.tb.strong { background: var(--ac); color: var(--aci, #000); }
+.tsep { width: 1px; align-self: stretch; margin: 6px 4px; background: var(--line, rgba(255,255,255,.12)); }
+.cap .tbtns { position: absolute; right: 8px; bottom: 52px; display: flex; gap: 4px; }
+.cap .tbtns .look { position: static; }
+.cap:hover .tbtns .look { opacity: 1; }
+.cap.is-note .ck { cursor: pointer; }
+.peek { position: fixed; z-index: 60; width: 380px; height: 260px; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px; box-sizing: border-box;
+  background: color-mix(in srgb, var(--s1, #141418) 96%, #000); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 45%, transparent), 0 24px 50px -16px rgba(0,0,0,.8); animation: pk .16s ease both; }
+@keyframes pk { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+.peek .pk-top { display: flex; align-items: center; gap: 10px; }
+.peek .pk-top b { flex: 1; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peek .pk-top small { color: var(--mu); font-size: 11px; white-space: nowrap; }
+.peek textarea { flex: 1; resize: none; border: 0; outline: 0; border-radius: 10px; padding: 10px 12px; background: rgba(255,255,255,.04); color: inherit; font-family: inherit; font-size: 13.5px; line-height: 1.5; }
+.connect { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(0,0,0,.45); animation: pk .16s ease both; }
+.connect .cin { width: min(440px, calc(100% - 40px)); display: grid; gap: 10px; padding: 20px 22px; border-radius: 18px; background: color-mix(in srgb, var(--s1, #141418) 96%, #000); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 45%, transparent), 0 30px 60px -20px rgba(0,0,0,.85); }
+.connect b { font-size: 17px; }
+.connect p { margin: 0; color: var(--mu); font-size: 13.5px; line-height: 1.5; }
+.connect .cbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }

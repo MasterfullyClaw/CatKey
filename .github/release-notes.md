@@ -1,6 +1,16 @@
-## Cat Key 2.14.2: the CatGPT app opens without freezing
+## Cat Key 2.15.0: CatGPT, sharper
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
+
+**New**
+- **Area**: tick it and a screenshot or a recording takes just the part of the screen you drag around (the screen dims, you drag, let go; Esc calls it off). On the island, in the CatGPT app, on the CatGPT page and the wheel.
+- **Edit a capture**: the pencil on a screenshot, drawing or recording opens it to draw and write on it (and trim a video).
+- **Notes in the holder**: the **Aa+** tile (or **Note** in the CatGPT app) adds words of your own. A note shows its headline; click it and it opens to read and edit, and goes away (keeping what you wrote) when you move off it. Pick it like a picture and it goes with your send.
+- **Copy**: copy the ones you picked and paste them anywhere: pictures and files as files, notes as words. On the island's CatGPT, in the CatGPT app, and on **the shelf** (click things on the shelf to pick them, then **Copy**).
+- **Connect it first**: sending to an AI whose app isn't on this computer (and isn't set to the web) says so, with **Get the app** or **Use it on the web**. If the AI doesn't take the message (most often: not signed in), it says that too, with **Open it to sign in** and **Send again**. Every AI is in the menu, the ones still to set up marked "Connect it".
+- **Support**: your tips first, then **Masterfully** to follow (X first), then **Cat Key's own pages** (on the way).
+
+### Also in 2.14.2
 
 **Fixed**
 - Windows: **opening the CatGPT app froze Cat Key** (and made the PC lag until it was ended in Task Manager). Its window now opens the way Cat Finder's does, and the release check opens it and makes sure every page still answers before anything goes out.

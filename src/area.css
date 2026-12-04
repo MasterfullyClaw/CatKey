@@ -1,0 +1,15 @@
+@font-face { font-family: Geist; src: url(assets/fonts/geist.woff2) format('woff2'); font-weight: 100 900; }
+:root { --ac: #FF8CC6; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; cursor: crosshair; user-select: none; -webkit-user-select: none; font-family: Geist, system-ui, sans-serif; }
+#dim { position: fixed; inset: 0; background: rgba(4, 4, 8, .42); transition: opacity .12s; }
+body.drag #dim { opacity: 0; }
+#box { position: fixed; border: 1.5px solid var(--ac); border-radius: 3px; box-shadow: 0 0 0 100vmax rgba(4, 4, 8, .42), 0 0 22px color-mix(in srgb, var(--ac) 45%, transparent); pointer-events: none; }
+#box::before, #box::after { content: ''; position: absolute; width: 10px; height: 10px; border: 2.5px solid var(--ac); }
+#box::before { left: -5px; top: -5px; border-right: 0; border-bottom: 0; border-radius: 4px 0 0 0; }
+#box::after { right: -5px; bottom: -5px; border-left: 0; border-top: 0; border-radius: 0 0 4px 0; }
+#size { position: absolute; left: 0; bottom: calc(100% + 8px); padding: 4px 8px; border-radius: 7px; background: rgba(10, 10, 14, .88); color: #fff; font: 600 12px Geist, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#box.low #size { bottom: auto; top: calc(100% + 8px); }
+#tip { position: fixed; left: 50%; top: 34px; transform: translateX(-50%); display: grid; gap: 3px; justify-items: center; padding: 12px 18px; border-radius: 14px; background: rgba(10, 10, 14, .9); box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 18px 40px rgba(0, 0, 0, .45); color: #fff; pointer-events: none; transition: opacity .15s; }
+#tip b { font-size: 14px; font-weight: 600; }
+#tip span { font-size: 12px; color: rgba(255, 255, 255, .66); }
+body.drag #tip { opacity: 0; }

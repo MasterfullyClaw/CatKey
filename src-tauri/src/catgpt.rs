@@ -614,11 +614,16 @@ fn send_blocking(req: SendReq) -> Result<String, String> {
 // ------------------------------------------------------------------ capturing
 
 fn shot_blocking() -> Result<Item, String> {
+    shot_of(None)
+}
+
+/// A screenshot of the screen under the pointer, or of an area of it (see `pick_area`).
+fn shot_of(area: Option<(i32, i32, i32, i32)>) -> Result<Item, String> {
     let path = folder("shots").join(format!("Screenshot {}.jpg", stamp()));
     #[cfg(windows)]
-    let (w, h) = crate::cg::screenshot(&path, 1920, 80)?;
+    let (w, h) = crate::cg::screenshot_area(&path, 1920, 84, area)?;
     #[cfg(target_os = "macos")]
-    let (w, h) = crate::cg::screenshot(&path, 1920, 78)?;
+    let (w, h) = crate::cg::screenshot_area(&path, 1920, 82, area)?;
     let p = path.to_string_lossy().to_string();
     Ok(add(Item {
         id: new_id(),
@@ -810,6 +815,19 @@ pub fn from_island(what: &str) -> Result<(), String> {
                 record_start()
             }
         }
+        "shot-area" => match pick_area()? {
+            Some(a) => shot_of(Some(a)).map(|_| notify_as("shot", "Screenshot of the area in the basket")),
+            None => Ok(()),
+        },
+        "record-area" => {
+            if RECORDING.lock().map(|r| r.is_some()).unwrap_or(false) {
+                return record_stop().map(|_| ());
+            }
+            match pick_area()? {
+                Some(a) => record_start_in(Some(a)),
+                None => Ok(()),
+            }
+        }
         other => Err(format!("CatGPT can't do “{other}” from the island.")),
     }
 }
@@ -950,6 +968,10 @@ pub fn catgpt_canvas_close(back: bool) {
 }
 
 fn record_start() -> Result<(), String> {
+    record_start_in(None)
+}
+
+fn record_start_in(area: Option<(i32, i32, i32, i32)>) -> Result<(), String> {
     if RECORDING.lock().unwrap().is_some() || REC_STARTING.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
@@ -968,7 +990,7 @@ fn record_start() -> Result<(), String> {
     let _ = std::fs::create_dir_all(&frames);
     let want_mic = app().map(|a| a.state::<crate::app::AppState>().config.lock().map(|c| c.settings.rec.mic).unwrap_or(false)).unwrap_or(false);
     *REC_SCREEN.lock().unwrap() = app().and_then(|a| screen_here(&a));
-    let job = crate::cg::record_start(&path, &frames, MAX_REC_SECS, want_mic)?;
+    let job = crate::cg::record_start(&path, &frames, MAX_REC_SECS, want_mic, area)?;
     if let Some(why) = &job.mic_note {
         notify_as("warn", why);
     }
@@ -1202,16 +1224,86 @@ pub fn catgpt_ask_capture() -> bool {
 }
 
 #[tauri::command]
-pub async fn catgpt_shot() -> Result<Item, String> {
-    tauri::async_runtime::spawn_blocking(|| {
+pub async fn catgpt_shot(area: Option<bool>) -> Result<Option<Item>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
         hide_window("catgpt");
-        std::thread::sleep(Duration::from_millis(170));
-        let r = shot_blocking();
-        give_back();
+        // From the CatGPT app: it steps out of the picture, and comes back after.
+        let hub = app().and_then(|a| a.get_webview_window("catgpt-hub")).filter(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false));
+        if let Some(w) = &hub {
+            let _ = w.hide();
+        }
+        std::thread::sleep(Duration::from_millis(if hub.is_some() { 320 } else { 170 }));
+        let r = if area.unwrap_or(false) {
+            match pick_area() {
+                Ok(Some(a)) => shot_of(Some(a)).map(Some),
+                Ok(None) => Ok(None),
+                Err(e) => Err(e),
+            }
+        } else {
+            shot_blocking().map(Some)
+        };
+        if let Some(w) = &hub {
+            let _ = w.show();
+            let _ = w.set_focus();
+        } else {
+            give_back();
+        }
         r
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+// ------------------------------------------------------------------ an area of the screen
+
+/// Who's waiting for the area picker's answer (CSS pixels on its screen, or None: Esc).
+static AREA_ASK: Mutex<Option<std::sync::mpsc::Sender<Option<(f64, f64, f64, f64)>>>> = Mutex::new(None);
+
+#[derive(Deserialize)]
+pub struct AreaRect {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+/// Dim the screen under the pointer and let a drag pick an area of it. Returns it in the
+/// numbers the screen capture takes (physical pixels on Windows, points on a Mac), or None
+/// when it was called off.
+fn pick_area() -> Result<Option<(i32, i32, i32, i32)>, String> {
+    let a = app().ok_or("not ready")?;
+    hide_window("catgpt");
+    let Some((mp, ms, scale)) = screen_here(&a) else { return Err("No screen under the pointer.".into()) };
+    let (tx, rx) = std::sync::mpsc::channel();
+    *AREA_ASK.lock().unwrap() = Some(tx);
+    let w = window(&a, "area", "area.html", true).ok_or("The area picker didn't open.")?;
+    let _ = w.set_position(mp);
+    let _ = w.set_size(ms);
+    #[cfg(target_os = "macos")]
+    crate::cg::float_above_all(&a, &w, 102);
+    let _ = w.emit("ck://area", WHEEL_SEQ.fetch_add(1, Ordering::SeqCst) + 1);
+    let _ = w.show();
+    focus_hard(&w);
+    let got = rx.recv_timeout(Duration::from_secs(120)).unwrap_or(None);
+    *AREA_ASK.lock().unwrap() = None;
+    hide_window("area");
+    // Let the dimming go before the picture is taken.
+    std::thread::sleep(Duration::from_millis(220));
+    Ok(got.filter(|r| r.2 >= 4.0 && r.3 >= 4.0).map(|(x, y, w, h)| {
+        #[cfg(windows)]
+        let r = ((mp.x as f64 + x * scale).round() as i32, (mp.y as f64 + y * scale).round() as i32, (w * scale).round() as i32, (h * scale).round() as i32);
+        #[cfg(target_os = "macos")]
+        let r = ((mp.x as f64 / scale + x).round() as i32, (mp.y as f64 / scale + y).round() as i32, w.round() as i32, h.round() as i32);
+        r
+    }))
+}
+
+/// The area picker's answer: the area dragged (CSS pixels), or nothing (Esc).
+#[tauri::command]
+pub fn area_done(rect: Option<AreaRect>) {
+    if let Some(tx) = AREA_ASK.lock().unwrap().take() {
+        let _ = tx.send(rect.map(|r| (r.x, r.y, r.w, r.h)));
+    }
 }
 
 #[tauri::command]
@@ -1220,8 +1312,20 @@ pub async fn catgpt_draw(blank: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn catgpt_record(on: bool) -> Result<Option<Item>, String> {
-    tauri::async_runtime::spawn_blocking(move || if on { record_start().map(|_| None) } else { record_stop().map(Some) })
+pub async fn catgpt_record(on: bool, area: Option<bool>) -> Result<Option<Item>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if !on {
+            return record_stop().map(Some);
+        }
+        if area.unwrap_or(false) {
+            match pick_area()? {
+                Some(a) => record_start_in(Some(a)).map(|_| None),
+                None => Ok(None),
+            }
+        } else {
+            record_start().map(|_| None)
+        }
+    })
         .await
         .map_err(|e| e.to_string())?
 }
@@ -1397,6 +1501,55 @@ pub fn catgpt_note(text: String) -> Result<Item, String> {
         added: now_ms() / 1000,
         ..Default::default()
     }))
+}
+
+/// A note's words changed (the peek editor on the island and in the CatGPT app). An empty
+/// note goes away.
+#[tauri::command]
+pub fn catgpt_note_set(id: String, text: String) -> Result<Option<Item>, String> {
+    let t: String = text.trim_end().chars().take(20_000).collect();
+    let mut list = ITEMS.lock().unwrap();
+    let Some(pos) = list.iter().position(|i| i.id == id && i.kind == "note") else { return Err("That note isn't there any more.".into()) };
+    if t.trim().is_empty() {
+        list.remove(pos);
+        save(&list);
+        drop(list);
+        emit();
+        return Ok(None);
+    }
+    let it = &mut list[pos];
+    it.name = t.trim().lines().next().unwrap_or("Note").chars().take(60).collect();
+    it.bytes = t.len() as u64;
+    it.text = t;
+    let out = it.clone();
+    save(&list);
+    drop(list);
+    emit();
+    Ok(Some(out))
+}
+
+/// Copy the ones picked, to paste anywhere: the files (screenshots, drawings, recordings and
+/// files) as files, the notes' words as text. Returns what went, in words.
+#[tauri::command]
+pub fn catgpt_copy(ids: Vec<String>) -> Result<String, String> {
+    let list = items();
+    let chosen: Vec<&Item> = ids.iter().filter_map(|id| list.iter().find(|i| &i.id == id)).collect();
+    let files: Vec<String> = chosen.iter().filter(|i| i.kind != "note" && Path::new(&i.path).exists()).map(|i| i.path.clone()).collect();
+    let text: String = chosen.iter().filter(|i| i.kind == "note").map(|i| i.text.as_str()).collect::<Vec<_>>().join("\n\n");
+    if files.is_empty() && text.is_empty() {
+        return Err("Pick something to copy first.".into());
+    }
+    if !crate::win::clipboard_write_mixed(&files, &text) {
+        return Err("The clipboard is busy; try again.".into());
+    }
+    let mut said = Vec::new();
+    if !files.is_empty() {
+        said.push(if files.len() == 1 { "1 file".to_string() } else { format!("{} files", files.len()) });
+    }
+    if !text.is_empty() {
+        said.push(if chosen.iter().filter(|i| i.kind == "note").count() == 1 { "a note".into() } else { "the notes".into() });
+    }
+    Ok(format!("Copied {}", said.join(" and ")))
 }
 
 /// Files dropped on CatGPT or picked: copied into its folder (so the originals stay put).

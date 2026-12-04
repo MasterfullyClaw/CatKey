@@ -1,0 +1,57 @@
+// Pick an area of the screen for a screenshot or a recording: drag around it, let go to take
+// it, Esc (or a right-click) to call it off. Cat Key asks for this window and waits for the answer.
+
+const T = window.__TAURI__;
+const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(console.log(cmd, args)));
+const $ = (s) => document.querySelector(s);
+const box = $('#box'), size = $('#size');
+let from = null, done = false;
+
+try {
+  const ui = JSON.parse(localStorage.getItem('catkey.ui.now') || 'null');
+  if (ui?.vars?.['--ac']) document.documentElement.style.setProperty('--ac', ui.vars['--ac']);
+} catch { /* the usual pink */ }
+
+function reset() {
+  from = null; done = false;
+  box.hidden = true;
+  document.body.classList.remove('drag');
+}
+function answer(rect) {
+  if (done) return;
+  done = true;
+  invoke('area_done', { rect }).catch(() => {});
+  setTimeout(reset, 400);
+}
+function rectTo(e) {
+  const x = Math.min(from.x, e.clientX), y = Math.min(from.y, e.clientY);
+  return { x, y, w: Math.abs(e.clientX - from.x), h: Math.abs(e.clientY - from.y) };
+}
+function paint(r) {
+  Object.assign(box.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  box.classList.toggle('low', r.y < 40);
+  const k = window.devicePixelRatio || 1;
+  size.textContent = `${Math.round(r.w * k)} × ${Math.round(r.h * k)}`;
+}
+
+addEventListener('pointerdown', (e) => {
+  if (e.button === 2) { answer(null); return; }
+  if (e.button !== 0) return;
+  from = { x: e.clientX, y: e.clientY };
+  document.body.setPointerCapture?.(e.pointerId);
+  document.body.classList.add('drag');
+  box.hidden = false;
+  paint({ x: from.x, y: from.y, w: 0, h: 0 });
+});
+addEventListener('pointermove', (e) => { if (from) paint(rectTo(e)); });
+addEventListener('pointerup', (e) => {
+  if (!from) return;
+  const r = rectTo(e);
+  // A click without a drag: try again.
+  if (r.w < 6 || r.h < 6) { reset(); return; }
+  answer(r);
+});
+addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); answer(null); } });
+// Each time Cat Key shows it again: a fresh start.
+T?.event.listen('ck://area', () => { reset(); window.focus(); });

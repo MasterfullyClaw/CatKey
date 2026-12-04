@@ -727,6 +727,8 @@ sw.addEventListener('pointerleave', () => { swTimer = setTimeout(() => sw.classL
     const t = el('button', 'jr-tab', j.app); t.type = 'button'; t.addEventListener('click', () => show(i, true)); tabs.append(t);
     const d = el('button', 'jr-dot'); d.type = 'button'; d.setAttribute('aria-label', j.app); d.addEventListener('click', () => show(i, true)); dots.append(d);
   });
+  // Only examples: the packs cover many more apps.
+  const more = el('a', 'jr-tab jr-more', '+ many more'); more.href = '#keys'; more.title = 'Photoshop, Figma, Resolve, Excel, VS Code and every app you add'; tabs.append(more);
   function side(kind, j) {
     const box = el('div', `jr-side ${kind}`);
     const head = el('div', 'jr-h');

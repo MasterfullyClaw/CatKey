@@ -25,3 +25,7 @@ export const SOCIALS = [
   { id: 'x', title: 'X', mark: '𝕏', icon: 'link', sub: '@MasterfullyClaw', url: 'https://x.com/MasterfullyClaw' },
   { id: 'github', title: 'GitHub', mark: '</>', icon: 'link', sub: '@MasterfullyClaw', url: 'https://github.com/MasterfullyClaw' },
 ];
+
+// Cat Key's own pages (not Masterfully's): shown under his, in the same places. Empty until
+// they exist; a new one is one more line here, the same shape as SOCIALS.
+export const APP_SOCIALS = [];

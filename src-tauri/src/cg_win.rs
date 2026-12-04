@@ -149,7 +149,16 @@ fn save_jpeg(path: &Path, bgra: &[u8], w: i32, h: i32, quality: u8) -> Result<()
 
 /// A picture of the screen under the pointer, as a small JPEG. Returns (width, height).
 pub fn screenshot(out: &Path, max_w: i32, quality: u8) -> Result<(u32, u32), String> {
-    let a = screen_under_pointer().ok_or("No screen found under the pointer.")?;
+    screenshot_area(out, max_w, quality, None)
+}
+
+/// The screen under the pointer, or just an area of it (x, y, w, h in physical pixels on the
+/// whole desktop), as a small JPEG.
+pub fn screenshot_area(out: &Path, max_w: i32, quality: u8, area: Option<(i32, i32, i32, i32)>) -> Result<(u32, u32), String> {
+    let a = match area {
+        Some((x, y, w, h)) => Area { x, y, w: w.max(2), h: h.max(2) },
+        None => screen_under_pointer().ok_or("No screen found under the pointer.")?,
+    };
     let (tw, th) = fit(a, max_w);
     unsafe {
         let g = Grab::new(tw, th).ok_or("Windows didn't give Cat Key the screen.")?;
@@ -368,8 +377,11 @@ pub const FPS: u32 = 8;
 
 /// Start recording the screen under the pointer into `out` (an .mp4). Every few seconds a
 /// still is kept in `frames_dir` too: AI chats read pictures, not videos.
-pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool) -> Result<Recording, String> {
-    let a = screen_under_pointer().ok_or("No screen found under the pointer.")?;
+pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool, area: Option<(i32, i32, i32, i32)>) -> Result<Recording, String> {
+    let a = match area {
+        Some((x, y, w, h)) => Area { x, y, w: (w / 2 * 2).max(16), h: (h / 2 * 2).max(16) },
+        None => screen_under_pointer().ok_or("No screen found under the pointer.")?,
+    };
     let (tw, th) = fit(a, 1920);
     // The microphone first: if Windows says no, the recording goes on without it, says why,
     // and the microphone can still come in part way (once it's allowed).

@@ -10,14 +10,19 @@
 
 <br>
 
+<a href="https://masterfullyclaw.github.io/CatKey/"><img src="docs/see-it-live.svg" width="760" alt="SEE IT LIVE: play with all 42 cats, the island and the taskbar, in your browser"></a>
+
+<br>
+
 [![Download for Windows](https://img.shields.io/badge/⬇%20Download%20for%20Windows-free-ff8cc6?style=for-the-badge)](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)
 &nbsp;
 [![Download for Mac](https://img.shields.io/badge/⬇%20Download%20for%20Mac-free-b79cff?style=for-the-badge)](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)
-&nbsp;
-[![Website](https://img.shields.io/badge/🐾%20See%20it%20live-website-111111?style=for-the-badge)](https://masterfullyclaw.github.io/CatKey/)
 
 [![Support on Ko-fi](https://img.shields.io/badge/☕%20Ko--fi-support-ff5e5b?style=flat-square)](https://ko-fi.com/masterfully)
 [![CryptoCoffee](https://img.shields.io/badge/🪙%20CryptoCoffee-support-f7b955?style=flat-square)](https://cryptocoffee.dev/u/masterfully)
+<br>
+[![Follow Masterfully on X](https://img.shields.io/badge/𝕏%20Follow-@MasterfullyClaw-000000?style=flat-square)](https://x.com/MasterfullyClaw)
+[![Masterfully on GitHub](https://img.shields.io/badge/GitHub-@MasterfullyClaw-24292f?style=flat-square&logo=github)](https://github.com/MasterfullyClaw)
 
 <sub>Windows 10 and 11 · macOS 11 or later (Apple Silicon and Intel) · free and open source · no account, no internet needed</sub>
 
@@ -59,6 +64,7 @@ Researchers who watched people work found the average worker switched between ap
 | **Blender** (laptop) | No number pad: every view through the View menu | The number pad's views on keys you pick, only inside Blender; the Coach shows the keys when you take the menu |
 | **Unreal Engine** | The small Play button, dozens of times an hour | One comfortable key sends Alt+P, only in Unreal; U and C jump between Unreal and the code |
 | **Premiere Pro** | The same effects hunted again; lower thirds typed by hand | The Premiere pack in one list; A and P between After Effects and Premiere; names typed by one shortcut each |
+| **…and many more** | Photoshop, Figma, DaVinci Resolve, Excel, VS Code, Chrome: these four are only examples | The same in any app you live in: packs for the popular ones, AI-made packs for the rest |
 
 ## Coming soon
 
@@ -69,6 +75,8 @@ Two things for your desk, on the drawing board: **the cat-tail ring** (touch the
 <p align="center"><img src="docs/screens/mac-app.jpg" width="820" alt="Cat Key on a Mac, with the Cat Dock in the Dock's place"></p>
 
 <p align="center"><img src="docs/screens/mac-start.jpg" width="820" alt="Cat Start and the widgets on a Mac"></p>
+
+<p align="center"><a href="https://masterfullyclaw.github.io/CatKey/"><img src="docs/see-it-live.svg" width="620" alt="SEE IT LIVE: play with all 42 cats, the island and the taskbar, in your browser"></a></p>
 
 ## See it in the app
 
@@ -209,7 +217,9 @@ Cat Key is free and open source. If it saves you time, buy the cat a coffee: [Ko
 
 ## Built by Masterfully
 
-Cat Key is made by **Masterfully**: [GitHub @MasterfullyClaw](https://github.com/MasterfullyClaw) · [X @MasterfullyClaw](https://x.com/MasterfullyClaw). Questions, ideas, a pack you made? Say hi on X, or open an issue here.
+Cat Key is made by **Masterfully**: [X @MasterfullyClaw](https://x.com/MasterfullyClaw) · [GitHub @MasterfullyClaw](https://github.com/MasterfullyClaw). Questions, ideas, a pack you made? Say hi on X, or open an issue here.
+
+Cat Key's own social pages are on the way; they'll be listed here, under Masterfully's.
 
 ## Credits
 

@@ -112,14 +112,15 @@ function sendSay(app) {
   return `${what}${prefs().now ? ', sent at once' : ', left as a draft'}`;
 }
 
+const areaOn = () => { try { return localStorage.getItem('catkey.catgpt.area') === '1'; } catch { return false; } };
 function mainRing() {
   W.mode = 'main';
   card.hidden = true;
   const list = [
-    { em: '📸', lb: 'Screenshot', say: 'Into the basket', act: () => run('catgpt_shot', {}, null) },
+    { em: '📸', lb: 'Screenshot', say: 'Into the basket', act: () => run('catgpt_shot', { area: areaOn() }, null) },
     { em: '✏️', lb: 'Draw', say: 'Turn the screen into a canvas', act: () => run('catgpt_draw', { blank: false }, null) },
     { em: W.p?.recording ? '⏹️' : '🎥', lb: W.p?.recording ? 'Stop' : 'Record', cls: W.p?.recording ? 'rec' : '', say: 'A very light video of this screen',
-      act: () => run('catgpt_record', { on: !W.p?.recording }, null) },
+      act: () => run('catgpt_record', { on: !W.p?.recording, area: areaOn() }, null) },
     { em: '📝', lb: 'Note', say: 'Type something for the AI', act: noteCard },
     { em: '📎', lb: 'Add a file', say: 'Pick files for the basket', act: addFiles },
     { em: '🧺', lb: 'Basket', badge: W.p?.fresh || 0, say: 'See everything in Cat Key', act: openBasket },

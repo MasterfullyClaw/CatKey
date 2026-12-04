@@ -304,7 +304,7 @@ pub fn island_slim() -> bool {
 pub async fn island_catgpt(app: AppHandle, what: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let w = app.get_webview_window("island");
-        let step_aside = what == "shot" || what == "draw";
+        let step_aside = what == "shot" || what == "draw" || what == "shot-area" || what == "record-area";
         CAPTURE.store(true, Ordering::SeqCst);
         if step_aside {
             if let Some(w) = &w {
@@ -316,7 +316,7 @@ pub async fn island_catgpt(app: AppHandle, what: String) -> Result<(), String> {
         let r = crate::catgpt::from_island(&what);
         CAPTURE.store(false, Ordering::SeqCst);
         // The canvas brings the island back when it closes (the watch above); a screenshot now.
-        if step_aside && (what == "shot" || r.is_err()) {
+        if step_aside && (what != "draw" || r.is_err()) {
             HIDDEN.store(false, Ordering::SeqCst);
             if let Some(w) = &w {
                 place(w);

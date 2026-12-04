@@ -593,6 +593,22 @@ pub fn dock_copy_item(id: String) -> Result<(), String> {
     }
 }
 
+/// Copy several things off the shelf at once: their files as files, the words and links as
+/// text (one after another), to paste anywhere.
+#[tauri::command]
+pub fn dock_copy_items(ids: Vec<String>) -> Result<String, String> {
+    let picked: Vec<_> = ids.iter().filter_map(|id| item(id)).collect();
+    let files: Vec<String> = picked.iter().filter(|i| i.kind == "files").flat_map(|i| i.paths.clone()).collect();
+    let text: String = picked.iter().filter(|i| i.kind != "files" && !i.text.is_empty()).map(|i| i.text.as_str()).collect::<Vec<_>>().join("\n\n");
+    if files.is_empty() && text.is_empty() {
+        return Err("Pick something on the shelf first.".into());
+    }
+    if !crate::win::clipboard_write_mixed(&files, &text) {
+        return Err("Couldn't reach the clipboard. Try again.".into());
+    }
+    Ok(format!("Copied {}", if picked.len() == 1 { "it".to_string() } else { format!("all {}", picked.len()) }))
+}
+
 static DRAG_ICON: &[u8] = include_bytes!("../icons/64x64.png");
 
 /// Drag files out of the bowl into a folder or an app: a copy, or from the litter box a move.
