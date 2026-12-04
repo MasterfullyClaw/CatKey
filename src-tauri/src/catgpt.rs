@@ -1953,6 +1953,20 @@ fn ci_clicks() {
     let ok1 = answers("the Start button");
     crate::log(&format!("catgpt: clicks: Cat Start after the Start button: {}", shown("catstart")));
     ci_picture("click-start");
+    // Cat Start finds Windows' own places and your files, and opens Windows' own Start.
+    page("catstart", "(async () => { const I = window.__TAURI__.core.invoke; const s = await I('catstart_system'); const f = await I('catstart_files', { q: 'catkey' }); I('page_log', { msg: 'clicks: Cat Start knows ' + s.length + ' system places, files for catkey: ' + f.length }); })()");
+    std::thread::sleep(Duration::from_secs(3));
+    #[cfg(windows)]
+    {
+        page("catstart", "window.__TAURI__.core.invoke('catstart_windows_start')");
+        std::thread::sleep(Duration::from_millis(1800));
+        crate::log(&format!("catgpt: clicks: Windows' own Start: in front {}", crate::win::front_window()));
+        ci_picture("windows-start");
+        std::thread::sleep(Duration::from_secs(6));
+        crate::log(&format!("catgpt: clicks: Windows' own Start 8 s later: in front {}", crate::win::front_window()));
+        crate::win::tap_key(0x1B, false);
+        std::thread::sleep(Duration::from_secs(1));
+    }
     pulse("after Start");
     std::thread::sleep(Duration::from_secs(2));
     page("appdock", "window.__TAURI__.core.invoke('catstart_hide')");

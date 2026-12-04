@@ -1,7 +1,16 @@
-## Cat Key 2.15.3: a tidier Support Me
+## Cat Key 2.16.0: Cat Start finds everything
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **Cat Start searches Windows itself.** Type "control panel", "device manager", "uninstall", "wifi", "drivers" or "env" and it finds the right page: every Settings page, the classic Control Panel items, and tools like Command Prompt, Registry Editor, Services and Disk Management. On a Mac it finds System Settings' pages, Activity Monitor and Terminal.
+- **Cat Start searches your files.** The files you opened lately show up straight away, then matches from the rest of your folders a moment later.
+- **One click to the system.** Under the search box: Settings, Control Panel, File Explorer, Task Manager, and **Windows Start**, which opens Windows' own Start menu for anything Cat Start doesn't have yet. (On a Mac: System Settings, Finder, Activity Monitor and Terminal.)
+
+**Fixed**
+- Hovering a tray icon on the Cat Taskbar showed its name cut off at the edge. The whole name and status now show, every line, and always fully on screen.
+
+### Also in 2.15.3
 **Better**
 - The **Support Me** button at the top of the sidebar no longer squeezes its words onto two lines: **Support Me** stands on its own, with **by Masterfully** neatly underneath and the heart in its own circle.
 

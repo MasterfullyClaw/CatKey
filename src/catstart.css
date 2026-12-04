@@ -53,6 +53,16 @@ svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor;
 .find input::placeholder { color: var(--mu); }
 
 /* ---------- the views */
+/* the system's own places, always at hand at the top */
+.quick { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 8px; margin: 6px 0 6px; }
+.chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 64px; padding: 0 6px; border-radius: 14px; background: var(--s1);
+  box-shadow: inset 0 0 0 1px var(--line); color: var(--tx); font-size: 11.5px; font-weight: 550; white-space: nowrap; min-width: 0; transition: background .15s, box-shadow .15s, transform .25s var(--spring); }
+.chip span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.chip svg.i { width: 18px; height: 18px; color: var(--act); }
+.chip:hover { background: var(--s2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 40%, transparent); }
+.chip:active { transform: scale(.96); }
+.hd .busy { color: var(--mu); font-size: 11.5px; animation: breathe 1.4s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .45; } }
 .views { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 26px 14px; scrollbar-width: thin; scrollbar-color: var(--s3) transparent; }
 .views::-webkit-scrollbar { width: 8px; } .views::-webkit-scrollbar-thumb { background: var(--s3); border-radius: 8px; }
 .view { animation: fadein .28s var(--ease) both; }

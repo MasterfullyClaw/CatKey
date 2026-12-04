@@ -308,11 +308,19 @@ function placeTip(el) {
   const t = tip.getBoundingClientRect();
   if (S.settings.edge === 'left') { tip.style.left = `${r.right + 12}px`; tip.style.top = `${r.top + r.height / 2 - t.height / 2}px`; }
   else if (S.settings.edge === 'right') { tip.style.left = `${r.left - t.width - 12}px`; tip.style.top = `${r.top + r.height / 2 - t.height / 2}px`; }
-  else { tip.style.left = `${Math.max(4, r.left + r.width / 2 - t.width / 2)}px`; tip.style.top = `${r.top - t.height - 12}px`; }
+  else { tip.style.left = `${r.left + r.width / 2 - t.width / 2}px`; tip.style.top = `${r.top - t.height - 12}px`; }
+  // Never past the window's edges (the tray's names are at the far end, and some are long):
+  // a name that ran off the side was cut off.
+  const n = tip.getBoundingClientRect();
+  if (n.right > innerWidth - 4) tip.style.left = `${Math.max(4, innerWidth - n.width - 4)}px`;
+  if (n.left < 4) tip.style.left = '4px';
+  if (n.top < 4) tip.style.top = '4px';
+  if (n.bottom > innerHeight - 4) tip.style.top = `${Math.max(4, innerHeight - n.height - 4)}px`;
 }
-function showTip(text, el) {
+function showTip(text, el, full) {
   if (!menu.hidden || drag.on) return;
   tip.textContent = text;
+  tip.classList.toggle('full', !!full);
   tip._el = el;
   tip.classList.add('on');
   placeTip(el);
@@ -513,7 +521,7 @@ function trayIcon(i, inPanel) {
   return h('button', { class: inPanel ? null : 'tray-i', type: 'button', 'aria-label': name, title: inPanel ? name : null,
     onclick: () => trayClick(i, 'left'), ondblclick: () => trayClick(i, 'double'),
     oncontextmenu: (e) => { e.preventDefault(); trayClick(i, 'right'); },
-    onpointerenter: (e) => { if (!inPanel) showTip(name.split('\n')[0].slice(0, 60), e.currentTarget); }, onpointerleave: hideTip },
+    onpointerenter: (e) => { if (!inPanel) showTip(name.trim(), e.currentTarget, true); }, onpointerleave: hideTip },
   i.icon ? h('img', { src: i.icon, alt: '' }) : h('span', { text: name.charAt(0).toUpperCase() }));
 }
 const inlineTray = () => (S.tray.active ? (S.tray.icons || []).filter((i) => i.shown).slice(0, 6) : []);

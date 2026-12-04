@@ -295,6 +295,211 @@ fn seed_pins(app: &AppHandle) -> Vec<DockPin> {
     pins
 }
 
+// ------------------------------------------------------------------ Windows' own places
+
+/// One of the system's own places: a Settings page, a Control Panel item, a tool.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SysItem {
+    pub name: String,
+    /// "sys:<id>": Cat Start opens it by its id.
+    pub path: String,
+    /// Settings, Control Panel, Tool or Folder (shown under the name).
+    pub kind: String,
+    /// Other words people look for it by.
+    pub keys: String,
+    /// A file to take its icon from (none: the page draws one).
+    pub icon: Option<String>,
+}
+
+/// (id, name, kind, other words, what opens it, its arguments).
+#[cfg(not(target_os = "macos"))]
+const SYSTEM: &[(&str, &str, &str, &str, &str, &str)] = &[
+    ("settings", "Settings", "Settings", "windows settings preferences options", "ms-settings:", ""),
+    ("display", "Display", "Settings", "screen resolution brightness scale monitor hdr", "ms-settings:display", ""),
+    ("sound", "Sound", "Settings", "volume speakers microphone audio output input", "ms-settings:sound", ""),
+    ("bluetooth", "Bluetooth & devices", "Settings", "bluetooth pair headphones devices mouse", "ms-settings:bluetooth", ""),
+    ("wifi", "Wi-Fi", "Settings", "wifi wireless network internet", "ms-settings:network-wifi", ""),
+    ("network", "Network & internet", "Settings", "ethernet vpn proxy ip airplane", "ms-settings:network", ""),
+    ("update", "Windows Update", "Settings", "update upgrade patches", "ms-settings:windowsupdate", ""),
+    ("apps", "Installed apps", "Settings", "uninstall remove programs apps features", "ms-settings:appsfeatures", ""),
+    ("defaults", "Default apps", "Settings", "default browser open with", "ms-settings:defaultapps", ""),
+    ("startup", "Startup apps", "Settings", "startup boot login launch", "ms-settings:startupapps", ""),
+    ("personal", "Personalization", "Settings", "background wallpaper theme colors dark mode lock screen", "ms-settings:personalization", ""),
+    ("notify", "Notifications", "Settings", "do not disturb focus alerts", "ms-settings:notifications", ""),
+    ("power", "Power & battery", "Settings", "sleep battery power mode screen timeout", "ms-settings:powersleep", ""),
+    ("storage", "Storage", "Settings", "disk space storage sense free up", "ms-settings:storagesense", ""),
+    ("mouse", "Mouse", "Settings", "pointer cursor scroll speed touchpad", "ms-settings:mousetouchpad", ""),
+    ("typing", "Typing", "Settings", "keyboard autocorrect spelling", "ms-settings:typing", ""),
+    ("language", "Language & region", "Settings", "language region keyboard layout input", "ms-settings:regionlanguage", ""),
+    ("time", "Date & time", "Settings", "clock time zone timezone", "ms-settings:dateandtime", ""),
+    ("privacy", "Privacy & security", "Settings", "permissions camera microphone location", "ms-settings:privacy", ""),
+    ("account", "Your account", "Settings", "user account sign-in password pin microsoft", "ms-settings:yourinfo", ""),
+    ("printers", "Printers & scanners", "Settings", "printer scanner print", "ms-settings:printers", ""),
+    ("night", "Night light", "Settings", "blue light warm", "ms-settings:nightlight", ""),
+    ("multitask", "Multitasking", "Settings", "snap windows desktops alt tab", "ms-settings:multitasking", ""),
+    ("access", "Accessibility", "Settings", "ease of access text size narrator magnifier", "ms-settings:easeofaccess", ""),
+    ("recovery", "Recovery", "Settings", "reset this pc restore", "ms-settings:recovery", ""),
+    ("about", "About this PC", "Settings", "system info specs pc name ram processor windows version", "ms-settings:about", ""),
+    ("security", "Windows Security", "Settings", "antivirus defender virus firewall protection", "windowsdefender:", ""),
+    ("control", "Control Panel", "Control Panel", "classic control cpl", "control.exe", ""),
+    ("programs", "Programs and Features", "Control Panel", "uninstall programs add remove", "appwiz.cpl", ""),
+    ("devices", "Device Manager", "Control Panel", "drivers hardware devices", "devmgmt.msc", ""),
+    ("adapters", "Network Connections", "Control Panel", "adapters ethernet network ncpa", "ncpa.cpl", ""),
+    ("soundcpl", "Sound devices", "Control Panel", "playback recording speakers mmsys", "mmsys.cpl", ""),
+    ("powercpl", "Power Options", "Control Panel", "power plan battery lid", "powercfg.cpl", ""),
+    ("sysprops", "System Properties", "Control Panel", "computer name remote system protection", "sysdm.cpl", ""),
+    ("envvars", "Environment variables", "Control Panel", "path env advanced system settings", "SystemPropertiesAdvanced.exe", ""),
+    ("mousecpl", "Mouse Properties", "Control Panel", "pointer double click speed", "main.cpl", ""),
+    ("internet", "Internet Options", "Control Panel", "proxy inetcpl", "inetcpl.cpl", ""),
+    ("users", "User Accounts", "Control Panel", "users accounts", "control.exe", "/name Microsoft.UserAccounts"),
+    ("credentials", "Credential Manager", "Control Panel", "passwords saved credentials", "control.exe", "/name Microsoft.CredentialManager"),
+    ("wintools", "Windows Tools", "Control Panel", "administrative tools admin", "control.exe", "admintools"),
+    ("taskmgr", "Task Manager", "Tool", "processes performance end task", "Taskmgr.exe", ""),
+    ("cmd", "Command Prompt", "Tool", "cmd terminal console", "cmd.exe", ""),
+    ("pwsh", "Windows PowerShell", "Tool", "powershell terminal console", "WindowsPowerShell\\v1.0\\powershell.exe", ""),
+    ("regedit", "Registry Editor", "Tool", "registry regedit", "regedit.exe", ""),
+    ("services", "Services", "Tool", "services background", "services.msc", ""),
+    ("events", "Event Viewer", "Tool", "logs events errors", "eventvwr.msc", ""),
+    ("disks", "Disk Management", "Tool", "partitions drives format", "diskmgmt.msc", ""),
+    ("compmgmt", "Computer Management", "Tool", "management", "compmgmt.msc", ""),
+    ("tasks", "Task Scheduler", "Tool", "scheduled tasks", "taskschd.msc", ""),
+    ("sysinfo", "System Information", "Tool", "msinfo hardware specs", "msinfo32.exe", ""),
+    ("cleanup", "Disk Cleanup", "Tool", "cleanmgr free space temporary files", "cleanmgr.exe", ""),
+    ("resmon", "Resource Monitor", "Tool", "resources cpu memory disk network", "resmon.exe", ""),
+    ("run", "Run", "Tool", "run dialog win r", "explorer.exe", "shell:::{2559a1f3-21d7-11d4-bdaf-00c04f60b9f0}"),
+    ("thispc", "This PC", "Folder", "my computer drives disks", "explorer.exe", "shell:MyComputerFolder"),
+    ("downloads", "Downloads", "Folder", "downloaded", "explorer.exe", "shell:Downloads"),
+    ("documents", "Documents", "Folder", "my documents", "explorer.exe", "shell:Personal"),
+    ("bin", "Recycle Bin", "Folder", "trash deleted", "explorer.exe", "shell:RecycleBinFolder"),
+    ("fonts", "Fonts", "Folder", "font typeface", "explorer.exe", "shell:Fonts"),
+];
+
+/// A Mac: System Settings' own pages, and its tools.
+#[cfg(target_os = "macos")]
+const SYSTEM: &[(&str, &str, &str, &str, &str, &str)] = &[
+    ("settings", "System Settings", "Settings", "preferences options", "/System/Applications/System Settings.app", ""),
+    ("wifi", "Wi-Fi", "Settings", "wireless network internet", "x-apple.systempreferences:com.apple.wifi-settings-extension", ""),
+    ("bluetooth", "Bluetooth", "Settings", "pair headphones devices", "x-apple.systempreferences:com.apple.BluetoothSettings", ""),
+    ("network", "Network", "Settings", "ethernet vpn proxy firewall", "x-apple.systempreferences:com.apple.Network-Settings.extension", ""),
+    ("displays", "Displays", "Settings", "screen resolution brightness monitor", "x-apple.systempreferences:com.apple.Displays-Settings.extension", ""),
+    ("sound", "Sound", "Settings", "volume speakers microphone audio output input", "x-apple.systempreferences:com.apple.Sound-Settings.extension", ""),
+    ("keyboard", "Keyboard", "Settings", "typing shortcuts input sources", "x-apple.systempreferences:com.apple.Keyboard-Settings.extension", ""),
+    ("trackpad", "Trackpad", "Settings", "gestures click scroll", "x-apple.systempreferences:com.apple.Trackpad-Settings.extension", ""),
+    ("battery", "Battery", "Settings", "power energy low power", "x-apple.systempreferences:com.apple.Battery-Settings.extension", ""),
+    ("privacy", "Privacy & Security", "Settings", "permissions accessibility input monitoring camera microphone", "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension", ""),
+    ("update", "Software Update", "Settings", "update upgrade macos", "x-apple.systempreferences:com.apple.Software-Update-Settings.extension", ""),
+    ("desktop", "Desktop & Dock", "Settings", "dock mission control stage manager hot corners", "x-apple.systempreferences:com.apple.Desktop-Settings.extension", ""),
+    ("wallpaper", "Wallpaper", "Settings", "background desktop picture", "x-apple.systempreferences:com.apple.Wallpaper-Settings.extension", ""),
+    ("notify", "Notifications", "Settings", "alerts focus", "x-apple.systempreferences:com.apple.Notifications-Settings.extension", ""),
+    ("users", "Users & Groups", "Settings", "accounts users password", "x-apple.systempreferences:com.apple.Users-Groups-Settings.extension", ""),
+    ("login", "Login Items", "Settings", "startup open at login", "x-apple.systempreferences:com.apple.LoginItems-Settings.extension", ""),
+    ("about", "About This Mac", "Settings", "specs chip memory serial", "x-apple.systempreferences:com.apple.SystemProfiler.AboutExtension", ""),
+    ("activity", "Activity Monitor", "Tool", "processes task manager cpu memory force quit", "/System/Applications/Utilities/Activity Monitor.app", ""),
+    ("terminal", "Terminal", "Tool", "shell command line console", "/System/Applications/Utilities/Terminal.app", ""),
+    ("disks", "Disk Utility", "Tool", "drives partitions format", "/System/Applications/Utilities/Disk Utility.app", ""),
+    ("sysinfo", "System Information", "Tool", "hardware specs", "/System/Applications/Utilities/System Information.app", ""),
+];
+
+/// Where a Windows tool lives: System32, then Windows itself.
+#[cfg(windows)]
+fn system_file(name: &str) -> String {
+    let win = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
+    for p in [format!("{win}\\System32\\{name}"), format!("{win}\\{name}")] {
+        if std::path::Path::new(&p).exists() {
+            return p;
+        }
+    }
+    name.to_string()
+}
+
+fn system_items() -> Vec<SysItem> {
+    SYSTEM
+        .iter()
+        .map(|(id, name, kind, keys, target, args)| {
+            let link = target.contains(':') && !target.starts_with('/');
+            #[cfg(windows)]
+            let icon = if link {
+                None
+            } else if args.starts_with("shell:") && !args.starts_with("shell:::") {
+                Some(args.to_string())
+            } else {
+                Some(system_file(target))
+            };
+            #[cfg(not(windows))]
+            let icon = {
+                let _ = args;
+                Some(if link { "/System/Applications/System Settings.app".to_string() } else { target.to_string() })
+            };
+            SysItem { name: name.to_string(), path: format!("sys:{id}"), kind: kind.to_string(), keys: keys.to_string(), icon }
+        })
+        .collect()
+}
+
+fn open_system(id: &str) -> Result<(), String> {
+    let Some(&(_, _, _, _, target, args)) = SYSTEM.iter().find(|s| s.0 == id) else { return Err("Unknown.".into()) };
+    #[cfg(windows)]
+    {
+        if target.contains(':') {
+            crate::win::open_url(target)
+        } else {
+            crate::win::launch(&system_file(target), args)
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let _ = args;
+        if target.starts_with('/') {
+            crate::win::launch(target, "")
+        } else {
+            crate::win::open_url(target)
+        }
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (target, args);
+        Err("Cat Start is for Windows.".into())
+    }
+}
+
+/// Files whose names have the words in them: the ones you opened lately first, then the
+/// rest of your folders (as Cat Finder searches them).
+fn find_files(q: &str) -> Vec<RecentFile> {
+    static RECENT: Mutex<Option<(std::time::Instant, Vec<RecentFile>)>> = Mutex::new(None);
+    let term = q.trim().to_lowercase();
+    if term.chars().count() < 2 {
+        return Vec::new();
+    }
+    let lately = {
+        let mut g = RECENT.lock().unwrap();
+        match g.as_ref() {
+            Some((at, list)) if at.elapsed() < Duration::from_secs(30) => list.clone(),
+            _ => {
+                let list = recent(80);
+                *g = Some((std::time::Instant::now(), list.clone()));
+                list
+            }
+        }
+    };
+    let words: Vec<&str> = term.split_whitespace().collect();
+    let fits = |name: &str| {
+        let n = name.to_lowercase();
+        words.iter().all(|w| n.contains(w))
+    };
+    let mut out: Vec<RecentFile> = lately.into_iter().filter(|f| fits(&f.name)).take(6).collect();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    for e in crate::finder::search(words.first().copied().unwrap_or(""), "") {
+        if out.len() >= 12 {
+            break;
+        }
+        if e.hidden || !fits(&e.name) || out.iter().any(|f| f.path.eq_ignore_ascii_case(&e.path)) {
+            continue;
+        }
+        out.push(RecentFile { name: e.name, path: e.path, ago: now.saturating_sub(e.modified), dir: e.dir });
+    }
+    out
+}
+
 // ------------------------------------------------------------------ commands
 
 #[tauri::command]
@@ -333,6 +538,9 @@ pub fn catstart_open(app: AppHandle, path: String) -> Result<(), String> {
     if path == "catkey:finder" {
         crate::finder::open(&app, None);
         return Ok(());
+    }
+    if let Some(id) = path.strip_prefix("sys:") {
+        return open_system(id);
     }
     #[cfg(windows)]
     {
@@ -468,4 +676,31 @@ pub fn catstart_settings(app: AppHandle) {
     catstart_hide(app.clone());
     crate::app::show_main(&app);
     let _ = app.emit_to("main", "ck://goto", "appdock");
+}
+
+/// Windows' own places Cat Start's search finds (Settings pages, Control Panel, tools).
+#[tauri::command]
+pub fn catstart_system() -> Vec<SysItem> {
+    system_items()
+}
+
+/// Your files with these words in their names.
+#[tauri::command]
+pub async fn catstart_files(q: String) -> Vec<RecentFile> {
+    tauri::async_runtime::spawn_blocking(move || find_files(&q)).await.unwrap_or_default()
+}
+
+/// Windows' own Start menu, as if the Cat Taskbar weren't there.
+#[tauri::command]
+pub fn catstart_windows_start(app: AppHandle) {
+    catstart_hide(app);
+    #[cfg(windows)]
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_millis(160));
+        crate::taskbar::peek();
+        std::thread::sleep(Duration::from_millis(60));
+        // The Windows key, marked as ours: the keyboard hook lets it through to Windows.
+        crate::win::tap_key(0x5B, true);
+        crate::log("cat start: opened Windows' own Start");
+    });
 }

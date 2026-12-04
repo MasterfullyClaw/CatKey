@@ -380,7 +380,7 @@ pub async fn finder_list(path: String) -> Result<Listing, String> {
 /// Go to a file by its name: up to 60 things under `under` (your home folder when empty)
 /// whose names hold `query`. A Mac asks Spotlight; Windows (or no Spotlight) looks itself,
 /// briefly, skipping hidden folders.
-fn search(query: &str, under: &str) -> Vec<Entry> {
+pub(crate) fn search(query: &str, under: &str) -> Vec<Entry> {
     let q = query.trim().to_lowercase();
     if q.chars().count() < 2 {
         return Vec::new();

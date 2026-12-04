@@ -18,7 +18,7 @@ const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(wi
 const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : null);
 const $ = (s, el = document) => el.querySelector(s);
 
-const S = { pins: [], recent: [], apps: null, view: 'home', q: '', sel: 0, results: [], icons: new Map(), calm: false };
+const S = { pins: [], recent: [], apps: null, sys: [], files: null, fileQ: '', view: 'home', q: '', sel: 0, results: [], icons: new Map(), calm: false };
 const main = $('#main');
 const q = $('#q');
 const menu = $('#menu');
@@ -56,6 +56,15 @@ const ICON = {
   unpin: '<svg class="i" viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 15v6M4 4l16 16"/></svg>',
   dock: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="15" width="18" height="5" rx="2"/><path d="M7 15V9M12 15V6M17 15V11"/></svg>',
   open: '<svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+  panel: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 9h3M7.5 13h3M7.5 17h3M14 8.5v2M14 12.5v5M17 8.5v6M17 16.5v1"/></svg>',
+  tool: '<svg viewBox="0 0 24 24"><path d="M14.5 5.5a4 4 0 0 0-5 5l-5 5a1.8 1.8 0 0 0 2.5 2.5l5-5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z"/></svg>',
+  shield: '<svg viewBox="0 0 24 24"><path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.8-7 9-4-1.2-7-4.5-7-9V6z"/></svg>',
+  win: '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.2"/><rect x="13" y="4" width="7" height="7" rx="1.2"/><rect x="4" y="13" width="7" height="7" rx="1.2"/><rect x="13" y="13" width="7" height="7" rx="1.2"/></svg>',
+  gearI: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg>',
+  panelI: '<svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 9h3M7.5 13h3M7.5 17h3M14 8.5v2M14 12.5v5M17 8.5v6M17 16.5v1"/></svg>',
+  folderI: '<svg class="i" viewBox="0 0 24 24"><path d="M3.5 7a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg>',
+  pulseI: '<svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M6.5 13h2.5l1.5-3 2.5 6 1.5-3h3"/></svg>',
+  termI: '<svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M7.5 10l3 2.5-3 2.5M12.5 15.5h4"/></svg>',
 };
 
 // ------------------------------------------------------------------ colours, sounds, the cat
@@ -113,10 +122,30 @@ main.addEventListener('pointerout', (e) => { if (e.target.closest('.tile, .row, 
 // ------------------------------------------------------------------ icons
 
 const SPECIAL = { 'ms-settings:': 'gear', 'ms-windows-store:': 'store', 'catkey:finder': 'finder' };
+const KIND_ICON = { Settings: 'gear', 'Control Panel': 'panel', Tool: 'tool', Folder: 'folder' };
+const sysOf = (path) => (path?.startsWith('sys:') ? S.sys.find((x) => x.path === path) : null);
 function iconEl(path, name, dir) {
   const box = h('span', { class: 'ic' });
   if (SPECIAL[path]) { box.append(h('span', { class: 'ph', html: ICON[SPECIAL[path]] })); return box; }
   if (dir) { box.append(h('span', { class: 'ph', html: ICON.folder })); return box; }
+  // Windows' own places: the icon of the file behind it, or one drawn for its kind.
+  if (path?.startsWith('sys:')) {
+    const x = sysOf(path);
+    const glyph = path === 'sys:security' ? 'shield' : KIND_ICON[x?.kind] || 'gear';
+    if (!x?.icon) { box.append(h('span', { class: 'ph', html: ICON[glyph] })); return box; }
+    const got = S.icons.get(x.icon.toLowerCase());
+    if (got) { box.append(h('img', { src: got, alt: '' })); return box; }
+    box.append(h('span', { class: 'ph', html: ICON[glyph] }));
+    if (got === undefined) {
+      S.icons.set(x.icon.toLowerCase(), null);
+      invoke('appdock_icon', { path: x.icon, window: null }).then((url) => {
+        if (!url) return;
+        S.icons.set(x.icon.toLowerCase(), url);
+        for (const b of document.querySelectorAll(`[data-path="${CSS.escape(path)}"] .ic .ph`)) b.replaceWith(h('img', { src: url, alt: '' }));
+      }).catch(() => {});
+    }
+    return box;
+  }
   const key = (path || '').toLowerCase();
   const got = S.icons.get(key);
   if (got) { box.append(h('img', { src: got, alt: '' })); return box; }
@@ -153,8 +182,20 @@ function row(a, sub, opts = {}) {
     iconEl(a.path, a.name, a.dir), h('span', { class: 'tx' }, h('b', { text: a.name }), sub ? h('span', { text: sub }) : null));
 }
 
+// The way into the system's own places, always at hand: Settings, Control Panel, the files,
+// Task Manager, and Windows' own Start for anything Cat Start doesn't have.
+const QUICK = MAC
+  ? [['gearI', 'System Settings', 'sys:settings'], ['folderI', 'Finder', SYS.files], ['pulseI', 'Activity Monitor', 'sys:activity'], ['termI', 'Terminal', 'sys:terminal']]
+  : [['gearI', 'Settings', 'ms-settings:'], ['panelI', 'Control Panel', 'sys:control'], ['folderI', 'File Explorer', SYS.files], ['pulseI', 'Task Manager', SYS.taskmgr], ['win', 'Windows Start', 'win:start']];
+function quick() {
+  return h('div', { class: 'quick', style: `--n: ${QUICK.length}` }, ...QUICK.map(([ic, text, path]) => h('button', { class: `chip${path === 'win:start' ? ' wstart' : ''}`, type: 'button', title: path === 'win:start' ? 'Windows\u2019 own Start menu' : text,
+    html: `${ICON[ic]}<span>${text}</span>`, onclick: () => (path === 'win:start' ? winStart() : open(path)) })));
+}
+function winStart() { sounds.islandTab?.(); invoke('catstart_windows_start').catch(() => {}); }
+
 function home() {
   const v = h('div', { class: 'view' });
+  v.append(quick());
   v.append(h('div', { class: 'hd' }, h('b', { text: 'Pinned' }), h('button', { class: 'pill', type: 'button', html: `All apps ${ICON.chev}`, onclick: () => show('all') })));
   if (S.pins.length) v.append(h('div', { class: 'grid' }, ...S.pins.slice(0, 18).map(tile)));
   else v.append(h('div', { class: 'empty', text: 'Right-click any app in All apps to pin it here.' }));
@@ -181,38 +222,84 @@ function score(name, term) {
   const n = name.toLowerCase();
   if (n === term) return 100;
   if (n.startsWith(term)) return 80;
-  if (n.split(/[\s\-_.]+/).some((w) => w.startsWith(term))) return 60;
-  const initials = n.split(/[\s\-_.]+/).map((w) => w[0]).join('');
+  if (n.split(/[\s\-_.&]+/).some((w) => w.startsWith(term))) return 60;
+  const initials = n.split(/[\s\-_.&]+/).map((w) => w[0]).join('');
   if (initials.startsWith(term)) return 50;
   if (n.includes(term)) return 40;
   return 0;
 }
+// A system place matches by its name, or by the other words people use for it
+// ("uninstall" finds Installed apps, "drivers" finds Device Manager).
+function sysScore(x, term) {
+  const byName = score(x.name, term);
+  if (byName) return byName + 2;
+  const words = x.keys.split(/\s+/);
+  if (words.some((w) => w === term)) return 46;
+  if (words.some((w) => w.startsWith(term))) return 42;
+  if (term.length > 3 && x.keys.includes(term)) return 36;
+  return 0;
+}
+
+// Files: the ones you opened lately match at once; the rest of your folders a moment later.
+let fileTimer = 0;
+function askFiles() {
+  clearTimeout(fileTimer);
+  const term = S.q.trim();
+  if (term.length < 2) { S.files = null; S.fileQ = ''; return; }
+  fileTimer = setTimeout(async () => {
+    const got = await invoke('catstart_files', { q: term }).catch(() => null);
+    if (S.q.trim() !== term) return;
+    S.files = got || [];
+    S.fileQ = term;
+    if (S.view === 'search') {
+      const at = S.results[S.sel];
+      show('search');
+      // Keep the same thing picked if it's still there.
+      const i = at ? S.results.findIndex((r) => r.kind === at.kind && (r.a?.path ?? '') === (at.a?.path ?? '')) : -1;
+      if (i > 0 && i !== S.sel) { S.sel = i; show('search'); }
+    }
+  }, 180);
+}
+
 function search() {
   const v = h('div', { class: 'view' });
   const term = S.q.trim().toLowerCase();
-  const apps = (S.apps || []).map((a) => [score(a.name, term), a]).filter(([s]) => s > 0).sort((x, y) => y[0] - x[0] || x[1].name.localeCompare(y[1].name)).map(([, a]) => a);
-  const files = S.recent.filter((f) => f.name.toLowerCase().includes(term));
-  S.results = [...apps.slice(0, 7).map((a) => ({ kind: 'app', a })), ...files.slice(0, 4).map((a) => ({ kind: 'file', a })), { kind: 'web' }];
+  const sysNames = new Set(S.sys.map((x) => x.name.toLowerCase()));
+  const ranked = [
+    ...(S.apps || []).filter((a) => !sysNames.has(a.name.toLowerCase())).map((a) => [score(a.name, term), 'app', a]),
+    ...S.sys.map((x) => [sysScore(x, term), 'sys', x]),
+  ].filter(([sc]) => sc > 0).sort((x, y) => y[0] - x[0] || x[2].name.localeCompare(y[2].name));
+  const apps = ranked.filter((r) => r[1] === 'app').slice(0, 6).map(([, , a]) => ({ kind: 'app', a }));
+  const sys = ranked.filter((r) => r[1] === 'sys').slice(0, 6).map(([, , a]) => ({ kind: 'sys', a }));
+  const done = S.files && S.fileQ === S.q.trim();
+  const fileList = done ? S.files : S.recent.filter((f) => f.name.toLowerCase().includes(term));
+  const files = fileList.slice(0, 8).map((a) => ({ kind: 'file', a }));
+  // The best match first (an app or a system place, whichever fits better), then the rest.
+  const top = ranked[0] ? (ranked[0][1] === 'app' ? apps[0] : sys[0]) : null;
+  S.results = [top, ...apps.filter((r) => r !== top), ...sys.filter((r) => r !== top), ...files, { kind: 'web' }].filter(Boolean);
   if (S.sel >= S.results.length) S.sel = 0;
-  let i = 0;
-  const first = S.results[0];
-  if (first?.kind === 'app') {
-    const a = first.a;
+  const selOf = (r) => S.results.indexOf(r) === S.sel;
+  if (top) {
+    const a = top.a;
+    const what = top.kind === 'app' ? 'App' : a.path === 'sys:control' ? 'Windows\u2019 classic settings' : a.kind === 'Settings' ? (MAC ? 'System Settings' : 'Settings') : a.kind === 'Folder' ? 'Folder' : a.kind === 'Tool' ? 'System tool' : 'Control Panel';
     v.append(h('div', { class: 'hd' }, h('b', { text: 'Best match' })),
-      h('button', { class: `best${S.sel === 0 ? ' sel' : ''}`, type: 'button', 'data-path': a.path, onclick: () => open(a.path), oncontextmenu: (e) => { e.preventDefault(); appMenu(a, e); } },
-        iconEl(a.path, a.name), h('span', { class: 'tx' }, h('b', { text: a.name }), h('span', { text: 'App' })), h('span', { class: 'go', html: `Open ${ICON.open}` })));
-    i = 1;
+      h('button', { class: `best${selOf(top) ? ' sel' : ''}`, type: 'button', 'data-path': a.path, onclick: () => open(a.path), oncontextmenu: (e) => { e.preventDefault(); appMenu(a, e); } },
+        iconEl(a.path, a.name), h('span', { class: 'tx' }, h('b', { text: a.name }), h('span', { text: what })), h('span', { class: 'go', html: `Open ${ICON.open}` })));
   }
-  const rest = S.results.slice(i);
-  const appsRest = rest.filter((r) => r.kind === 'app');
+  const appsRest = apps.filter((r) => r !== top);
   if (appsRest.length) {
     v.append(h('div', { class: 'hd' }, h('b', { text: 'Apps' })));
-    for (const r of appsRest) v.append(row(r.a, '', { app: true, sel: S.results.indexOf(r) === S.sel }));
+    for (const r of appsRest) v.append(row(r.a, '', { app: true, sel: selOf(r) }));
   }
-  const filesRest = rest.filter((r) => r.kind === 'file');
-  if (filesRest.length) {
-    v.append(h('div', { class: 'hd' }, h('b', { text: 'Recent files' })));
-    for (const r of filesRest) v.append(row(r.a, folderOf(r.a.path), { sel: S.results.indexOf(r) === S.sel }));
+  const sysRest = sys.filter((r) => r !== top);
+  if (sysRest.length) {
+    v.append(h('div', { class: 'hd' }, h('b', { text: MAC ? 'Settings and tools' : 'Settings and Control Panel' })));
+    for (const r of sysRest) v.append(row(r.a, r.a.kind === 'Settings' ? (MAC ? 'System Settings' : 'Settings') : r.a.kind === 'Tool' ? 'System tool' : r.a.kind, { app: true, sel: selOf(r) }));
+  }
+  if (files.length || (!done && term.length >= 2)) {
+    v.append(h('div', { class: 'hd' }, h('b', { text: 'Files' }), !done && term.length >= 2 ? h('span', { class: 'busy', text: 'Looking through your folders…' }) : null));
+    for (const r of files) v.append(row(r.a, `${folderOf(r.a.path)} · ${ago(r.a.ago)}`, { sel: selOf(r) }));
+    if (done && !files.length) v.append(h('div', { class: 'empty', text: 'No files with that name.' }));
   }
   v.append(h('div', { class: 'hd' }, h('b', { text: 'The web' })),
     h('button', { class: `row${S.results.length - 1 === S.sel ? ' sel' : ''}`, type: 'button', onclick: web },
@@ -240,6 +327,7 @@ async function loadApps(fresh) {
 q.addEventListener('input', () => {
   S.q = q.value;
   S.sel = 0;
+  askFiles();
   show(S.q.trim() ? 'search' : 'home');
   pupilTo(S.q.trim() ? 3 : 5);
 });
@@ -317,24 +405,23 @@ $('#power').addEventListener('click', (e) => {
 });
 $('#files').addEventListener('click', () => open('catkey:finder'));
 $('#files').addEventListener('contextmenu', (e) => { e.preventDefault(); open(SYS.files); });
-$('#settings').addEventListener('click', () => open(SYS.settings));
-$('#taskmgr').addEventListener('click', () => open(SYS.taskmgr));
-if (MAC) {
-  $('#files').title = 'Cat Finder (right-click: Finder)';
-  $('#taskmgr').title = 'Activity Monitor';
-  $('#settings').title = 'System Settings';
-}
+if (MAC) $('#files').title = 'Cat Finder (right-click: Finder)';
 $('#me').addEventListener('click', () => invoke('catstart_settings').catch(() => {}));
 
 // ------------------------------------------------------------------ opening and closing
 
+async function loadSys() {
+  if (S.sys.length) return;
+  S.sys = (await invoke('catstart_system').catch(() => null)) || [];
+  if (S.view === 'search') show('search');
+}
 async function refresh() {
   const info = await invoke('catstart_info').catch(() => null);
   if (info) { S.pins = info.pins || []; S.recent = info.recent || []; }
   if (S.view === 'home') show('home');
 }
 function opened() {
-  q.value = ''; S.q = ''; S.sel = 0;
+  q.value = ''; S.q = ''; S.sel = 0; S.files = null; S.fileQ = '';
   show('home');
   start.classList.remove('in'); void start.offsetWidth; start.classList.add('in');
   eye.classList.remove('open'); eye.classList.add('shut');
@@ -342,6 +429,7 @@ function opened() {
   q.focus();
   refresh();
   loadApps();
+  loadSys();
   showToolKeys($('#nudge'), { invoke, tool: 'start', name: 'Cat Start', mac: MAC, words: 'opens Cat Start' });
 }
 window.addEventListener('blur', () => { if (!MOCK) setTimeout(() => { if (!document.hasFocus()) invoke('catstart_hide').catch(() => {}); }, 60); });

@@ -1890,3 +1890,40 @@ pub fn pin_matches(pin_path: &str, pin_name: &str, wpath: &str, wapp: &str, waum
     }
     false
 }
+
+
+/// Press a key and let it go, marked as Cat Key's own so the keyboard hook lets it through
+/// (the Windows key: Windows' own Start opens, not Cat Start).
+pub fn tap_key(vk: u16, extended: bool) {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP};
+    let key = |up: bool| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: vk,
+                wScan: 0,
+                dwFlags: (if extended { KEYEVENTF_EXTENDEDKEY } else { 0 }) | (if up { KEYEVENTF_KEYUP } else { 0 }),
+                time: 0,
+                dwExtraInfo: crate::hook::MARK,
+            },
+        },
+    };
+    let keys = [key(false), key(true)];
+    unsafe {
+        SendInput(keys.len() as u32, keys.as_ptr(), size_of::<INPUT>() as i32);
+    }
+}
+
+/// The window in front: its class and title (for the start-up checks).
+pub fn front_window() -> String {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
+    unsafe {
+        let h = GetForegroundWindow();
+        if h.is_null() {
+            return "none".into();
+        }
+        let mut buf = [0u16; 256];
+        let n = GetWindowTextW(h, buf.as_mut_ptr(), buf.len() as i32);
+        format!("{} \"{}\"", class_name(h), String::from_utf16_lossy(&buf[..n.max(0) as usize]))
+    }
+}
