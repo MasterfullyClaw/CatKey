@@ -1,5 +1,13 @@
 [
  {
+  "version": "2.18.1",
+  "date": "2026-12-05",
+  "lines": [
+   "Cat Key is now by Obsessionist (X and GitHub @itsObsessionist), in the app, on the website and on GitHub",
+   "The website's new address: itsobsessionist.github.io/CatKey"
+  ]
+ },
+ {
   "version": "2.18.0",
   "date": "2026-12-05",
   "lines": [
@@ -48,7 +56,7 @@
   "version": "2.15.3",
   "date": "2026-12-04",
   "lines": [
-   "Support Me button in the sidebar: name on one line, \"by Masterfully\" underneath, heart in its own circle"
+   "Support Me button in the sidebar: name on one line, \"by Obsessionist\" underneath, heart in its own circle"
   ]
  },
  {
@@ -73,7 +81,7 @@
   "version": "2.15.0",
   "date": "2026-12-04",
   "lines": [
-   "CatGPT: Area screenshots and recordings (drag around a part of the screen), edit a capture (draw, write, trim), notes in the holder with a peek editor, copy what you picked (and from the shelf), a connect-it message when an AI isn't set up or signed in. Support: tips, then Masterfully, then Cat Key's own pages. GitHub: flashy See it live",
+   "CatGPT: Area screenshots and recordings (drag around a part of the screen), edit a capture (draw, write, trim), notes in the holder with a peek editor, copy what you picked (and from the shelf), a connect-it message when an AI isn't set up or signed in. Support: tips, then Obsessionist, then Cat Key's own pages. GitHub: flashy See it live",
    "Site showcase says and many more"
   ]
  },

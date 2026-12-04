@@ -3462,7 +3462,7 @@ function renderSupport() {
         link('star', 'Star Cat Key on GitHub', 'It helps other people find it', `https://github.com/${REPO}`))),
     h('section', { class: 'about-block' }, h('h3', { text: 'Cat Key’s own pages' }),
       APP_SOCIALS.length ? h('div', { class: 'about-links' }, ...APP_SOCIALS.map((x) => link(x.icon, x.title, x.sub, x.url)))
-        : h('p', { class: 'hint about-soon', text: 'Cat Key’s own social pages (and a Discord server) are on the way. They’ll show up right here, under Masterfully’s.' })));
+        : h('p', { class: 'hint about-soon', text: 'Cat Key’s own social pages (and a Discord server) are on the way. They’ll show up right here, under Obsessionist’s.' })));
   ABOUT_CAT = new Mascot(holder, { size: 104, look: myLook() });
 }
 

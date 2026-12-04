@@ -13,7 +13,7 @@ are kept, and nothing from an issue is ever run.
 """
 import base64, datetime, json, os, re, sys, urllib.request, zlib
 
-REPO = os.environ.get('GITHUB_REPOSITORY', 'MasterfullyClaw/CatKey')
+REPO = os.environ.get('GITHUB_REPOSITORY', 'itsObsessionist/CatKey')
 TOKEN = os.environ.get('GITHUB_TOKEN', '')
 ROOT = os.environ.get('GITHUB_WORKSPACE', os.getcwd())
 STORE = os.path.join(ROOT, 'library', 'community')

@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://masterfullyclaw.github.io/CatKey/"><img src="docs/screens/hero.jpg" width="920" alt="Cat Key: forty cats to pick from, and the download buttons with cats sitting on them"></a>
+<a href="https://itsobsessionist.github.io/CatKey/"><img src="docs/screens/hero.jpg" width="920" alt="Cat Key: forty cats to pick from, and the download buttons with cats sitting on them"></a>
 
 # Cat Key
 
@@ -10,19 +10,19 @@
 
 <br>
 
-<a href="https://masterfullyclaw.github.io/CatKey/"><img src="docs/see-it-live.svg" width="760" alt="SEE IT LIVE: play with all 42 cats, the island and the taskbar, in your browser"></a>
+<a href="https://itsobsessionist.github.io/CatKey/"><img src="docs/see-it-live.svg" width="760" alt="SEE IT LIVE: play with all 42 cats, the island and the taskbar, in your browser"></a>
 
 <br>
 
-[![Download for Windows](https://img.shields.io/badge/⬇%20Download%20for%20Windows-free-ff8cc6?style=for-the-badge)](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)
+[![Download for Windows](https://img.shields.io/badge/⬇%20Download%20for%20Windows-free-ff8cc6?style=for-the-badge)](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)
 &nbsp;
-[![Download for Mac](https://img.shields.io/badge/⬇%20Download%20for%20Mac-free-b79cff?style=for-the-badge)](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)
+[![Download for Mac](https://img.shields.io/badge/⬇%20Download%20for%20Mac-free-b79cff?style=for-the-badge)](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)
 
 [![Support on Ko-fi](https://img.shields.io/badge/☕%20Ko--fi-support-ff5e5b?style=flat-square)](https://ko-fi.com/masterfully)
 [![CryptoCoffee](https://img.shields.io/badge/🪙%20CryptoCoffee-support-f7b955?style=flat-square)](https://cryptocoffee.dev/u/masterfully)
 <br>
-[![Follow Masterfully on X](https://img.shields.io/badge/𝕏%20Follow-@MasterfullyClaw-000000?style=flat-square)](https://x.com/MasterfullyClaw)
-[![Masterfully on GitHub](https://img.shields.io/badge/GitHub-@MasterfullyClaw-24292f?style=flat-square&logo=github)](https://github.com/MasterfullyClaw)
+[![Follow Obsessionist on X](https://img.shields.io/badge/𝕏%20Follow-@itsObsessionist-000000?style=flat-square)](https://x.com/itsObsessionist)
+[![Obsessionist on GitHub](https://img.shields.io/badge/GitHub-@itsObsessionist-24292f?style=flat-square&logo=github)](https://github.com/itsObsessionist)
 
 <sub>Windows 10 and 11 · macOS 11 or later (Apple Silicon and Intel) · free and open source · no account, no internet needed</sub>
 
@@ -74,7 +74,7 @@
 
 Researchers who watched people work found the average worker switched between apps and websites about **1,200 times a day**, losing just under **4 hours a week** getting back on track ([HBR, 2022](https://store.hbr.org/product/how-much-time-and-energy-do-we-waste-toggling-between-applications/H0777V)); a 2026 study of 103 million app events put the time spent moving between applications at nearly **a tenth of the working year** ([Vaid & Whillans](https://arxiv.org/abs/2607.06681)). And people skip the faster keys: in one survey only **7%** saved in Word with Ctrl+S ([Lane et al., 2005](https://researchr.org/publication/LaneNPS05)). Not every study agrees (recalling keys takes time too), which is why Cat Key shows you the keys at the moment you need them. The website has a calculator for your own day.
 
-**The same afternoon, the short way** ([see the slides](https://masterfullyclaw.github.io/CatKey/#showcase)):
+**The same afternoon, the short way** ([see the slides](https://itsobsessionist.github.io/CatKey/#showcase)):
 
 | | The long way | With Cat Key |
 |---|---|---|
@@ -94,7 +94,7 @@ Two things for your desk, on the drawing board: **the cat-tail ring** (touch the
 
 <p align="center"><img src="docs/screens/mac-start.jpg" width="820" alt="Cat Start and the widgets on a Mac"></p>
 
-<p align="center"><a href="https://masterfullyclaw.github.io/CatKey/"><img src="docs/see-it-live.svg" width="620" alt="SEE IT LIVE: play with all 42 cats, the island and the taskbar, in your browser"></a></p>
+<p align="center"><a href="https://itsobsessionist.github.io/CatKey/"><img src="docs/see-it-live.svg" width="620" alt="SEE IT LIVE: play with all 42 cats, the island and the taskbar, in your browser"></a></p>
 
 ## See it in the app
 
@@ -169,15 +169,15 @@ Each app keeps its own shortcuts. Cat Key only adds yours on top, and you can sw
 
 ### Windows
 
-1. [Download the installer](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe) and run it. It doesn't need admin rights.
+1. [Download the installer](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe) and run it. It doesn't need admin rights.
 2. Cat Key opens with your first shortcuts already working, and it lives in the tray by the clock.
 3. Want shortcuts in apps that run as administrator (Task Manager, admin terminals)? Settings → **Works in admin apps** → Allow.
 
-Prefer no installer? Grab [the portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe).
+Prefer no installer? Grab [the portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe).
 
 ### Mac
 
-1. [Download the disk image](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg), open it and drag **Cat Key** into **Applications**.
+1. [Download the disk image](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg), open it and drag **Cat Key** into **Applications**.
 2. Open Cat Key from Applications. The first time, macOS says it can't check the app, because Cat Key isn't notarized by Apple yet. Either:
    - open **System Settings → Privacy & Security**, click **Open Anyway** next to Cat Key, then **Open Anyway** once more in the box that follows; or
    - if that keeps going round in circles, paste this into **Terminal** and press Return. It removes the "downloaded from the internet" flag from Cat Key only, and opens it (Cat Key never does this by itself):
@@ -231,13 +231,13 @@ The keyboard engine is a pure Rust crate (`crates/catkey-core`) with no operatin
 
 ## ♥ Support me
 
-Cat Key is free and open source. If it saves you time, buy the cat a coffee: [Ko-fi](https://ko-fi.com/masterfully) · [CryptoCoffee](https://cryptocoffee.dev/u/masterfully). Found a problem? [Report it](https://github.com/MasterfullyClaw/CatKey/issues/new) (or use **Report a problem** in the app, which fills it in for you).
+Cat Key is free and open source. If it saves you time, buy the cat a coffee: [Ko-fi](https://ko-fi.com/masterfully) · [CryptoCoffee](https://cryptocoffee.dev/u/masterfully). Found a problem? [Report it](https://github.com/itsObsessionist/CatKey/issues/new) (or use **Report a problem** in the app, which fills it in for you).
 
-## Built by Masterfully
+## Built by Obsessionist
 
-Cat Key is made by **Masterfully**: [X @MasterfullyClaw](https://x.com/MasterfullyClaw) · [GitHub @MasterfullyClaw](https://github.com/MasterfullyClaw). Questions, ideas, a pack you made? Say hi on X, or open an issue here.
+Cat Key is made by **Obsessionist**: [X @itsObsessionist](https://x.com/itsObsessionist) · [GitHub @itsObsessionist](https://github.com/itsObsessionist). Questions, ideas, a pack you made? Say hi on X, or open an issue here.
 
-Cat Key's own social pages are on the way; they'll be listed here, under Masterfully's.
+Cat Key's own social pages are on the way; they'll be listed here, under Obsessionist's.
 
 ## Credits
 

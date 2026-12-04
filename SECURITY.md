@@ -13,8 +13,8 @@ Cat Key is a keyboard-shortcut app, so it has to do things that antivirus progra
 
 The Cat Key program itself contains no network code at all (on Windows it does not even load the system's networking libraries). Two things go online, both to GitHub and nowhere else:
 
-1. **Updates.** Cat Key asks `github.com/MasterfullyClaw/CatKey/releases/latest` which version is newest, using the system's own `curl`. When you update, it downloads the installer from that same releases page and runs it with its progress window showing.
-2. **The pack store and leaderboard.** The window reads two public lists from `raw.githubusercontent.com/MasterfullyClaw/CatKey`. The window is not allowed to contact any other address.
+1. **Updates.** Cat Key asks `github.com/itsObsessionist/CatKey/releases/latest` which version is newest, using the system's own `curl`. When you update, it downloads the installer from that same releases page and runs it with its progress window showing.
+2. **The pack store and leaderboard.** The window reads two public lists from `raw.githubusercontent.com/itsObsessionist/CatKey`. The window is not allowed to contact any other address.
 
 There is no account, no analytics and no telemetry.
 
@@ -27,7 +27,7 @@ There is no account, no analytics and no telemetry.
 
 The releases are not code-signed yet, and an unsigned program that reads the keyboard, types keys and starts with Windows looks like spyware to a scanner that judges by behaviour. That is a false alarm, and you can check it:
 
-- **Compare the fingerprint.** Every file on the [releases page](https://github.com/MasterfullyClaw/CatKey/releases) shows its SHA-256. On Windows, run `Get-FileHash .\CatKey-Setup-x64.exe` in PowerShell and compare.
+- **Compare the fingerprint.** Every file on the [releases page](https://github.com/itsObsessionist/CatKey/releases) shows its SHA-256. On Windows, run `Get-FileHash .\CatKey-Setup-x64.exe` in PowerShell and compare.
 - **See where it was built.** Releases are built by GitHub's own servers from this repository (`.github/workflows/build.yml`) and uploaded by `github-actions[bot]`, never from someone's own computer.
 - **Scan it.** Upload the installer to [virustotal.com](https://www.virustotal.com) to see what about 70 scanners say.
 - **Build it yourself.** See "Build from source" in the README.

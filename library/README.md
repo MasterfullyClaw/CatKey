@@ -8,7 +8,7 @@ Packs are small JSON files (`catkey-pack`) that Cat Key imports: ready-made shor
 ## Share a pack
 
 1. In Cat Key, open the pack (or make one with **Cat Builder**) and press **Share code**, or **Export** to save the file.
-2. [Open a "Share a pack" issue](https://github.com/MasterfullyClaw/CatKey/issues/new?template=share-a-pack.yml) and paste the code or attach the file.
+2. [Open a "Share a pack" issue](https://github.com/itsObsessionist/CatKey/issues/new?template=share-a-pack.yml) and paste the code or attach the file.
 3. Once it's checked (real default shortcuts, sources listed, nothing harmful), it's added to `community/` and appears in everyone's Library.
 
 ## The format

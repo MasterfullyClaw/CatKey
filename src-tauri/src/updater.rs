@@ -17,7 +17,7 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-const REPO: &str = "MasterfullyClaw/CatKey";
+const REPO: &str = "itsObsessionist/CatKey";
 static BUSY: AtomicBool = AtomicBool::new(false);
 /// Set when Cat Key's window is opened again: look soon, if it's been a while.
 static NUDGE: AtomicBool = AtomicBool::new(false);

@@ -4,12 +4,12 @@
 // src-tauri/src/updater.rs when the repository moves, the README and docs/index.html.)
 
 export const AUTHOR = {
-  name: 'Masterfully',
-  handle: 'MasterfullyClaw',
-  github: 'https://github.com/MasterfullyClaw',
-  x: 'https://x.com/MasterfullyClaw',
-  site: 'https://masterfullyclaw.github.io/CatKey/',
-  repo: 'MasterfullyClaw/CatKey',
+  name: 'Obsessionist',
+  handle: 'itsObsessionist',
+  github: 'https://github.com/itsObsessionist',
+  x: 'https://x.com/itsObsessionist',
+  site: 'https://itsobsessionist.github.io/CatKey/',
+  repo: 'itsObsessionist/CatKey',
 };
 
 // The ways to support Cat Key, as shown on the Support button and page.
@@ -18,14 +18,14 @@ export const SUPPORT_WAYS = [
   { id: 'crypto', icon: 'coin', title: 'CryptoCoffee', sub: 'Tip in crypto from your wallet', url: 'https://cryptocoffee.dev/u/masterfully' },
 ];
 
-// Where to follow Masterfully: square tiles under the tips in the Support popover, and links on
+// Where to follow Obsessionist: square tiles under the tips in the Support popover, and links on
 // the Support page. A new one is one more line here. `mark` is a short text mark for the tile
 // (a letter or two, never a brand's logo), `icon` an icon name from app.js for the page.
 export const SOCIALS = [
-  { id: 'x', title: 'X', mark: '𝕏', icon: 'link', sub: '@MasterfullyClaw', url: 'https://x.com/MasterfullyClaw' },
-  { id: 'github', title: 'GitHub', mark: '</>', icon: 'link', sub: '@MasterfullyClaw', url: 'https://github.com/MasterfullyClaw' },
+  { id: 'x', title: 'X', mark: '𝕏', icon: 'link', sub: '@itsObsessionist', url: 'https://x.com/itsObsessionist' },
+  { id: 'github', title: 'GitHub', mark: '</>', icon: 'link', sub: '@itsObsessionist', url: 'https://github.com/itsObsessionist' },
 ];
 
-// Cat Key's own pages (not Masterfully's): shown under his, in the same places. Empty until
+// Cat Key's own pages (not Obsessionist's): shown under his, in the same places. Empty until
 // they exist; a new one is one more line here, the same shape as SOCIALS.
 export const APP_SOCIALS = [];

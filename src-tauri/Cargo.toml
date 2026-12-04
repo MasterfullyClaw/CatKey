@@ -1,8 +1,8 @@
 [package]
 name = "catkey"
-version = "2.18.0"
+version = "2.18.1"
 description = "Cat Key - a purr-fect keyboard shortcut remapper for Windows"
-authors = ["Masterfully"]
+authors = ["Obsessionist"]
 edition = "2021"
 license = "MIT"
 default-run = "CatKey"

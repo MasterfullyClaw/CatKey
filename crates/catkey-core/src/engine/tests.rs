@@ -472,7 +472,7 @@ fn missed_win_release_is_detected() {
     assert_eq!(d(&mut e, m, b'C'), swallow("LCtrl↓ · LAlt↑ C↓"));
 }
 
-/// The bug Masterfully pinned down: in File Explorer, the first Alt+W or Alt+T after
+/// The bug Obsessionist pinned down: in File Explorer, the first Alt+W or Alt+T after
 /// pressing Alt did nothing; pressing the letter again (Alt still held) worked. PowerToys
 /// Grab And Move holds Alt back, so Windows says "Alt is up" for that first key, and
 /// Cat Key believed it. In the same window, our own record of the Alt key wins.
