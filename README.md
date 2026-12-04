@@ -36,14 +36,32 @@
 <p align="center"><img src="docs/screens/taskbar-live.jpg" width="820" alt="The Cat Taskbar: Start, Cat Finder, CatGPT, apps rising in a wave, tray icons, the clock, and a tail"></p>
 <p align="center"><sub><b>The Cat Taskbar.</b> Start is your cat's nose, your apps rise in a wave, your tray icons sit by the clock, and the tail shows the desktop.</sub></p>
 
-<p align="center"><img src="docs/screens/catgpt-app.jpg" width="820" alt="The CatGPT app: a sidebar of terminals grouped by folder, Claude Code working in one, and a terminal in soft, readable colours"></p>
-<p align="center"><sub><b>The CatGPT app.</b> Your terminals, made for reading, with Claude Code and Codex one click away; your AI chats and everything you made for them, in one window.</sub></p>
+## 🖥️ Cat Terminal: your terminal, on steroids
+
+**New in the CatGPT app**, its own window on Windows and Mac. The Mac's Terminal and Windows' PowerShell, organised, styled and easy on the eyes, with Claude Code and Codex one click away.
+
+<p align="center"><img src="docs/screens/term-claude.jpg" width="820" alt="Cat Terminal: a sidebar of terminals grouped by folder, and Claude Code working in one"></p>
+
+| | |
+|---|---|
+| 📖 **Made for reading** | Soft colours that never glare, Geist Mono or your system's font, your size, line spacing and cursor. Text always keeps its contrast. |
+| 🗂️ **A sidebar of terminals** | Grouped by folder, each saying what it's doing: working, waiting or ended. Rename with a double-click; restart or close from the bar. |
+| ✻ **Claude Code and Codex, one click** | Each in its own terminal, in the folder you want, with a sign while it's working. Every agent in one list. |
+| ♾️ **They keep running** | Close the window and your terminals carry on; open it again and everything they printed is still there. |
+| 🐾 **Drop, click, open here** | Drop files to type their paths, click links to open them, and "Open a terminal here" from any folder in Cat Finder. |
+| 🐚 **Your own shell** | zsh, bash or fish on a Mac; PowerShell 7, Windows PowerShell, Command Prompt or Git Bash on Windows. |
+
+<p align="center"><img src="docs/screens/term-looks.jpg" width="820" alt="Four looks: Cat, Midnight, Ember and Paper"></p>
+
+<p align="center"><img src="docs/screens/term-chats.jpg" width="820" alt="Chats and AI apps: the AI apps that are open, recent chats, and the agents working in your terminals"></p>
+
+<p align="center"><sub><b>Keys:</b> <kbd>⌘T</kbd> new terminal · <kbd>⇧⌘T</kbd> Claude Code · <kbd>⌘W</kbd> close · <kbd>⌘K</kbd> clear · <kbd>⌘1…9</kbd> jump · <kbd>⌘[</kbd> <kbd>⌘]</kbd> next. On Windows: <kbd>Ctrl+Shift+T</kbd>, <kbd>W</kbd>, <kbd>K</kbd>, <kbd>Ctrl+Tab</kbd>; <kbd>Ctrl+C</kbd> copies what's picked.</sub></p>
 
 <p align="center"><img src="docs/screens/clocks.jpg" width="720" alt="The cat clock, whose eyes follow your mouse, and three small clocks"></p>
 
 ## New
 
-- **The CatGPT app**, in its own window on Windows and Mac: **terminals made for reading** (your own shell, soft colours, Geist Mono or your system's font, your size and spacing), a **sidebar of terminals** grouped by folder that keep running while the window is shut, **Claude Code and Codex in one click**, **everything you made** for the AI (pick what goes, or send just your words), and **your AI apps and chats** in one place. Cat Finder can open a terminal in any folder.
+- **Cat Terminal, in the CatGPT app** (more above), in its own window on Windows and Mac: **terminals made for reading** (your own shell, soft colours, Geist Mono or your system's font, your size and spacing), a **sidebar of terminals** grouped by folder that keep running while the window is shut, **Claude Code and Codex in one click**, **everything you made** for the AI (pick what goes, or send just your words), and **your AI apps and chats** in one place. Cat Finder can open a terminal in any folder.
 - **CatGPT on the island**: pick what goes with a send (All or None), send with or without words; **Clear** tidies the island and keeps everything in the app.
 - **Cat Finder**: a **column view** like the Finder's (with the review pane beside it), **⇧⌘G / Ctrl+Shift+G** to go to any path or find a file by name, files you **drag out** land in other apps (a chat, an editor, a folder), and a folder dropped on the side gets pinned. Tiny key hints on the buttons.
 - **The app switcher**: give any app a key of its own, a letter or a number, for good. The rest are numbered 1 to 0, then A, B, C… The paw in the corner takes a little bow when you rest on it.

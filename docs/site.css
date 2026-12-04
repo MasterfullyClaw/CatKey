@@ -642,3 +642,14 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
 .soc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; }
 .soc-row > span { width: 100%; text-align: center; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--mu); }
 .soc-row em { font-style: normal; font-size: 13px; color: var(--mu); }
+
+/* Cat Terminal */
+.term-hero { margin: 8px auto 34px; max-width: 1060px; }
+.term-hero img, #terminal .pic img { width: 100%; display: block; border-radius: 16px; box-shadow: 0 0 0 1px var(--line), 0 30px 80px -30px color-mix(in srgb, var(--ac) 45%, transparent); }
+.term-feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 56px; }
+.term-feats > div { display: grid; gap: 6px; padding: 18px 20px; border-radius: 18px; background: var(--s1); box-shadow: inset 0 0 0 1px var(--line); }
+.term-feats b { font-size: 16px; }
+.term-feats span { color: var(--mu); font-size: 14px; line-height: 1.5; }
+.term-keys { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 18px 0 8px; color: var(--mu); font-size: 13.5px; }
+.term-keys kbd { display: inline-block; min-width: 22px; padding: 3px 7px; border-radius: 7px; background: var(--s2); box-shadow: inset 0 -1.5px 0 rgba(0,0,0,.4), inset 0 0 0 1px var(--line); color: var(--tx); font: 600 12.5px 'Geist Mono', ui-monospace, monospace; text-align: center; }
+@media (max-width: 900px) { .term-feats { grid-template-columns: 1fr; } }
