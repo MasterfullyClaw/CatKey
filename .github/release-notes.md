@@ -1,7 +1,11 @@
-## Cat Key 2.15.2: Support Me
+## Cat Key 2.15.3: a tidier Support Me
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Better**
+- The **Support Me** button at the top of the sidebar no longer squeezes its words onto two lines: **Support Me** stands on its own, with **by Masterfully** neatly underneath and the heart in its own circle.
+
+### Also in 2.15.2
 **Better**
 - The heart button at the top and the one in the sidebar now say **Support Me**, and so does the page they open.
 

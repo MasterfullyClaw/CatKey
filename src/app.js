@@ -628,7 +628,8 @@ function renderTitleBits(silent = S.config.settings.sounds === false) {
  *  to support Cat Key; click it for the Support page (and who makes it). */
 function supportPin() {
   const pin = h('button', { class: 'sup-pin', type: 'button', 'aria-current': S.view === 'support' ? 'page' : null, title: 'Support Cat Key', onclick: () => { supHide(true); FIND = ''; setView('support'); } },
-    h('span', { class: 'ic', html: icon('heart') }), h('span', { text: 'Support Me' }), h('span', { class: 'by', text: `by ${AUTHOR.name}` }));
+    h('span', { class: 'ic', html: icon('heart') }),
+    h('span', { class: 'txt' }, h('b', { text: 'Support Me' }), h('span', { class: 'by', text: `by ${AUTHOR.name}` })));
   supHover(pin, 'side');
   return h('div', { class: 'side-sup' }, pin);
 }
