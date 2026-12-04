@@ -544,3 +544,10 @@ html.calm .isl .note-ic, html.calm .isl .r-mid, html.calm .isl .body::after { an
 .ai-foot { margin-top: 2px; padding: 0 4px; }
 .ai-peek { bottom: 46px; }
 .ai-connect { bottom: 46px; }
+
+/* ---------- the volume keys: a bar on the island instead of Windows' own box */
+.isl.volhud:not(.open) .r-mid { display: flex; align-items: center; justify-content: center; padding: 0 6px; }
+.vbar { display: block; width: 100%; height: 6px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+.vfill { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--ac) 70%, white), var(--ac)); box-shadow: 0 0 10px var(--glow, transparent); transition: width .14s var(--ease, ease); }
+.isl.volhud:not(.open) .r-right { color: var(--tx, #F5F5F6); font-variant-numeric: tabular-nums; font-weight: 600; min-width: 34px; text-align: right; }
+.note-ic.vol.muted { color: var(--mu, #9B9BA3); }

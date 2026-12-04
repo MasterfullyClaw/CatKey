@@ -569,6 +569,9 @@ pub struct IslandSettings {
     /// The card it opens on: "last" (where you left it) or "music".
     #[serde(default = "island_first")]
     pub opens_on: String,
+    /// The volume keys show the volume on the island, in place of Windows' own box.
+    #[serde(default = "yes")]
+    pub volume: bool,
 }
 
 fn island_style() -> String {
@@ -580,7 +583,7 @@ fn island_first() -> String {
 
 impl Default for IslandSettings {
     fn default() -> Self {
-        Self { on: true, style: island_style(), slim: true, music: true, hide_fullscreen: true, ears: true, opens_on: island_first() }
+        Self { on: true, style: island_style(), slim: true, music: true, hide_fullscreen: true, ears: true, opens_on: island_first(), volume: true }
     }
 }
 

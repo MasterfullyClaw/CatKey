@@ -2946,7 +2946,7 @@ function renderSettings() {
 }
 
 // ---- The Cat Island
-const islandNow = () => ({ on: true, style: 'notch', slim: true, music: true, hideFullscreen: true, ears: true, opensOn: 'last', ...(S.config.settings.island || {}) });
+const islandNow = () => ({ on: true, style: 'notch', slim: true, music: true, hideFullscreen: true, ears: true, opensOn: 'last', volume: true, ...(S.config.settings.island || {}) });
 const setIsland = (p) => commitSettings({ island: { ...islandNow(), ...p } });
 function islandSection() {
   const is = islandNow();
@@ -2954,7 +2954,7 @@ function islandSection() {
   const seg = (label, cur, opts, fn) => h('div', { class: 'seg soft', role: 'group', 'aria-label': label },
     ...opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(cur === v), text: l, onclick: () => fn(v) })));
   return h('section', { style: { gap: '0' } }, h('h2', { text: 'Cat Island', style: { marginBottom: '4px' } }),
-    settingRow('Show the Cat Island', 'A little black notch at the top of the screen. Resting, it shows the song that’s playing, the ambience, a running timer, or what you just copied. Rest the pointer on it and it opens: CatGPT, music, ambience, the shelf, your copies, the focus timer and your computer. Clicks anywhere around it go straight through, and it never takes the keyboard.',
+    settingRow('Show the Cat Island', 'A little black notch at the top of the screen. Resting, it shows the song that’s playing, the ambience, a running timer, or what you just copied. Rest the pointer on it and it opens: CatGPT, music, ambience, the shelf, your copies, the focus timer and your computer. Clicks anywhere around it go straight through, and it only takes the keyboard while you type in one of its boxes.',
       switchEl(is.on, 'Show the Cat Island', () => setIsland({ on: !is.on }))),
     settingRow('Shape', 'Notch hangs from the top edge of the screen, with the ears and a tail dangling below it. Island floats just under the edge, ears up.',
       seg('Shape', is.style, [['notch', 'Notch'], ['island', 'Island']], (v) => setIsland({ style: v }))),
@@ -2964,6 +2964,8 @@ function islandSection() {
       switchEl(is.ears !== false, 'Cat ears, paws and tail', () => setIsland({ ears: is.ears === false }))),
     settingRow('What’s playing', mac ? 'Music shows on Windows for now.' : 'The song from Spotify, a browser or any music app, with play, skip and scrub, read from Windows’ own media controls.',
       switchEl(is.music !== false, 'What’s playing', () => setIsland({ music: is.music === false }))),
+    mac ? null : settingRow('Volume on the island', 'The volume keys show the volume on the island, in your cat’s colour, instead of Windows’ own box. While the island is hidden (a game or a film), Windows shows its box as usual.',
+      switchEl(is.volume !== false, 'Volume on the island', () => setIsland({ volume: is.volume === false }))),
     settingRow('Step aside for games and films', 'Hides while something fills the whole screen.',
       switchEl(is.hideFullscreen !== false, 'Step aside for games and films', () => setIsland({ hideFullscreen: is.hideFullscreen === false }))),
     settingRow('When it opens', 'The card it opens on: the one you left it on, or always the music.',

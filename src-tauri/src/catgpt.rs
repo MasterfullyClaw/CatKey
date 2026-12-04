@@ -1976,6 +1976,26 @@ fn ci_clicks() {
         std::thread::sleep(Duration::from_millis(600));
         page("island", "(() => { const i = document.getElementById('ci-type'); window.__TAURI__.core.invoke('page_log', { msg: 'catgpt: clicks: island typing got [' + (i ? i.value : '?') + ']' }); i?.remove(); window.__TAURI__.core.invoke('island_keys', { on: false }); })()");
         std::thread::sleep(Duration::from_millis(800));
+        // The volume keys go to the island: it changes the volume itself (and shows it).
+        let before = crate::control::volume(None, None);
+        crate::log(&format!("catgpt: clicks: island volume: here {}, volume before {:?}", crate::island::volume_here(), before));
+        crate::island::volume_key(0xAF);
+        std::thread::sleep(Duration::from_millis(700));
+        ci_picture("island-volume");
+        crate::log(&format!("catgpt: clicks: island volume: after a volume-up key {:?}", crate::control::volume(None, None)));
+        crate::island::volume_key(0xAE);
+        std::thread::sleep(Duration::from_millis(500));
+        // A Windows key the hook never saw: Windows' own Start opens, and Cat Start replaces it.
+        if let Some(w) = a.get_webview_window("catstart") {
+            let _ = w.hide();
+        }
+        std::thread::sleep(Duration::from_millis(600));
+        crate::win::tap_key(0x5B, true);
+        std::thread::sleep(Duration::from_millis(2200));
+        crate::log(&format!("catgpt: clicks: uninvited Windows Start: Cat Start {}, in front {}", shown("catstart"), crate::win::front_window()));
+        ci_picture("uninvited-start");
+        page("catstart", "window.__TAURI__.core.invoke('catstart_hide')");
+        std::thread::sleep(Duration::from_millis(600));
     }
     pulse("after Start");
     std::thread::sleep(Duration::from_secs(2));

@@ -921,6 +921,10 @@ pub static WIN_START: AtomicBool = AtomicBool::new(false);
 pub static WIN_NUMBERS: AtomicBool = AtomicBool::new(false);
 static WIN_HELD: AtomicBool = AtomicBool::new(false);
 static WIN_ALONE: AtomicBool = AtomicBool::new(false);
+/// When the Windows key was last let go on its own and opened Cat Start (GetTickCount).
+pub static LONE_WIN_AT: AtomicU32 = AtomicU32::new(0);
+/// When the Windows key last went with another key (Win+S, Win+E…).
+pub static WIN_COMBO_AT: AtomicU32 = AtomicU32::new(0);
 /// A Win+number was ours: the Windows key's release mustn't open Start.
 static WIN_ATE: AtomicBool = AtomicBool::new(false);
 /// Which number keys went down with the Windows key (their releases are ours too).
@@ -976,6 +980,17 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
                 return true;
             }
         }
+        // Volume keys while the island is on screen: the island changes the volume and shows
+        // it, and Windows never sees the key (so its own volume box doesn't show as well).
+        if !really_injected && matches!(ev.vk, 0xAD..=0xAF) && crate::island::volume_here() {
+            if ev.down {
+                crate::island::volume_key(ev.vk);
+            }
+            if logging {
+                diag_line(format!("{}{}  from keyboard  → the island shows the volume", key_name(ev.vk), if ev.down { "↓" } else { "↑" }));
+            }
+            return true;
+        }
         let held = if logging { held_now() } else { String::new() };
         let mut swallow = ctx.engine.handle(ev, &mut ctx.env);
         if !really_injected {
@@ -1014,6 +1029,7 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
                         swallow = true;
                         lone_win.push(Out::Dummy);
                         lone_win.push(Out::Raw { vk: ev.vk, scan: ev.scan, extended: ev.extended, down: false });
+                        LONE_WIN_AT.store(GetTickCount().max(1), Ordering::SeqCst);
                         crate::catstart::from_win_key();
                     } else if ate && !swallow {
                         // Only our Win+number went with it: no Start either.
@@ -1038,6 +1054,9 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
                 }
             } else if ev.down {
                 WIN_ALONE.store(false, Ordering::SeqCst);
+                if WIN_HELD.load(Ordering::SeqCst) {
+                    WIN_COMBO_AT.store(GetTickCount().max(1), Ordering::SeqCst);
+                }
             }
         }
         let mut deferred = false;

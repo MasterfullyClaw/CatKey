@@ -240,15 +240,22 @@ function renderRest() {
   const live = { L: $('#r-left'), M: $('#r-mid'), R: $('#r-right') };
   const L = h('span'), M = h('span'), R = h('span');
   let mode = 'idle';
-  if (S.note && Date.now() < S.noteUntil) mode = 'note';
+  if (S.vol && Date.now() < S.volUntil) mode = 'vol';
+  else if (S.note && Date.now() < S.noteUntil) mode = 'note';
   else if (S.timer && S.timer.state !== 'idle') mode = 'timer';
   else if (S.settings.music && S.media?.playing) mode = 'music';
   else if (ambOn().length) mode = 'amb';
   const purring = ambOn().includes('purr');
   isl.classList.toggle('purring', purring);
-  isl.classList.toggle('note', mode === 'note');
+  isl.classList.toggle('note', mode === 'note' || mode === 'vol');
+  isl.classList.toggle('volhud', mode === 'vol');
   isl.classList.toggle('wide', mode === 'music' || mode === 'timer' || mode === 'amb');
-  if (mode === 'note') {
+  if (mode === 'vol') {
+    const { level, muted } = S.vol;
+    L.append(h('span', { class: `note-ic vol${muted ? ' muted' : ''}`, html: icon(muted || !level ? 'mute' : 'vol') }));
+    M.append(h('span', { class: 'vbar' }, h('span', { class: 'vfill', style: { width: `${muted ? 0 : level}%` } })));
+    R.textContent = muted ? 'Muted' : `${level}`;
+  } else if (mode === 'note') {
     const k = S.note.kind;
     L.append(h('span', { class: `note-ic ${k}`, html: k === 'rec' ? '<span class="rec-dot"></span>' : icon(NOTE_ICON[k] || 'paw') }));
     M.textContent = S.note.text;
@@ -1051,6 +1058,19 @@ async function boot() {
   listen('ck://dock-drag', (e) => dragPhase(e.payload));
   listen('ck://island-slim', (e) => { isl.classList.toggle('slim', S.settings.slim !== false && !!e.payload); shape.now(900); });
   listen('ck://island-note', (e) => note(e.payload?.kind || 'paw', e.payload?.text || ''));
+  // The volume keys: the island shows the volume for a moment (Windows' own box stays away).
+  listen('ck://island-volume', (e) => {
+    const p = e.payload || {};
+    S.vol = { level: Math.round(p.level || 0), muted: !!p.muted };
+    S.volUntil = Date.now() + 1700;
+    isl.style.setProperty('--nw', '290px');
+    isl.classList.remove('note2');
+    if (S.ctl) { S.ctl = { ...S.ctl, volume: S.vol.level, muted: S.vol.muted }; if (S.open && S.tab === 'ctl') paintCtl(); }
+    renderRest();
+    shape.now(1200);
+    clearTimeout(S.volT);
+    S.volT = setTimeout(() => { renderRest(); shape.now(900); }, 1730);
+  });
   listen('ck://ambience', (e) => ambTake(e.payload));
   listen('ck://island-open', (e) => openFromKeys(e.payload));
   listen('ck://catgpt', (e) => { if (S.ai) { S.ai = { ...S.ai, items: e.payload || [] }; if (S.open && S.tab === 'ai') renderCard(); } });

@@ -1,5 +1,13 @@
 [
  {
+  "version": "2.17.0",
+  "date": "2026-12-04",
+  "lines": [
+   "Windows: the volume keys show a volume bar on the island instead of Windows' own box",
+   "Windows' own Start never opens in place of Cat Start (it's closed and Cat Start opens)"
+  ]
+ },
+ {
   "version": "2.16.2",
   "date": "2026-12-04",
   "lines": [

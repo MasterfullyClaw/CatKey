@@ -30,6 +30,77 @@ fn now_ms() -> u64 {
 
 pub fn start(app: &AppHandle) {
     *APP.lock().unwrap() = Some(app.clone());
+    #[cfg(windows)]
+    std::thread::spawn(watch_windows_start);
+}
+
+/// Until when Windows' own Start may open (asked for with Cat Start's Windows Start button).
+static ALLOW_WIN_START: AtomicU64 = AtomicU64::new(0);
+
+/// While the Cat Taskbar has the taskbar's place and the Windows key opens Cat Start,
+/// Windows' own Start must not open by itself. It still could: a Windows key the keyboard
+/// hook never saw (pressed over a window that runs as administrator, or in a slow moment),
+/// or a click that landed on Windows' hidden taskbar. When it shows up uninvited, it's
+/// closed and Cat Start opens in its place.
+#[cfg(windows)]
+fn watch_windows_start() {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetForegroundWindow, GetWindowTextW, GetWindowThreadProcessId};
+    let mut prev: usize = 0;
+    loop {
+        std::thread::sleep(Duration::from_millis(120));
+        if !crate::taskbar::replacing() || !crate::hook::WIN_START.load(Ordering::SeqCst) {
+            prev = 0;
+            continue;
+        }
+        let fg = unsafe { GetForegroundWindow() };
+        if fg as usize == prev {
+            continue;
+        }
+        prev = fg as usize;
+        if fg.is_null() {
+            continue;
+        }
+        let (class, title, exe) = unsafe {
+            let mut buf = [0u16; 128];
+            let n = GetClassNameW(fg, buf.as_mut_ptr(), buf.len() as i32);
+            let class = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
+            let n = GetWindowTextW(fg, buf.as_mut_ptr(), buf.len() as i32);
+            let title = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(fg, &mut pid);
+            (class, title, crate::win::window_exe(fg, pid).unwrap_or_default())
+        };
+        if class != "Windows.UI.Core.CoreWindow" {
+            continue;
+        }
+        let host = matches!(exe.as_str(), "startmenuexperiencehost.exe" | "searchhost.exe" | "searchapp.exe");
+        let now_t = unsafe { GetTickCount() };
+        let lately = |at: u32| at != 0 && now_t.wrapping_sub(at) < 1500;
+        // "Start", or "Search" (newer Windows shows its Start under that name too). Search asked
+        // for on purpose (Win+S, Win+Q) went with another key, which the check below lets be.
+        let start = host && (title == "Start" || title == "Search");
+        if !start || lately(crate::hook::WIN_COMBO_AT.load(Ordering::SeqCst)) || now_ms() < ALLOW_WIN_START.load(Ordering::SeqCst) {
+            continue;
+        }
+        crate::log(&format!("cat start: Windows' own Start opened by itself ({exe} \"{title}\"); closed it, Cat Start instead"));
+        crate::win::tap_key(0x1B, false);
+        std::thread::sleep(Duration::from_millis(140));
+        show_now();
+    }
+}
+
+/// Open Cat Start (never close it), even straight after it was hidden.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn show_now() {
+    std::thread::spawn(|| {
+        let Some(app) = app_handle() else { return };
+        if app.get_webview_window("catstart").map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false) {
+            return;
+        }
+        HIDDEN_AT.store(0, Ordering::SeqCst);
+        toggle_now();
+    });
 }
 
 fn app_handle() -> Option<AppHandle> {
@@ -694,6 +765,7 @@ pub async fn catstart_files(q: String) -> Vec<RecentFile> {
 #[tauri::command]
 pub fn catstart_windows_start(app: AppHandle) {
     catstart_hide(app);
+    ALLOW_WIN_START.store(now_ms() + 4000, Ordering::SeqCst);
     #[cfg(windows)]
     std::thread::spawn(|| {
         std::thread::sleep(Duration::from_millis(160));

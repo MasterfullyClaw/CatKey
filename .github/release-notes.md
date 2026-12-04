@@ -1,7 +1,14 @@
-## Cat Key 2.16.2: typing on the island
+## Cat Key 2.17.0: volume on the island
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **Windows: the volume keys show on the island.** Volume up, down and mute change the volume and show a bar on the island in your cat's colour, and Windows' own volume box stays away (no doubles). While the island is hidden for a game or a film, Windows shows its box as usual. Switch it off in Cat Island settings if you prefer Windows' box.
+
+**Fixed**
+- **Windows' own Start no longer opens in place of Cat Start.** If it ever opens by itself (a Windows key pressed over a window running as administrator, or a click that lands on Windows' hidden taskbar), Cat Key closes it at once and opens Cat Start instead. Win+S and Cat Start's own Windows Start button still open Windows' menus as asked.
+
+### Also in 2.16.2
 **Fixed**
 - **Windows: you can always type on the island.** CatGPT's "Ask about it" box, the web address box and notes sometimes ignored the keyboard until Cat Key was restarted. Clicking any of them now gives the island the keyboard while you type, and gives it back to your app when you're done. The island also stays open while you're typing, even if the pointer wanders off.
 

@@ -455,6 +455,45 @@ pub fn island_open_settings(app: AppHandle) {
     let _ = app.emit_to("main", "ck://goto", "island");
 }
 
+/// The volume keys go to the island (Windows): it's on screen and you want the volume there.
+/// Then the hook keeps the keys from Windows (so its own volume box never shows as well),
+/// and the island changes the volume and shows it.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn volume_here() -> bool {
+    let s = settings();
+    s.on && s.volume && !HIDDEN.load(Ordering::SeqCst) && app_handle().and_then(|a| a.get_webview_window("island")).is_some()
+}
+
+/// A volume key (from the keyboard hook's thread): done on a thread of its own, in order.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn volume_key(vk: u8) {
+    use std::sync::mpsc::{channel, Sender};
+    static TX: Mutex<Option<Sender<u8>>> = Mutex::new(None);
+    let mut g = TX.lock().unwrap();
+    if g.is_none() {
+        let (tx, rx) = channel::<u8>();
+        std::thread::spawn(move || {
+            while let Ok(vk) = rx.recv() {
+                let (v, muted) = crate::control::volume(None, None);
+                let Some(v) = v else { continue };
+                // Windows' own steps: two at a time; up or down also unmutes.
+                let (v, muted) = match vk {
+                    0xAF => crate::control::volume(Some((v + 2).min(100)), Some(false)),
+                    0xAE => crate::control::volume(Some(v.saturating_sub(2)), Some(false)),
+                    _ => crate::control::volume(None, Some(!muted)),
+                };
+                if let Some(app) = app_handle() {
+                    let _ = app.emit_to("island", "ck://island-volume", serde_json::json!({ "level": v.unwrap_or(0), "muted": muted }));
+                }
+            }
+        });
+        *g = Some(tx);
+    }
+    if let Some(tx) = g.as_ref() {
+        let _ = tx.send(vk);
+    }
+}
+
 /// A text box on the island was clicked (Ask about it, the web address, a note): let the
 /// island take the keyboard for a moment, or (`on` false) give it back. The island normally
 /// can't be the window you type into, so your app keeps the keyboard when you click its
