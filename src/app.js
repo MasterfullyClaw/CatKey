@@ -5800,17 +5800,17 @@ function renderPerms() {
       h('p', { class: 'hint', text: mac
         ? 'What macOS lets Cat Key do. Green is allowed. Allow opens the right page of System Settings; if Cat Key isn’t in its list, drag it in from the little card that comes up at the bottom of the screen (or press + and pick Cat Key in Applications). Every update needs them once more: macOS sees each new version as a new app.'
         : 'What Windows lets Cat Key do. Green is allowed.' }),
+      // macOS only sees a permission switched on once the app starts again.
+  mac ? h('div', { class: 'perm-restart' },
+    h('div', { class: 'pr-txt' },
+      h('h3', { text: 'Switched it on, but it still says no?' }),
+      h('p', { class: 'hint', text: 'macOS often only lets Cat Key use a permission after Cat Key starts again. Quit and reopen it: everything comes back as it was, and the new permission counts.' })),
+    h('button', { class: 'btn big strong pr-btn', type: 'button', html: `${icon('refresh')}<span>Quit and reopen Cat Key</span>`,
+      onclick: () => invoke('app_relaunch').catch((e) => toast(String(e), { kind: 'err' })) })) : null,
       ess.length ? h('h3', { text: 'Needed to work' }) : null, ...ess.map(permRow),
       opt.length ? h('h3', { text: 'For some parts' }) : null, ...opt.map(permRow),
       list.length ? null : h('p', { class: 'hint', text: 'Looking…' }),
-      h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn small', type: 'button', html: `${icon('refresh')}<span>Check again</span>`, onclick: () => permsLoad().then(() => { renderPerms(); renderSide(); }) }))),
-    // macOS only sees a permission switched on once the app starts again.
-    mac ? h('section', { class: 'wr-card perm-restart' },
-      h('div', { class: 'pr-txt' },
-        h('h3', { text: 'Switched it on, but it still says no?' }),
-        h('p', { class: 'hint', text: 'macOS often only lets Cat Key use a permission after Cat Key starts again. Quit and reopen it: everything comes back as it was, and the new permission counts.' })),
-      h('button', { class: 'btn big strong pr-btn', type: 'button', html: `${icon('refresh')}<span>Quit and reopen Cat Key</span>`,
-        onclick: () => invoke('app_relaunch').catch((e) => toast(String(e), { kind: 'err' })) })) : null);
+      h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn small', type: 'button', html: `${icon('refresh')}<span>Check again</span>`, onclick: () => permsLoad().then(() => { renderPerms(); renderSide(); }) }))));
 }
 
 /** The keys that open Cat Start on a Mac (⌘⌥Space unless you change them), as a shortcut of
