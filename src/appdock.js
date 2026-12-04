@@ -548,8 +548,8 @@ function renderSys() {
   const net = st.net === 'none' ? 'none' : st.net === 'wired' ? 'wired' : 'wifi';
   const quick = h('button', { class: 'quick', type: 'button', 'aria-label': 'Network, sound and battery',
     onclick: () => { hideTip(); sysDo('quick'); },
-    oncontextmenu: (e) => { e.preventDefault(); hideTip(); sysDo('winquick'); },
-    onpointerenter: (e) => showTip(st.battery != null ? `${net === 'none' ? 'No internet' : 'Connected'} · ${st.battery}%${st.charging ? ' (charging)' : ''} · scroll for volume` : `${net === 'none' ? 'No internet' : 'Connected'} · scroll for volume`, e.currentTarget),
+    oncontextmenu: (e) => { e.preventDefault(); hideTip(); sysDo('catquick'); },
+    onpointerenter: (e) => showTip(`${net === 'none' ? 'No internet' : 'Connected'}${st.battery != null ? ` · ${st.battery}%${st.charging ? ' (charging)' : ''}` : ''}\nClick: Windows' quick settings · right-click: the island's · scroll: volume`, e.currentTarget, true),
     onpointerleave: hideTip },
     h('span', { html: ICON[net] }), h('span', { html: ICON.sound }),
     st.battery != null ? h('span', { class: `bat${st.charging ? ' chg' : st.battery <= 15 ? ' low' : ''}`, html: `${battery(st.battery, st.charging)}<span>${st.battery}%</span>` }) : null);

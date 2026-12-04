@@ -14,6 +14,14 @@ pub struct Controls {
     /// On or off, or None when there isn't one (or it can't be told).
     pub wifi: Option<bool>,
     pub bluetooth: Option<bool>,
+    /// The microphone in use: 0–100, and whether it's muted.
+    pub mic: Option<u32>,
+    pub mic_muted: bool,
+    /// Where the sound plays, and which microphone listens (their names).
+    pub output: Option<String>,
+    pub input: Option<String>,
+    /// The Wi-Fi network you're on, when the system says.
+    pub wifi_name: Option<String>,
 }
 
 // ------------------------------------------------------------------ volume
@@ -175,7 +183,10 @@ pub fn radio(kind: &str, set: Option<bool>) -> Option<bool> {
     }
     #[cfg(not(windows))]
     {
-        let _ = (kind, set);
+        if kind == "wifi" {
+            return crate::ctl_lists::mac_wifi(set);
+        }
+        let _ = set;
         None
     }
 }
@@ -187,8 +198,15 @@ pub fn all() -> Controls {
     let bright = within(1500, || brightness(None));
     let wifi = within(1500, || radio("wifi", None));
     let bt = within(1500, || radio("bluetooth", None));
+    let mic = within(1500, || crate::ctl_lists::mic(None, None));
+    let outs = within(1500, || crate::ctl_lists::audio(false));
+    let ins = within(1500, || crate::ctl_lists::audio(true));
+    let wifi = wifi.flatten();
+    let wifi_name = if wifi == Some(true) { within(1500, crate::ctl_lists::wifi_name).flatten() } else { None };
     let (volume, muted) = vol.unwrap_or((None, false));
-    Controls { volume, muted, brightness: bright.flatten(), wifi: wifi.flatten(), bluetooth: bt.flatten() }
+    let (mic, mic_muted) = mic.unwrap_or((None, false));
+    let now = |l: Option<Vec<crate::ctl_lists::AudioDev>>| l.and_then(|l| l.into_iter().find(|d| d.on)).map(|d| d.name);
+    Controls { volume, muted, brightness: bright.flatten(), wifi, bluetooth: bt.flatten(), mic, mic_muted, output: now(outs), input: now(ins), wifi_name }
 }
 
 /// Run `f` on its own thread; its answer if it comes within `ms` (otherwise None, and it's
@@ -226,6 +244,12 @@ pub async fn control_set(what: String, value: serde_json::Value) -> Controls {
             "wifi" | "bluetooth" => {
                 radio(&what, value.as_bool());
             }
+            "mic" => {
+                crate::ctl_lists::mic(value.as_u64().map(|v| v as u32), None);
+            }
+            "micmute" => {
+                crate::ctl_lists::mic(None, value.as_bool());
+            }
             _ => {}
         }
         all()
@@ -247,6 +271,8 @@ pub fn control_open(what: String) -> Result<(), String> {
             "wifi" => "ms-settings:network-wifi",
             "bluetooth" => "ms-settings:bluetooth",
             "battery" => "ms-settings:batterysaver",
+            "mic" => "ms-settings:sound",
+            "networks" => "ms-availablenetworks:",
             _ => return Err("Unknown.".into()),
         };
         crate::win::open_url(url)

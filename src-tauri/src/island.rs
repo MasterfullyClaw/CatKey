@@ -62,6 +62,7 @@ pub fn set_settings(s: &IslandSettings) {
         show(&app);
         watch();
     } else if let Some(w) = app.get_webview_window("island") {
+        VOLUME_READY.store(false, Ordering::SeqCst);
         crate::shape::hide(&w);
     }
 }
@@ -200,6 +201,7 @@ fn watch() {
         let Some(app) = app_handle() else { continue };
         let s = settings();
         if !s.on || CAPTURE.load(Ordering::SeqCst) {
+            VOLUME_READY.store(false, Ordering::SeqCst);
             continue;
         }
         // A new screen arrangement or resolution moves the notch: follow it.
@@ -258,6 +260,7 @@ fn watch() {
         if SLIM.swap(slim, Ordering::SeqCst) != slim {
             let _ = app.emit_to("island", "ck://island-slim", slim);
         }
+        VOLUME_READY.store(s.volume && !full && app.get_webview_window("island").is_some(), Ordering::SeqCst);
         if HIDDEN.swap(full, Ordering::SeqCst) != full {
             if let Some(w) = app.get_webview_window("island") {
                 if full {
@@ -458,11 +461,13 @@ pub fn island_open_settings(app: AppHandle) {
 /// The volume keys go to the island (Windows): it's on screen and you want the volume there.
 /// Then the hook keeps the keys from Windows (so its own volume box never shows as well),
 /// and the island changes the volume and shows it.
+/// Read by the keyboard hook, so it's a single flag (kept up to date by the island's watch):
+/// the hook must answer Windows at once, or Windows stops asking it for a while.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn volume_here() -> bool {
-    let s = settings();
-    s.on && s.volume && !HIDDEN.load(Ordering::SeqCst) && app_handle().and_then(|a| a.get_webview_window("island")).is_some()
+    VOLUME_READY.load(Ordering::Relaxed)
 }
+static VOLUME_READY: AtomicBool = AtomicBool::new(false);
 
 /// A volume key (from the keyboard hook's thread): done on a thread of its own, in order.
 #[cfg_attr(not(windows), allow(dead_code))]
@@ -491,6 +496,10 @@ pub fn volume_key(vk: u8) {
     }
     if let Some(tx) = g.as_ref() {
         let _ = tx.send(vk);
+    }
+    static SAID: AtomicBool = AtomicBool::new(false);
+    if !SAID.swap(true, Ordering::SeqCst) {
+        crate::log("island: the volume keys show on the island (Windows' own volume box stays away)");
     }
 }
 

@@ -63,6 +63,14 @@ const I = {
   chev: '<path d="M7 10l5 5 5-5"/>',
   warn: '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5M12 17.2v.1"/>',
   mic: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  phones: '<path d="M4 15.5v-3.5a8 8 0 0 1 16 0v3.5"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.8"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.8"/>',
+  spk: '<rect x="6" y="3.5" width="12" height="17" rx="2.5"/><circle cx="12" cy="14.5" r="3"/><circle cx="12" cy="8" r="1.1"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  lock: '<rect x="5.5" y="11" width="13" height="9" rx="2"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>',
+  refresh: '<path d="M19 12a7 7 0 1 1-2.05-4.95"/><path d="M19 4.5v4h-4"/>',
+  mouse: '<rect x="7" y="3.5" width="10" height="17" rx="5"/><path d="M12 7v3"/>',
+  kb: '<rect x="3" y="6.5" width="18" height="11" rx="2"/><path d="M7 10h.01M10 10h.01M13 10h.01M16 10h.01M8 14h8"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>',
   micOff: '<path d="M15 9.5V6a3 3 0 0 0-5.7-1.3M9 9v3a3 3 0 0 0 4.7 2.5M5.5 11a6.5 6.5 0 0 0 10.2 5.3M18.5 11a6.4 6.4 0 0 1-.6 2.7M12 17.5V21M4 4l16 16"/>',
 };
 const FILLED = new Set(['play', 'pause', 'next', 'prev', 'paw']);
@@ -332,6 +340,8 @@ function renderCard() {
   pane.textContent = '';
   isl.classList.toggle('tall', false);
   isl.classList.toggle('ai-on', S.tab === 'ai');
+  isl.classList.toggle('ctl-on', S.tab === 'ctl');
+  if (S.tab !== 'ctl') S.ctlList = null;
   pane.append(S.tab === 'shelf' ? shelfPane() : S.tab === 'clips' ? clipsPane() : S.tab === 'timer' ? timerPane() : S.tab === 'amb' ? ambPane()
     : S.tab === 'ai' ? aiPane() : S.tab === 'pc' ? pcPane() : S.tab === 'ctl' ? ctlPane() : S.tab === 'web' ? webPane() : musicPane());
 }
@@ -344,48 +354,165 @@ async function ctlLoad() {
 let ctlBusy = 0;
 function ctlSet(what, value) {
   clearTimeout(ctlBusy);
-  ctlBusy = setTimeout(async () => { const st = await invoke('control_set', { what, value }).catch(() => null); if (st) { S.ctl = st; paintCtl(); } }, what === 'volume' || what === 'brightness' ? 60 : 0);
+  const slow = what === 'volume' || what === 'brightness' || what === 'mic';
+  ctlBusy = setTimeout(async () => { const st = await invoke('control_set', { what, value }).catch(() => null); if (st) { S.ctl = st; paintCtl(); } }, slow ? 60 : 0);
+}
+
+// The control centre: two tall sliders (brightness, or the microphone where the screen
+// has no brightness to set, and the volume), then tiles. Wi-Fi, Bluetooth and the
+// microphone switch on and off with a tap; their arrow (and the Sound tile) opens a list:
+// where the sound plays, which microphone listens, networks to join, Bluetooth devices.
+const isMac = () => isl.classList.contains('mac') || /Mac/.test(navigator.platform);
+function vSlider(k) {
+  const fill = h('span', { class: 'vs-fill' });
+  const val = h('span', { class: 'vs-v', text: '…' });
+  const ic = h('button', { class: 'vs-ic', type: 'button', 'aria-label': k === 'volume' ? 'Mute' : k === 'mic' ? 'Mute the microphone' : 'Display settings',
+    onclick: (e) => { e.stopPropagation(); if (k === 'volume') ctlSet('mute', !S.ctl?.muted); else if (k === 'mic') ctlSet('micmute', !S.ctl?.micMuted); else invoke('control_open', { what: 'display' }).catch(() => {}); } });
+  const el = h('div', { class: 'vs', 'data-k': k, role: 'slider', tabindex: '0', 'aria-label': k === 'volume' ? 'Volume' : k === 'mic' ? 'Microphone' : 'Brightness' }, fill, val, ic);
+  const put = (v) => {
+    v = Math.max(0, Math.min(100, Math.round(v)));
+    el.style.setProperty('--v', `${v}%`);
+    val.textContent = `${v}%`;
+    el.setAttribute('aria-valuenow', String(v));
+    if (S.ctl) S.ctl = { ...S.ctl, [k]: v, ...(k === 'volume' && v > 0 ? { muted: false } : {}) };
+    ctlSet(k, v);
+  };
+  const at = (e) => { const r = el.getBoundingClientRect(); return ((r.bottom - e.clientY) / r.height) * 100; };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('.vs-ic')) return;
+    el.setPointerCapture(e.pointerId); el.classList.add('drag'); put(at(e));
+  });
+  el.addEventListener('pointermove', (e) => { if (el.classList.contains('drag')) put(at(e)); });
+  const end = () => el.classList.remove('drag');
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('wheel', (e) => { e.preventDefault(); put((S.ctl?.[k] ?? 50) + (e.deltaY < 0 ? 4 : -4)); }, { passive: false });
+  el.addEventListener('keydown', (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowRight') put((S.ctl?.[k] ?? 50) + 5); if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') put((S.ctl?.[k] ?? 50) - 5); });
+  return el;
+}
+function ctlTile(k, ic, label, tap, more) {
+  return h('div', { class: 'cc-t', 'data-k': k },
+    h('button', { class: 'cc-main', type: 'button', onclick: tap, oncontextmenu: (e) => { e.preventDefault(); invoke('control_open', { what: k }).catch(() => {}); } },
+      h('span', { class: 'cc-ti', html: icon(ic) }), h('span', { class: 'cc-tx' }, h('b', { text: label }), h('span', { class: 'cc-st', text: '' }))),
+    more ? h('button', { class: 'cc-more', type: 'button', 'aria-label': `${label}: more`, html: icon('chev'), onclick: more }) : null);
 }
 function ctlPane() {
   ctlLoad();
-  const slider = (k, ic, label) => h('div', { class: 'cc-sl', 'data-k': k },
-    h('button', { class: 'cc-ic', type: 'button', 'aria-label': label, html: icon(ic), onclick: () => { if (k === 'volume') ctlSet('mute', !S.ctl?.muted); else invoke('control_open', { what: 'display' }).catch(() => {}); } }),
-    h('input', { type: 'range', min: '0', max: '100', step: '1', value: '50', 'aria-label': label,
-      oninput: (e) => { e.target.style.setProperty('--v', `${e.target.value}%`); ctlSet(k, Number(e.target.value)); } }),
-    h('span', { class: 'cc-v', text: '…' }));
-  const tog = (k, ic, label, fn) => h('button', { class: 'cc-tog', type: 'button', 'data-k': k, onclick: fn, oncontextmenu: (e) => { e.preventDefault(); invoke('control_open', { what: k }).catch(() => {}); } },
-    h('span', { class: 'cc-ti', html: icon(ic) }), h('b', { text: label }), h('span', { class: 'cc-st', text: '' }));
-  const el = h('div', { class: 'ccp' },
-    slider('volume', 'vol', 'Volume'),
-    slider('brightness', 'sun', 'Brightness'),
-    h('div', { class: 'cc-grid' },
-      tog('wifi', 'wifi', 'Wi-Fi', () => (S.ctl?.wifi == null ? invoke('control_open', { what: 'wifi' }) : ctlSet('wifi', !S.ctl.wifi))),
-      tog('bluetooth', 'bt', 'Bluetooth', () => (S.ctl?.bluetooth == null ? invoke('control_open', { what: 'bluetooth' }) : ctlSet('bluetooth', !S.ctl.bluetooth))),
-      tog('night', 'moon', 'Night light', () => invoke('control_open', { what: 'night' })),
-      tog('focus', 'bell', 'Focus', () => invoke('control_open', { what: 'focus' })),
-      tog('quick', 'quick', 'More', () => invoke('appdock_system', { what: 'quick' }))));
+  if (S.ctlList) return ctlListPane();
+  const left = h('div', { class: 'cc-sl2' }, vSlider('brightness'), vSlider('volume'));
+  const grid = h('div', { class: 'cc-grid2' },
+    ctlTile('wifi', 'wifi', 'Wi-Fi', () => (S.ctl?.wifi == null ? invoke('control_open', { what: 'wifi' }) : ctlSet('wifi', !S.ctl.wifi)), () => ctlList('wifi')),
+    ctlTile('bluetooth', 'bt', 'Bluetooth', () => (S.ctl?.bluetooth == null ? invoke('control_open', { what: 'bluetooth' }) : ctlSet('bluetooth', !S.ctl.bluetooth)), isMac() ? null : () => ctlList('bt')),
+    ctlTile('sound', 'phones', 'Sound', () => ctlList('out'), () => ctlList('out')),
+    ctlTile('mic', 'mic', 'Microphone', () => ctlSet('micmute', !S.ctl?.micMuted), () => ctlList('in')),
+    ctlTile('night', 'moon', isMac() ? 'Night Shift' : 'Night light', () => invoke('control_open', { what: 'night' })),
+    ctlTile('focus', 'bell', 'Focus', () => invoke('control_open', { what: 'focus' })));
+  const el = h('div', { class: 'ccp ccp2' }, left, grid);
   requestAnimationFrame(paintCtl);
   return el;
 }
 function paintCtl() {
-  const p = $('.ccp');
+  const p = $('.ccp2');
   if (!p) return;
   const c = S.ctl || {};
-  for (const row of p.querySelectorAll('.cc-sl')) {
-    const k = row.dataset.k;
+  // No brightness to set on this screen: the microphone's level in its place.
+  const bs = p.querySelector('.vs[data-k="brightness"], .vs[data-k="mic"]');
+  if (bs) {
+    const want = S.ctl && c.brightness == null ? 'mic' : 'brightness';
+    if (bs.dataset.k !== want) bs.replaceWith(vSlider(want));
+  }
+  for (const el of p.querySelectorAll('.vs')) {
+    const k = el.dataset.k;
     const v = c[k];
-    row.hidden = k === 'brightness' && S.ctl && v == null;
-    const r = row.querySelector('input');
-    if (v != null && document.activeElement !== r) { r.value = String(v); r.style.setProperty('--v', `${v}%`); }
-    row.querySelector('.cc-v').textContent = v == null ? '…' : k === 'volume' && c.muted ? 'Muted' : `${v}%`;
-    if (k === 'volume') { row.querySelector('.cc-ic').innerHTML = icon(c.muted ? 'mute' : 'vol'); row.classList.toggle('muted', !!c.muted); }
+    if (!el.classList.contains('drag') && v != null) { el.style.setProperty('--v', `${v}%`); el.setAttribute('aria-valuenow', String(v)); }
+    const off = (k === 'volume' && c.muted) || (k === 'mic' && c.micMuted);
+    el.classList.toggle('off', !!off);
+    el.querySelector('.vs-v').textContent = v == null ? '…' : off ? 'Off' : `${v}%`;
+    el.querySelector('.vs-ic').innerHTML = icon(k === 'volume' ? (off ? 'mute' : 'vol') : k === 'mic' ? (off ? 'micOff' : 'mic') : 'sun');
   }
-  for (const t of p.querySelectorAll('.cc-tog')) {
+  const st = {
+    wifi: c.wifi == null ? 'Settings' : !c.wifi ? 'Off' : c.wifiName || 'On',
+    bluetooth: c.bluetooth == null ? 'Settings' : c.bluetooth ? 'On' : 'Off',
+    sound: c.muted ? 'Muted' : c.output || 'Choose where it plays',
+    mic: c.micMuted ? 'Muted' : c.input || (c.mic == null ? 'None' : 'On'),
+    night: 'Settings', focus: 'Settings',
+  };
+  for (const t of p.querySelectorAll('.cc-t')) {
     const k = t.dataset.k;
-    const on = c[k];
-    t.classList.toggle('on', on === true);
-    t.querySelector('.cc-st').textContent = k === 'wifi' || k === 'bluetooth' ? (on == null ? 'Settings' : on ? 'On' : 'Off') : k === 'quick' ? 'Quick settings' : 'Settings';
+    const on = k === 'wifi' ? c.wifi === true : k === 'bluetooth' ? c.bluetooth === true : k === 'mic' ? c.mic != null && !c.micMuted : k === 'sound' ? !c.muted && c.volume != null : false;
+    t.classList.toggle('on', on);
+    t.querySelector('.cc-st').textContent = st[k] || '';
+    if (k === 'mic') t.querySelector('.cc-ti').innerHTML = icon(c.micMuted ? 'micOff' : 'mic');
+    if (k === 'sound') t.querySelector('.cc-ti').innerHTML = icon(/speak|realtek|display|hdmi|monitor|nvidia|ultragear|digital|tv|built-in/i.test(c.output || '') && !/head|phone|buds|airpods/i.test(c.output || '') ? 'spk' : 'phones');
   }
+}
+
+// ---- the lists behind the tiles
+const LIST_TITLE = { out: 'Play sound on', in: 'Listen with', wifi: 'Wi-Fi', bt: 'Bluetooth devices' };
+function ctlList(which) {
+  S.ctlList = which;
+  S.ctlRows = null;
+  S.ctlNote = '';
+  sounds.islandTab();
+  renderCard();
+  ctlFill(which === 'wifi');
+}
+async function ctlFill(scan) {
+  const which = S.ctlList;
+  if (!which) return;
+  if (which === 'out' || which === 'in') S.ctlRows = await invoke('control_audio', { input: which === 'in' }).catch(() => []);
+  else if (which === 'bt') S.ctlRows = await invoke('control_bt_list').catch(() => []);
+  else {
+    const w = await invoke('control_wifi_list', { scan: !!scan }).catch(() => null);
+    S.ctlRows = w?.nets || [];
+    S.ctlNote = w?.problem || '';
+    // A fresh scan takes a moment: look again once it's done.
+    if (scan) setTimeout(() => { if (S.ctlList === 'wifi' && S.open && S.tab === 'ctl') ctlFill(false); }, 3500);
+  }
+  if (S.ctlList === which && S.open && S.tab === 'ctl') renderCard();
+}
+const bars = (sig) => `<svg class="i sig" viewBox="0 0 24 24" aria-hidden="true">${[[5, 17, 2], [10, 13, 6], [15, 9, 10], [20, 5, 14]].map(([x, y, hgt], i) => `<rect x="${x - 1.5}" y="${y}" width="3" height="${hgt}" rx="1" class="${sig >= (i + 1) * 22 ? 'b on' : 'b'}"/>`).join('')}</svg>`;
+function ctlListPane() {
+  const which = S.ctlList;
+  const rows = S.ctlRows;
+  const done = () => { S.ctlList = null; sounds.islandTab(); renderCard(); };
+  const head = h('div', { class: 'cl-head' },
+    h('b', { text: LIST_TITLE[which] }),
+    which === 'wifi' ? h('button', { class: 'cl-btn', type: 'button', 'aria-label': 'Look again', title: 'Look for networks again', html: icon('refresh'), onclick: () => { S.ctlRows = null; renderCard(); ctlFill(true); } }) : null,
+    h('span', { class: 'sp' }),
+    h('button', { class: 'cl-link', type: 'button', text: 'Settings', onclick: () => invoke('control_open', { what: which === 'out' ? 'sound' : which === 'in' ? 'mic' : which === 'bt' ? 'bluetooth' : 'wifi' }).catch(() => {}) }),
+    h('button', { class: 'cl-done', type: 'button', text: 'Done', onclick: done }));
+  const list = h('div', { class: 'cl-rows' });
+  if (!rows) list.append(h('div', { class: 'cl-empty', text: which === 'wifi' ? 'Looking for networks…' : 'One moment…' }));
+  else if (!rows.length && !S.ctlNote) list.append(h('div', { class: 'cl-empty', text: which === 'bt' ? 'No Bluetooth devices paired yet.' : which === 'wifi' ? 'No networks nearby.' : 'Nothing here.' }));
+  const row = (on, ic, name, sub, right, fn, title) => h('button', { class: `cl-row${on ? ' on' : ''}`, type: 'button', title: title || name, onclick: fn },
+    h('span', { class: 'cl-ck', html: on ? icon('check') : '' }),
+    h('span', { class: 'cl-ic', html: ic }),
+    h('span', { class: 'cl-tx' }, h('b', { text: name }), sub ? h('span', { text: sub }) : null),
+    right ? h('span', { class: 'cl-r', html: right }) : null);
+  for (const d of rows || []) {
+    if (which === 'out' || which === 'in') {
+      const ic = which === 'in' ? icon('mic') : /speak|realtek|display|hdmi|monitor|nvidia|ultragear|digital|tv|built-in/i.test(`${d.name} ${d.sub}`) && !/head|phone|buds|airpods/i.test(`${d.name} ${d.sub}`) ? icon('spk') : icon('phones');
+      list.append(row(d.on, ic, d.name, d.sub, '', async () => {
+        if (d.on) return;
+        const got = await invoke('control_audio_use', { id: d.id, input: which === 'in' }).catch((e) => { note('warn', String(e).slice(0, 60)); return null; });
+        if (got) { S.ctlRows = got; renderCard(); ctlLoad(); }
+      }));
+    } else if (which === 'wifi') {
+      const sub = d.connected ? 'Connected' : d.known ? 'Saved' : d.secure ? 'Secured' : 'Open';
+      list.append(row(d.connected, bars(d.signal), d.ssid, sub, d.secure ? icon('lock') : '', async () => {
+        if (d.connected || isMac()) return;
+        const joined = await invoke('control_wifi_join', { ssid: d.ssid, join: true }).catch((e) => { note('warn', String(e).slice(0, 60)); return null; });
+        if (joined === false) note('paw', 'Windows asks for the password in its own list');
+        else if (joined) { note('paw', `Joining ${d.ssid}…`); setTimeout(() => { ctlFill(false); ctlLoad(); }, 2500); }
+      }, d.connected ? `${d.ssid} (connected)` : d.known ? `Join ${d.ssid}` : `Join ${d.ssid}: Windows asks for its password`));
+    } else {
+      const ic = icon(d.kind === 'audio' ? 'phones' : d.kind === 'mouse' ? 'mouse' : d.kind === 'keyboard' ? 'kb' : d.kind === 'phone' ? 'phone' : 'bt');
+      list.append(row(d.connected, ic, d.name, d.connected ? 'Connected' : 'Paired', '', () => invoke('control_open', { what: 'bluetooth' }).catch(() => {}), `${d.name}: connect or disconnect in Bluetooth settings`));
+    }
+  }
+  const foot = S.ctlNote ? h('div', { class: 'cl-note' }, h('span', { text: S.ctlNote }),
+    !isMac() && which === 'wifi' ? h('button', { class: 'cl-link', type: 'button', text: 'Windows’ list', onclick: () => invoke('control_open', { what: 'networks' }).catch(() => {}) }) : null) : null;
+  return h('div', { class: 'ccp cl' }, head, list, foot);
 }
 
 // ---- the web: a small browser that drops down from the island, like a phone

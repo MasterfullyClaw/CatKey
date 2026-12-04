@@ -1,7 +1,22 @@
-## Cat Key 2.17.0: volume on the island
+## Cat Key 2.18.0: a real control centre
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **The island's control centre, rebuilt.** Two tall sliders (brightness and volume; the microphone where your screen has no brightness to set), then tiles for Wi-Fi, Bluetooth, Sound, Microphone, Night light and Focus. Tap Wi-Fi, Bluetooth or the microphone to switch them on or off; the arrow opens a list:
+  - **Play sound on**: every speaker, headset and screen. Pick one and everything plays there (Windows and Mac).
+  - **Listen with**: every microphone, the same way, and a tap mutes the one in use.
+  - **Wi-Fi**: networks nearby with their signal. A saved network joins in one click; a new one opens Windows' own list for its password. (macOS keeps its list to itself, so the Mac shows the network you're on and Wi-Fi on or off.)
+  - **Bluetooth devices**: what's paired and what's connected (Windows).
+- Device names read properly: "HyperX Cloud III" with "Headphones" under it, instead of one long cut-off line.
+
+**Changed**
+- **Windows: the Cat Taskbar's network and sound icon opens Windows' own quick settings**, like Windows' taskbar does. Right-click it for the island's control centre.
+
+**Fixed**
+- **Windows: the volume keys always show on the island.** Two things sent them to Windows' own box: keyboard software (and some knobs and headsets) that types the volume keys itself, and a slow check that made Windows skip Cat Key for a moment. Both are fixed.
+
+### Also in 2.17.0
 **New**
 - **Windows: the volume keys show on the island.** Volume up, down and mute change the volume and show a bar on the island in your cat's colour, and Windows' own volume box stays away (no doubles). While the island is hidden for a game or a film, Windows shows its box as usual. Switch it off in Cat Island settings if you prefer Windows' box.
 

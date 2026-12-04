@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.18.0",
+  "date": "2026-12-05",
+  "lines": [
+   "The island's control centre, rebuilt: tall brightness and volume sliders, and tiles for Wi-Fi, Bluetooth, Sound, Microphone, Night light and Focus",
+   "Switch where the sound plays and which microphone listens, right from the island (Windows and Mac)",
+   "Wi-Fi networks to join and Bluetooth devices, from the tiles' arrows (Windows)",
+   "Windows: the Cat Taskbar's network and sound icon opens Windows' own quick settings (right-click: the island's)",
+   "Windows: the volume keys always show on the island, even from keyboard software or a headset's app"
+  ]
+ },
+ {
   "version": "2.17.0",
   "date": "2026-12-04",
   "lines": [

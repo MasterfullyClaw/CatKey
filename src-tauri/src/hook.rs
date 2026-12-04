@@ -982,7 +982,9 @@ unsafe fn handle(kb: &KBDLLHOOKSTRUCT, wparam: WPARAM) -> bool {
         }
         // Volume keys while the island is on screen: the island changes the volume and shows
         // it, and Windows never sees the key (so its own volume box doesn't show as well).
-        if !really_injected && matches!(ev.vk, 0xAD..=0xAF) && crate::island::volume_here() {
+        // (Keyboard software, a knob or a headset's app often types these keys itself: those
+        // count too. Only Cat Key's own keys, marked, never reach this point.)
+        if matches!(ev.vk, 0xAD..=0xAF) && crate::island::volume_here() {
             if ev.down {
                 crate::island::volume_key(ev.vk);
             }

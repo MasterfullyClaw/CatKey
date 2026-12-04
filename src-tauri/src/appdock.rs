@@ -843,15 +843,17 @@ pub fn appdock_system(app: AppHandle, what: String) -> Result<(), String> {
     {
         const WIN: u16 = 0x5B;
         match what.as_str() {
-            "quick" => {
-                // Cat Key's own control centre on the island, when there is one.
+            // Windows' own quick settings (Wi-Fi, Bluetooth, sound, the media playing), as
+            // its own taskbar's network and sound icons open them.
+            "quick" | "winquick" => crate::taskbar::chord(&[WIN, 0x41]),
+            // Cat Key's own control centre, on the island (right-click).
+            "catquick" => {
                 if crate::island::settings().on {
                     crate::island::open_from_shortcut("ctl");
                 } else {
                     crate::taskbar::chord(&[WIN, 0x41]);
                 }
             }
-            "winquick" => crate::taskbar::chord(&[WIN, 0x41]),
             "notes" => crate::taskbar::chord(&[WIN, 0x4E]),
             "start" => crate::taskbar::chord(&[WIN]),
             "menu" => crate::taskbar::chord(&[WIN, 0x58]),

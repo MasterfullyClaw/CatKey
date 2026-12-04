@@ -19,6 +19,7 @@ mod catstart;
 mod finder;
 mod term;
 mod control;
+mod ctl_lists;
 mod islandweb;
 mod widgets;
 mod wallpaper;
