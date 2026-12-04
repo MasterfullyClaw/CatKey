@@ -1974,7 +1974,7 @@ fn ci_clicks() {
             crate::win::tap_key(k, false);
         }
         std::thread::sleep(Duration::from_millis(600));
-        page("island", "(() => { const i = document.getElementById('ci-type'); window.__TAURI__.core.invoke('page_log', { msg: 'catgpt: clicks: island typing got "' + (i ? i.value : '?') + '"' }); i?.remove(); window.__TAURI__.core.invoke('island_keys', { on: false }); })()");
+        page("island", "(() => { const i = document.getElementById('ci-type'); window.__TAURI__.core.invoke('page_log', { msg: 'catgpt: clicks: island typing got [' + (i ? i.value : '?') + ']' }); i?.remove(); window.__TAURI__.core.invoke('island_keys', { on: false }); })()");
         std::thread::sleep(Duration::from_millis(800));
     }
     pulse("after Start");
