@@ -459,7 +459,14 @@ mod imp {
             // Lost (something reset the work area): ask again, a few seconds apart, and every
             // fourth time start over (register again), for as long as it takes. Never give up:
             // a maximized app going under the bar is exactly what this is for.
-            if same && !force && r.at.elapsed().as_secs() < 4 {
+            // Asking nudges Explorer, so when it keeps losing it (Explorer busy or starting
+            // over), ask less often: every 4 s at first, then 15 s, then once a minute.
+            let gap = match r.tries {
+                0..=7 => 4,
+                8..=15 => 15,
+                _ => 60,
+            };
+            if same && !force && r.at.elapsed().as_secs() < gap {
                 return;
             }
             if same && !force {

@@ -8,7 +8,7 @@ use serde::Serialize;
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -287,7 +287,7 @@ pub fn term_write(id: u32, data: String) -> Result<(), String> {
     tx.send(data.into_bytes()).map_err(|_| "That terminal has ended.".to_string())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn term_resize(id: u32, cols: u16, rows: u16) {
     with(|m| {
         if let Some(t) = m.get(&id) {
@@ -296,7 +296,7 @@ pub fn term_resize(id: u32, cols: u16, rows: u16) {
     });
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn term_close(id: u32) {
     if let Some(mut t) = with(|m| m.remove(&id)) {
         let _ = t.child.kill();
@@ -346,6 +346,22 @@ pub fn close_all() {
 
 /// The CatGPT app: open it (on a view: "chats", "captures", "terminal"), or bring it forward.
 pub fn open_hub(app: &AppHandle, view: Option<&str>) {
+    // Never on the thread that called: a click arrives on the app's main thread, and making a
+    // window there waits for that same thread on Windows, so everything stops (it did, in
+    // 2.14.0). Like Cat Finder, it opens from a thread of its own.
+    let app = app.clone();
+    let view = view.map(String::from);
+    std::thread::spawn(move || {
+        static OPENING: AtomicBool = AtomicBool::new(false);
+        if OPENING.swap(true, Ordering::SeqCst) {
+            return; // a second click while the first is still opening it
+        }
+        open_hub_now(&app, view.as_deref());
+        OPENING.store(false, Ordering::SeqCst);
+    });
+}
+
+fn open_hub_now(app: &AppHandle, view: Option<&str>) {
     if let Some(w) = app.get_webview_window("catgpt-hub") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -418,7 +434,7 @@ pub struct AiWindow {
     pub title: String,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn hub_ai_windows() -> Vec<AiWindow> {
     const AIS: [(&str, &str); 7] = [("claude", "Claude"), ("chatgpt", "ChatGPT"), ("gemini", "Gemini"), ("perplexity", "Perplexity"), ("copilot", "Copilot"), ("grok", "Grok"), ("deepseek", "DeepSeek")];
     crate::win::switch_windows()

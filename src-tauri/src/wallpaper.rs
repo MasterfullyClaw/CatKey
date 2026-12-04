@@ -195,6 +195,13 @@ fn watch() {
             let mut fixes: Vec<std::time::Instant> = Vec::new();
             #[cfg(windows)]
             let mut last_reason = String::new();
+            // After it keeps falling out with no app to blame (Explorer starting over, say),
+            // wait longer and longer before the next try instead of re-hanging it every two
+            // seconds: each try nudges Explorer, and doing that forever slows the whole PC.
+            #[cfg(windows)]
+            let mut wait_until: Option<std::time::Instant> = None;
+            #[cfg(windows)]
+            let mut backoff = Duration::from_secs(0);
             loop {
             std::thread::sleep(Duration::from_millis(1000));
             tick = tick.wrapping_add(1);
@@ -203,17 +210,21 @@ fn watch() {
                 continue;
             }
             #[cfg(windows)]
-            if tick % 2 == 0 && !GAVE_UP.load(Ordering::SeqCst) {
+            if tick % 2 == 0 && !GAVE_UP.load(Ordering::SeqCst) && wait_until.map_or(true, |t| std::time::Instant::now() >= t) {
                 if let Some(w) = app_handle().and_then(|a| a.get_webview_window("wallpaper")) {
                     match unsafe { win::check(&w) } {
                         Ok(()) => {
                             set_status("showing", String::new());
                             last_reason.clear();
+                            if !backoff.is_zero() && fixes.is_empty() {
+                                backoff = Duration::from_secs(0);
+                            }
+                            wait_until = None;
                         }
                         Err((reason, by)) => {
                             if reason != last_reason {
                                 crate::log(&format!("wallpaper: {reason}; putting it back"));
-                                last_reason = reason;
+                                last_reason = reason.clone();
                             }
                             let now = std::time::Instant::now();
                             fixes.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
@@ -223,6 +234,13 @@ fn watch() {
                                 crate::log(&format!("wallpaper: {by} keeps covering it; leaving it until the wallpaper settings change"));
                                 set_status("covered", by);
                                 GAVE_UP.store(true, Ordering::SeqCst);
+                            } else if fixes.len() > 3 {
+                                backoff = (backoff * 2).clamp(Duration::from_secs(30), Duration::from_secs(600));
+                                wait_until = Some(now + backoff);
+                                fixes.clear();
+                                last_reason.clear();
+                                crate::log(&format!("wallpaper: it keeps falling out ({reason}); trying again in {} s, not every 2 s", backoff.as_secs()));
+                                unsafe { win::attach(&w) };
                             } else {
                                 unsafe { win::attach(&w) };
                             }

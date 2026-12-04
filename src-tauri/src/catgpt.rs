@@ -1811,6 +1811,18 @@ fn ci_clicks() {
     ci_picture("click-finder");
     pulse("after Finder");
     std::thread::sleep(Duration::from_secs(2));
+    // 2.14.1: the CatGPT app, opened the way its button on the CatGPT page opens it (2.14.0
+    // made its window on the app's own thread, and everything stopped).
+    page("main", "window.__TAURI__.core.invoke('hub_open', { view: 'terminal' })");
+    std::thread::sleep(Duration::from_secs(6));
+    let ok3 = answers("the CatGPT app button");
+    crate::log(&format!("catgpt: clicks: CatGPT app after its button: {}", shown("catgpt-hub")));
+    ci_picture("click-catgpt-app");
+    pulse("after CatGPT");
+    std::thread::sleep(Duration::from_secs(2));
+    if let Some(w) = a.get_webview_window("catgpt-hub") {
+        let _ = w.hide();
+    }
     // 2.11: Cat Finder sent to a file (as a recording's "Show in Cat Finder" does): its
     // folder, with the file picked.
     let logf = crate::app::config_dir().join("catkey.log").to_string_lossy().replace('\\', "\\\\");
@@ -1830,7 +1842,7 @@ fn ci_clicks() {
     if let Some(f) = a.get_webview_window("finder") {
         let _ = f.close();
     }
-    if ok1 && ok2 {
+    if ok1 && ok2 && ok3 {
         if let Some(f) = a.get_webview_window("finder") {
             let _ = f.close();
         }

@@ -664,4 +664,5 @@ window.addEventListener('focus', () => { dress(); loadCaptures(); });
   loadCaptures();
   setInterval(poll, 1500);
   window.__hub = { TERMS, newTerm, show, P };
+  invoke('page_log', { msg: 'catgpt app: page ready' }).catch(() => {});
 })();

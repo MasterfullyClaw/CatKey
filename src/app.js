@@ -806,11 +806,18 @@ function renderHero() {
 /** The fun part, one click from the top: pick another cat right next to her. */
 // Every cat, right under the hero cat: click one and it's yours (no picker to open).
 const STRIP = { key: '', minis: [] };
+// A cat shown right beside another, out of its own group (Wa Wa Wa next to Khalid: one
+// look at him, near the front where everyone sees him).
+const BESIDE = { wawa: 'khalid' };
 function catButtons(size, cls, minis, after) {
   const me = myCat();
   const out = [];
+  const all = allCats();
   for (const [g, label] of CAT_GROUPS) {
-    const cats = allCats().filter((c) => catGroup(c) === g);
+    const cats = [];
+    for (const c of all.filter((k) => catGroup(k) === g && !(BESIDE[k.id] && all.some((t) => t.id === BESIDE[k.id])))) {
+      cats.push(c, ...all.filter((k) => BESIDE[k.id] === c.id));
+    }
     if (!cats.length) continue;
     out.push({ group: g, label, cats: cats.map((c) => {
       const mini = h('span', { class: 'mini' });

@@ -1,7 +1,16 @@
-## Cat Key 2.14.1: a painting for every cat
+## Cat Key 2.14.2: the CatGPT app opens without freezing
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- Windows: **opening the CatGPT app froze Cat Key** (and made the PC lag until it was ended in Task Manager). Its window now opens the way Cat Finder's does, and the release check opens it and makes sure every page still answers before anything goes out.
+- **CatGPT on the Cat Taskbar opens the island's CatGPT** whenever the island is on screen; the app opens when the island is off or out of sight (and on a right-click).
+- Windows: when Explorer keeps knocking the live wallpaper or the taskbar's room out (while it starts over, say), Cat Key tries again less and less often instead of every two seconds, so it can't slow the PC down.
+
+**New**
+- **Wa Wa Wa sits right beside Khalid** in the cats on your profile, near the front.
+
+### Also in 2.14.1
 **New**
 - **All 42 cats have their own painting now**, each one from its meme: Kuro swinging on the moon, Tora with a tiger for a shadow, Salad not impressed by the salad, Judge in his wig, Burrito wrapped up by the fire, Get In with the door open, and 26 more. With **Follows your cat** (or Sync wallpaper on your Profile) your wallpaper changes with your cat, and every cat's painting is in the list in the order the cats line up, with the four superhero ones at the end.
 - On the website, every cat brings its own painting behind it, and the wallpaper section shows them all in the same order.

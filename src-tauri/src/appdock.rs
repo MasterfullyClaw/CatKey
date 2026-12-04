@@ -905,11 +905,11 @@ pub fn appdock_system(app: AppHandle, what: String) -> Result<(), String> {
     }
 }
 
-/// The CatGPT pill: the Cat Island opens on its CatGPT card (or Cat Key's CatGPT page,
-/// when the island is off).
+/// The CatGPT pill: the Cat Island opens on its CatGPT card (the CatGPT app, when the island
+/// is off or out of sight). Right-click opens the app.
 #[tauri::command]
 pub fn appdock_catgpt(app: AppHandle) {
-    if crate::island::settings().on {
+    if crate::island::showing() {
         crate::island::open_from_shortcut("ai");
     } else {
         crate::island::island_open_catgpt(app);
