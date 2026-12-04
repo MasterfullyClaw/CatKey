@@ -18,7 +18,7 @@
 &nbsp;
 [![Download for Mac](https://img.shields.io/badge/⬇%20Download%20for%20Mac-free-b79cff?style=for-the-badge)](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)
 
-[![Support on Ko-fi](https://img.shields.io/badge/☕%20Ko--fi-support-ff5e5b?style=flat-square)](https://ko-fi.com/masterfully)
+[![Support on Ko-fi](https://img.shields.io/badge/☕%20Ko--fi-support-ff5e5b?style=flat-square)](https://ko-fi.com/obsessionist)
 [![CryptoCoffee](https://img.shields.io/badge/🪙%20CryptoCoffee-support-f7b955?style=flat-square)](https://cryptocoffee.dev/u/masterfully)
 <br>
 [![Follow Obsessionist on X](https://img.shields.io/badge/𝕏%20Follow-@itsObsessionist-000000?style=flat-square)](https://x.com/itsObsessionist)
@@ -231,7 +231,7 @@ The keyboard engine is a pure Rust crate (`crates/catkey-core`) with no operatin
 
 ## ♥ Support me
 
-Cat Key is free and open source. If it saves you time, buy the cat a coffee: [Ko-fi](https://ko-fi.com/masterfully) · [CryptoCoffee](https://cryptocoffee.dev/u/masterfully). Found a problem? [Report it](https://github.com/itsObsessionist/CatKey/issues/new) (or use **Report a problem** in the app, which fills it in for you).
+Cat Key is free and open source. If it saves you time, buy the cat a coffee: [Ko-fi](https://ko-fi.com/obsessionist) · [CryptoCoffee](https://cryptocoffee.dev/u/masterfully). Found a problem? [Report it](https://github.com/itsObsessionist/CatKey/issues/new) (or use **Report a problem** in the app, which fills it in for you).
 
 ## Built by Obsessionist
 

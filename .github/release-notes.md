@@ -1,4 +1,4 @@
-## Cat Key 2.18.1: by Obsessionist
+## Cat Key 2.18.2: by Obsessionist
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
@@ -6,6 +6,7 @@
 - Cat Key's maker is now **Obsessionist**: [X @itsObsessionist](https://x.com/itsObsessionist) · [GitHub @itsObsessionist](https://github.com/itsObsessionist). The app's Support Me and About pages, the website and GitHub all say so, with the new links.
 - The website moved with the name: **[itsobsessionist.github.io/CatKey](https://itsobsessionist.github.io/CatKey/)**. Every link to it is fixed.
 - Updates, the pack store and the leaderboard now come from the repo's new address (the old one still forwards).
+- Ko-fi moved too: **[ko-fi.com/obsessionist](https://ko-fi.com/obsessionist)** (CryptoCoffee stays the same).
 
 ### Also in 2.18.0
 **New**

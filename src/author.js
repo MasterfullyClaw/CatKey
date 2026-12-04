@@ -14,7 +14,7 @@ export const AUTHOR = {
 
 // The ways to support Cat Key, as shown on the Support button and page.
 export const SUPPORT_WAYS = [
-  { id: 'kofi', icon: 'coffee', title: 'Ko-fi', sub: 'Tip once or every month', url: 'https://ko-fi.com/masterfully' },
+  { id: 'kofi', icon: 'coffee', title: 'Ko-fi', sub: 'Tip once or every month', url: 'https://ko-fi.com/obsessionist' },
   { id: 'crypto', icon: 'coin', title: 'CryptoCoffee', sub: 'Tip in crypto from your wallet', url: 'https://cryptocoffee.dev/u/masterfully' },
 ];
 
