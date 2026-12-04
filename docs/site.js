@@ -105,7 +105,8 @@ function accentOf(c) {
 }
 
 // The painted backgrounds: each cat's own when it has one, the crew for the rest.
-const CAT_ART = new Set(['yaqub', 'khalid', 'khidir', 'ismail', 'usman', 'sonbol', 'jasmine', 'mochi', 'teary', 'wawa']);
+// Every cat has its own painting now.
+const CAT_ART = new Set(CATS.map((c) => c.id));
 const GENERAL_ART = 'art/crew.webp';
 const artImgs = [$('#art-a'), $('#art-b')];
 let artNow = '', artFront = 0, artAsk = 0;

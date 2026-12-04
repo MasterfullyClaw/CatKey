@@ -6,8 +6,9 @@
 const T = window.__TAURI__;
 const invoke = (cmd, args) => (T ? T.core.invoke(cmd, args) : Promise.resolve(window.__wallMock?.(cmd, args) ?? null));
 const listen = (ev, fn) => (T ? T.event.listen(ev, fn) : null);
-// Our paintings (assets/art). The meme cats each have their own; the others get the crew.
-export const ART = ['moon', 'crew', 'squad', 'memes', 'sonbol', 'khalid', 'khidir', 'yaqub', 'ismail', 'usman', 'jasmine', 'mochi', 'teary', 'wawa'];
+// Our paintings (assets/art). Every cat has its own; a cat someone built gets the crew.
+export const ART = ['moon', 'crew', 'squad', 'memes', 'sonbol', 'khalid', 'khidir', 'yaqub', 'ismail', 'usman', 'jasmine', 'mochi', 'teary', 'wawa',
+  'stare', 'yell', 'judge', 'math', 'kufi', 'frost', 'pout', 'gasp', 'salad', 'neon', 'happy', 'tora', 'beanie', 'burrito', 'cashmere', 'boss', 'nerd', 'patch', 'wrench', 'kuro', 'bricky', 'grin', 'paladin', 'ace', 'tutu', 'sora', 'puddle', 'duke', 'hood', 'getin', 'typer', 'polite'];
 const CAT_ART = ART.slice(4);
 const catArt = (id) => (CAT_ART.includes(id) ? id : 'crew');
 

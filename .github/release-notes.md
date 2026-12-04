@@ -1,7 +1,12 @@
-## Cat Key 2.14.0: the CatGPT app
+## Cat Key 2.14.1: a painting for every cat
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **All 42 cats have their own painting now**, each one from its meme: Kuro swinging on the moon, Tora with a tiger for a shadow, Salad not impressed by the salad, Judge in his wig, Burrito wrapped up by the fire, Get In with the door open, and 26 more. With **Follows your cat** (or Sync wallpaper on your Profile) your wallpaper changes with your cat, and every cat's painting is in the list in the order the cats line up, with the four superhero ones at the end.
+- On the website, every cat brings its own painting behind it, and the wallpaper section shows them all in the same order.
+
+### Also in 2.14.0
 **New**
 - **The CatGPT app**, in its own window (like Cat Finder), on Windows and Mac. Open it from the CatGPT page, right-click CatGPT on the Cat Dock, or give it keys of its own.
   - **Terminals, made for reading.** Your own shell (zsh on a Mac, PowerShell on Windows, or the one you pick), with your tools, your PATH and your history. Soft colours that stay readable, Geist Mono or your system's font, the size, line spacing and cursor you like, four looks (Cat, Midnight, Ember, Paper). Links open with a click; drop files on it to type their paths.
