@@ -1,0 +1,571 @@
+[
+ {
+  "version": "2.16.1",
+  "date": "2026-12-04",
+  "lines": [
+   "Cat Start's eyes are round cat eyes now: the pupils grow wide when you point at something, narrow when you type, and glance left and right",
+   "What's new, in About: every version's changes, one tap to open each",
+   "After an update, Cat Key tells you once what's new"
+  ]
+ },
+ {
+  "version": "2.16.0",
+  "date": "2026-12-04",
+  "lines": [
+   "Cat Start searches Windows' own places (Settings pages, Control Panel, tools) and your files",
+   "Quick buttons for Settings, Control Panel, File Explorer, Task Manager and Windows Start",
+   "Tray tooltips shown in full"
+  ]
+ },
+ {
+  "version": "2.15.3",
+  "date": "2026-12-04",
+  "lines": [
+   "Support Me button in the sidebar: name on one line, \"by Masterfully\" underneath, heart in its own circle"
+  ]
+ },
+ {
+  "version": "2.15.2",
+  "date": "2026-12-04",
+  "lines": [
+   "Support Me: the heart buttons and the page now say Support Me",
+   "The website menu gets a beating-heart Support Me tab"
+  ]
+ },
+ {
+  "version": "2.15.1",
+  "date": "2026-12-04",
+  "lines": [
+   "CatGPT pill on the Cat Dock and Cat Taskbar opens the CatGPT app straight away (right-click: the island)",
+   "Mac: Quit and reopen Cat Key on Permissions and the allow card",
+   "CatGPT card spacing",
+   "Terminal look button only with the terminals. Site and GitHub: Cat Terminal section"
+  ]
+ },
+ {
+  "version": "2.15.0",
+  "date": "2026-12-04",
+  "lines": [
+   "CatGPT: Area screenshots and recordings (drag around a part of the screen), edit a capture (draw, write, trim), notes in the holder with a peek editor, copy what you picked (and from the shelf), a connect-it message when an AI isn't set up or signed in. Support: tips, then Masterfully, then Cat Key's own pages. GitHub: flashy See it live",
+   "Site showcase says and many more"
+  ]
+ },
+ {
+  "version": "2.14.2",
+  "date": "2026-12-04",
+  "lines": [
+   "Windows: opening the CatGPT app no longer freezes Cat Key (its window opens off the main thread)",
+   "The taskbar's CatGPT opens the island whenever it's on screen",
+   "Wallpaper and taskbar retries back off instead of every 2 s",
+   "Wa Wa Wa beside Khalid on the profile",
+   "The release check opens the CatGPT app. Site and GitHub pictures each in their cat's colours"
+  ]
+ },
+ {
+  "version": "2.14.1",
+  "date": "2026-12-04",
+  "lines": [
+   "A painting for every cat: 32 new ones, so all 42 cats have their own",
+   "Desktop, app and website, in the cats' order with the four superhero paintings last"
+  ]
+ },
+ {
+  "version": "2.14.0",
+  "date": "2026-12-04",
+  "lines": [
+   "The CatGPT app in its own window: terminals made for reading (your shell, soft colours, fonts, four looks), a sidebar of terminals by folder that keep running, Claude Code and Codex in one click, what you made (pick what goes), the AI apps and their chats",
+   "Cat Finder opens a terminal here",
+   "The island's CatGPT lets you pick what to send and Clear tidies only the island",
+   "Wallpapers ordered cats first, superheroes last"
+  ]
+ },
+ {
+  "version": "2.13.6",
+  "date": "2026-12-03",
+  "lines": [
+   "Mac: the settings pages open again (one row tripped and stopped every page)",
+   "A page that trips says so instead of freezing",
+   "Website: the hero painting swaps once per cat"
+  ]
+ },
+ {
+  "version": "2.13.5",
+  "date": "2026-12-03",
+  "lines": [
+   "Coming soon: the ten-key paw pad (CatGPT on a key) and the slimmer cat-tail ring, with new renders",
+   "The desk-cat concept goes"
+  ]
+ },
+ {
+  "version": "2.13.4",
+  "date": "2026-12-03",
+  "lines": [
+   "Updating takes one click and shows its progress",
+   "MacOS's permission questions come to the front, after an update too",
+   "A Mac update that couldn't replace the app says why",
+   "Concept renders of the cat-tail ring and the paw pad in Coming soon"
+  ]
+ },
+ {
+  "version": "2.13.3",
+  "date": "2026-12-03",
+  "lines": [
+   "Cat Finder in columns, ⇧⌘G go-to and file search, real drags out of Cat Finder, key hints",
+   "Your own key for any app in the switcher (letters after 9)",
+   "The paw bows with red beans",
+   "To-do widget scrolls with a side peek and Copy",
+   "Show Desktop hides Cat Key's windows (Mac)",
+   "Keys shown on Cat Start and Cat Finder",
+   "Mac permission flow fixed (question in front, Microphone listed, Full Disk Access)",
+   "Pink Cat Start nose",
+   "Website Showcase, numbers and Coming soon"
+  ]
+ },
+ {
+  "version": "2.13.2",
+  "date": "2026-12-03",
+  "lines": [
+   "Cat Finder fixed on a Mac (no more crash on picking a file)",
+   "Permissions page with lights, a banner and an island note, and a drag-in guide beside System Settings",
+   "Space for a quick look in Cat Finder",
+   "A fixed number for every app in the switcher",
+   "Switcher clear of the Cat Dock (Mac)",
+   "⌘⌥Space opens Cat Start (Mac)",
+   "Widgets down the left (Mac)",
+   "Website and README with the Mac"
+  ]
+ },
+ {
+  "version": "2.13.1",
+  "date": "2026-12-03",
+  "lines": [
+   "Shelf opens on a drag with Paste and Clear, newest first",
+   "Island drops on Windows",
+   "Switcher paws on the screen's edge (Mac)",
+   "Click the timer cat away",
+   "Follow tiles in Support",
+   "Recording permission prompts (Mac)",
+   "Recycle Bin on the Windows Cat Dock",
+   "Wallpaper pause while an app is in front",
+   "Web tab opens in your browser if you like",
+   "CatGPT: one Send button with a menu, App or Web, Dia, recents on the island",
+   "Cat Key's windows keep the dock's room (Mac)"
+  ]
+ },
+ {
+  "version": "2.13.0",
+  "date": "2026-12-03",
+  "lines": [
+   "The Mac version: Cat Dock in the Dock's place (Apple's Dock hides and comes back), island in the notch sized from the real notch, Cat Start, widgets, live wallpaper, Quick Look thumbnails in Cat Finder, GPU on Mac",
+   "Click-through and pointer for see-through windows on a Mac",
+   "Accessibility help",
+   "Dock keeps its room when it never tucks away (Mac)",
+   "Island gives way to the menu bar",
+   "Dictation apps paste again on a Mac",
+   "Shortcuts grouped by keys or by what they do",
+   "Windows and Mac update on their own",
+   "Switcher spots move to the bottom corners"
+  ]
+ },
+ {
+  "version": "2.12.0",
+  "date": "2026-12-03",
+  "lines": [
+   "Keyboard always heard (watchdog fixed, self-healing hook, recorder fallback, privacy note)",
+   "Microphone switch beside the island with a privacy prompt",
+   "Hidden windows sleep and spare ones close",
+   "Smooth island",
+   "No widget flash on cat change",
+   "3D wallpaper scenes removed, Sync wallpaper",
+   "Silent and Support in the title bar",
+   "Task Manager",
+   "Cat Finder Review pane",
+   "GPU in the computer widget"
+  ]
+ },
+ {
+  "version": "2.11.0",
+  "date": "2026-12-03",
+  "lines": [
+   "Profile first and a grouped sidebar",
+   "Support pinned",
+   "Sleep sleeps everything, Silent, Quit",
+   "Crucial requirements nag",
+   "New PCs start empty with a Mac-keys offer",
+   "Collections",
+   "Nose Start",
+   "Switcher states and actions",
+   "Cat Finder sort, native open, copy path, pins",
+   "Island notices, no boxes, recording controls beside it with microphone and a pen",
+   "Tail clock default",
+   "Touchpad paw prints"
+  ]
+ },
+ {
+  "version": "2.10.2",
+  "date": "2026-12-03",
+  "lines": [
+   "Fix: clicking Start or Cat Finder could stop the app answering (no windows, wallpaper, pictures or Allow)",
+   "Taskbar row fades at its ends, no scroll line"
+  ]
+ },
+ {
+  "version": "2.10.1",
+  "date": "2026-12-03",
+  "lines": [
+   "Cat Start and Cat Finder take your cat’s colour straight away",
+   "The website’s Start and Finder change colour with the picked cat"
+  ]
+ },
+ {
+  "version": "2.10.0",
+  "date": "2026-12-03",
+  "lines": [
+   "Our paintings as live wallpapers (one for every meme cat, four of the crew) and Follows your cat",
+   "Website wallpaper gallery with a 3D rooftop moon",
+   "Screenshots over the paintings"
+  ]
+ },
+ {
+  "version": "2.9.0",
+  "date": "2026-12-02",
+  "lines": [
+   "Cat Taskbar done properly: no jumping windows, Windows' taskbar stays hidden, your tray icons and Windows pins on the bar, Win+1…0, tail shows the desktop, Cat Finder button, scrolling",
+   "Live wallpaper on new Windows 11",
+   "Widget lock and small clocks",
+   "Switcher in every corner",
+   "Island toe-bean paws",
+   "Black website with the island live"
+  ]
+ },
+ {
+  "version": "2.8.1",
+  "date": "2026-12-02",
+  "lines": [
+   "A CatGPT pill on the Cat Taskbar beside Start",
+   "Cat Start opens on the first click"
+  ]
+ },
+ {
+  "version": "2.8.0",
+  "date": "2026-12-02",
+  "lines": [
+   "Cat Start (a watching cat eye, search, pinned apps, recent files, every app, power",
+   "The Windows key alone opens it)",
+   "Cat Finder, an all-black file browser with cat icons and Explorer-compatible copy and paste",
+   "The Cat Island control centre and a phone-sized web browser"
+  ]
+ },
+ {
+  "version": "2.7.0",
+  "date": "2026-12-02",
+  "lines": [
+   "The Cat Taskbar takes the Windows taskbar's place (Start is a blinking cat's eye",
+   "Network, sound, battery and clock",
+   "Optional auto-hide)",
+   "The cat clock widget",
+   "Rainy alley (drawn anime wallpaper) and pictures brought to life",
+   "Every cat under the hero cat"
+  ]
+ },
+ {
+  "version": "2.6.0",
+  "date": "2026-12-02",
+  "lines": [
+   "Live wallpapers behind the desktop icons: Cat Key's own 3D scenes with your cat (Moon roof, Firefly glade) or your own videos and pictures",
+   "Pauses over full windows and games"
+  ]
+ },
+ {
+  "version": "2.5.0",
+  "date": "2026-12-02",
+  "lines": [
+   "Desktop widgets (big date and time, calendar, computer, focus timer, to-do list)",
+   "Gemini in CatGPT",
+   "The Cat Dock in solid black"
+  ]
+ },
+ {
+  "version": "2.4.0",
+  "date": "2026-12-02",
+  "lines": [
+   "The Cat Dock: a black-glass bar of apps with a magnification wave, paw-print indicators, cat ears and tail, song and timer tiles, bottom/left/right",
+   "Fixes the Ambience page"
+  ]
+ },
+ {
+  "version": "2.3.0",
+  "date": "2026-12-02",
+  "lines": [
+   "Paws and bigger ears on the Cat Island",
+   "CatGPT and ambience (purr, rain, storm, fire, wind, waves, night) on it",
+   "Island shortcuts",
+   "The Dock ball retires",
+   "Switcher paw redrawn (palm or tail)",
+   "One subtle sound volume"
+  ]
+ },
+ {
+  "version": "2.2.0",
+  "date": "2026-12-02",
+  "lines": [
+   "The island hangs from the top as a notch, with ears below and a swishing tail",
+   "The song as a string of yarn",
+   "Slim strip over full windows",
+   "Clearer names",
+   "Cat-paw pointer, paw prints and Dock on from the start"
+  ]
+ },
+ {
+  "version": "2.1.0",
+  "date": "2026-12-02",
+  "lines": [
+   "The Cat Island: music with play, skip and scrub, the shelf, what you copied and the focus timer, at the top of the screen"
+  ]
+ },
+ {
+  "version": "2.0.0",
+  "date": "2026-12-02",
+  "lines": [
+   "Cat Key 2.0: black by default, your cat's colour on every window, one page per setting with search, the app switcher's cat paw, paw prints on by default"
+  ]
+ },
+ {
+  "version": "1.14.1",
+  "date": "2026-12-01",
+  "lines": [
+   "Security check and clean-up: no hidden PowerShell or scripts, updates run the visible installer, store packs keys-only in the app, SECURITY.md"
+  ]
+ },
+ {
+  "version": "1.14.0",
+  "date": "2026-11-30",
+  "lines": [
+   "Meme cats act out their memes: poses (tilt, side-eye, squat, cheeks, arms up, ballet, typing, wave, bop) and scenes (wet bed, dinner table, car, desk, snow)",
+   "Sumbul",
+   "Full names for the video cats"
+  ]
+ },
+ {
+  "version": "1.13.2",
+  "date": "2026-11-30",
+  "lines": [
+   "Retro screen rebuilt as a native layered glass per screen (Phosphor's approach), Esc x3 and tray quick-off, effects reset to off once"
+  ]
+ },
+ {
+  "version": "1.13.1",
+  "date": "2026-11-30",
+  "lines": [
+   "Update button always in the sidebar (checks on start and every 3 hours), every cat upgraded (fluffier cheeks and chest, ear tufts, shine, sparkly eyes), Mochi first"
+  ]
+ },
+ {
+  "version": "1.13.0",
+  "date": "2026-11-30",
+  "lines": [
+   "Two new coded kittens (Puddle on the wet bed, Wa Wa Wa the alien), meme cats with wet glossy eyes, wobbly lips and flat ears, antennae and wet-bed gear"
+  ]
+ },
+ {
+  "version": "1.12.1",
+  "date": "2026-11-30",
+  "lines": [
+   "Cats in one list, every key on/quiet, clearer positioning, self-test for the new features"
+  ]
+ },
+ {
+  "version": "1.12.0",
+  "date": "2026-11-30",
+  "lines": [
+   "New sidebar layout, animated pointers, retro screen effects, screenshot and recording editor"
+  ]
+ },
+ {
+  "version": "1.11.0",
+  "date": "2026-11-30",
+  "lines": [
+   "Cat keyboard sounds, soft copy/paste sounds, updates that install themselves, the cat bow, support and problem reports"
+  ]
+ },
+ {
+  "version": "1.10.3",
+  "date": "2026-11-30",
+  "lines": [
+   "Stop that stops, no ghost switcher, a steady Dock, sleep sleeps everything, Hide the cat, Not here on tips, keyboard hook that notices going deaf"
+  ]
+ },
+ {
+  "version": "1.10.2",
+  "date": "2026-11-26",
+  "lines": [
+   "No grey box around the wheel, the Dock cat, tips and the cat walk on Windows: see-through windows are drawn straight onto the screen instead of as a sheet of glass"
+  ]
+ },
+ {
+  "version": "1.10.1",
+  "date": "2026-11-26",
+  "lines": [
+   "The wheel, the Dock cat and tips cut to their own shape on Windows (no box), the Dock on from the start",
+   "Mac: record keys before Accessibility, Allow clears the old switch, open at login sticks",
+   "Admin mode follows the copy you run"
+  ]
+ },
+ {
+  "version": "1.10.0",
+  "date": "2026-11-26",
+  "lines": [
+   "CatGPT: show Claude or ChatGPT your screen with screenshots, a drawing canvas, light recordings, notes and files, from a spinning wheel",
+   "29 meme cats that re-colour the whole app",
+   "Focus timer endings (walk, spin, shuffle)"
+  ]
+ },
+ {
+  "version": "1.9.0",
+  "date": "2026-11-26",
+  "lines": [
+   "Claude Desktop (and other MCP apps) can hand packs straight to Cat Key and read your shortcuts",
+   "One-button connect"
+  ]
+ },
+ {
+  "version": "1.8.0",
+  "date": "2026-11-26",
+  "lines": [
+   "The shortcut coach on a Mac: menu items, window buttons and known buttons show their keys",
+   "Coach page on Mac"
+  ]
+ },
+ {
+  "version": "1.7.1",
+  "date": "2026-11-26",
+  "lines": [
+   "Eight new app packs: Notion, Slack, Word, Excel, PowerPoint, Final Cut Pro, Ableton Live, Unity",
+   "Music & audio shelf"
+  ]
+ },
+ {
+  "version": "1.7.0",
+  "date": "2026-11-26",
+  "lines": [
+   "The app switcher: rest the pointer in a corner, click a window to jump to it, or open it with a shortcut",
+   "Mac app icons"
+  ]
+ },
+ {
+  "version": "1.6.0",
+  "date": "2026-11-26",
+  "lines": [
+   "Paw prints where you click, the cat-paw pointer (Windows), a Coming soon page for the keycaps and the desk companion"
+  ]
+ },
+ {
+  "version": "1.5.0",
+  "date": "2026-11-26",
+  "lines": [
+   "The Cat Dock: food bowl and litter box for drops, copy history, focus timer with a cat walk, purr player, PC vitals with a serious cat",
+   "Website in About"
+  ]
+ },
+ {
+  "version": "1.4.0",
+  "date": "2026-11-26",
+  "lines": [
+   "Coach page with Ignore, Dismiss and Adjust, tips anywhere on screen (island, corners, drag), Your apps scan with multi-app AI packs, sounds part by part"
+  ]
+ },
+ {
+  "version": "1.3.0",
+  "date": "2026-11-26",
+  "lines": [
+   "Cat Key for Mac: event-tap engine, ⌘ keycaps, Mac checkup and templates, menu bar, universal app"
+  ]
+ },
+ {
+  "version": "1.2.3",
+  "date": "2026-11-26",
+  "lines": [
+   "Real cat sounds: a recorded purr and meows"
+  ]
+ },
+ {
+  "version": "1.2.2",
+  "date": "2026-11-26",
+  "lines": [
+   "Cat Builder step by step with an Open in menu (browser or apps), training keys stay in the trainer, Alt/Ctrl swap, Switch cat at the top, Unreal Engine pack, About"
+  ]
+ },
+ {
+  "version": "1.2.1",
+  "date": "2026-11-26",
+  "lines": [
+   "Your data folder in Settings: open it, back it up, restore it",
+   "Progress saved there too"
+  ]
+ },
+ {
+  "version": "1.2.0",
+  "date": "2026-11-26",
+  "lines": [
+   "Shortcut coach, Cat Warrior ranks and stats, meme cats and outfits, typing trainer, cat sounds, background purr, store with hearts"
+  ]
+ },
+ {
+  "version": "1.1.0",
+  "date": "2026-11-26",
+  "lines": [
+   "Library, Train yourself, Cat Builder, share codes, website"
+  ]
+ },
+ {
+  "version": "1.0.6",
+  "date": "2026-11-26",
+  "lines": [
+   "First Alt shortcut works with PowerToys Grab And Move"
+  ]
+ },
+ {
+  "version": "1.0.5",
+  "date": "2026-11-26",
+  "lines": [
+   "Keys that got stuck are let go by themselves",
+   "The keyboard is watched so shortcuts keep working"
+  ]
+ },
+ {
+  "version": "1.0.4",
+  "date": "2026-11-26",
+  "lines": [
+   "A log of the keys Cat Key hears, for Checkup"
+  ]
+ },
+ {
+  "version": "1.0.3",
+  "date": "2026-11-26",
+  "lines": [
+   "No more error sounds when a shortcut fires"
+  ]
+ },
+ {
+  "version": "1.0.2",
+  "date": "2026-11-25",
+  "lines": [
+   "Swap button, Templates tab, Alt+T new tab"
+  ]
+ },
+ {
+  "version": "1.0.1",
+  "date": "2026-11-25",
+  "lines": [
+   "The window that never opened",
+   "Checkup"
+  ]
+ },
+ {
+  "version": "1.0.0",
+  "date": "2026-11-25",
+  "lines": [
+   "First release: the remap engine, the cat, tray, start-up, PowerToys import"
+  ]
+ }
+]

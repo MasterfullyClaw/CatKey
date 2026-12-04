@@ -105,7 +105,9 @@ function blink(slow) {
   setTimeout(() => { eye.classList.add('open'); eye.classList.remove('shut'); }, slow ? 420 : 130);
 }
 (function blinks() { setTimeout(() => { if (!document.hidden) blink(Math.random() < 0.15); blinks(); }, 3200 + Math.random() * 4200); })();
+let movedAt = 0;
 document.addEventListener('pointermove', (e) => {
+  movedAt = performance.now();
   const r = eye.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const dx = e.clientX - cx, dy = e.clientY - cy;
@@ -114,10 +116,40 @@ document.addEventListener('pointermove', (e) => {
   const t = `translate(${((dx / d) * 11 * k).toFixed(1)}px, ${((dy / d) * 6 * k).toFixed(1)}px)`;
   for (const l of looks) l.style.transform = t;
 });
-// The pupil opens wide when you look at something, and to a slit when you're typing.
-function pupilTo(rx) { for (const p of pupils) p.setAttribute('rx', String(rx)); }
-main.addEventListener('pointerover', (e) => { if (e.target.closest('.tile, .row, .best')) pupilTo(10); });
-main.addEventListener('pointerout', (e) => { if (e.target.closest('.tile, .row, .best')) pupilTo(5); });
+// Round cat pupils: wide and round when something catches its eye, a thin slit while you
+// type, and a soft round middle otherwise. They glide there (a little overshoot, like a
+// real cat's), and when the pointer rests the eyes glance left, then right.
+const PUP = { rx: 10, ry: 11, vx: 0, vy: 0, tx: 10, ty: 11, raf: 0 };
+const PUPIL = { rest: [10, 11], wide: [16.5, 17], slit: [3, 17] };
+function drawPupil() { for (const p of pupils) { p.setAttribute('rx', PUP.rx.toFixed(2)); p.setAttribute('ry', PUP.ry.toFixed(2)); } }
+function stepPupil() {
+  // a gentle spring: quick, with a soft overshoot
+  for (const [k, v, t] of [['rx', 'vx', 'tx'], ['ry', 'vy', 'ty']]) {
+    PUP[v] = PUP[v] * 0.72 + (PUP[t] - PUP[k]) * 0.16;
+    PUP[k] += PUP[v];
+  }
+  drawPupil();
+  const still = Math.abs(PUP.tx - PUP.rx) < 0.05 && Math.abs(PUP.ty - PUP.ry) < 0.05 && Math.abs(PUP.vx) + Math.abs(PUP.vy) < 0.02;
+  PUP.raf = still ? 0 : requestAnimationFrame(stepPupil);
+}
+function pupilTo(kind) {
+  [PUP.tx, PUP.ty] = PUPIL[kind];
+  if (S.calm) { PUP.rx = PUP.tx; PUP.ry = PUP.ty; drawPupil(); return; }
+  if (!PUP.raf) PUP.raf = requestAnimationFrame(stepPupil);
+}
+const restPupil = () => pupilTo(S.q.trim() ? 'slit' : 'rest');
+drawPupil();
+main.addEventListener('pointerover', (e) => { if (e.target.closest('.tile, .row, .best, .chip')) pupilTo('wide'); });
+main.addEventListener('pointerout', (e) => { if (e.target.closest('.tile, .row, .best, .chip')) restPupil(); });
+// A glance to each side while the pointer rests.
+function glance() {
+  if (S.calm || document.hidden || performance.now() - movedAt < 2500 || eye.classList.contains('shut')) return;
+  const go = (x) => { for (const l of looks) l.style.transform = `translate(${x}px, 1px)`; };
+  go(-10);
+  setTimeout(() => go(10), 650);
+  setTimeout(() => go(0), 1300);
+}
+(function glances() { setTimeout(() => { glance(); glances(); }, 4200 + Math.random() * 4800); })();
 
 // ------------------------------------------------------------------ icons
 
@@ -329,7 +361,7 @@ q.addEventListener('input', () => {
   S.sel = 0;
   askFiles();
   show(S.q.trim() ? 'search' : 'home');
-  pupilTo(S.q.trim() ? 3 : 5);
+  restPupil();
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
@@ -426,6 +458,8 @@ function opened() {
   start.classList.remove('in'); void start.offsetWidth; start.classList.add('in');
   eye.classList.remove('open'); eye.classList.add('shut');
   setTimeout(() => { eye.classList.add('open'); eye.classList.remove('shut'); }, 180);
+  PUP.rx = 4; PUP.ry = 12; pupilTo('wide');
+  setTimeout(restPupil, 900);
   q.focus();
   refresh();
   loadApps();

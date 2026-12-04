@@ -35,7 +35,6 @@ svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor;
 .eye .rim { fill: none; stroke: color-mix(in srgb, var(--act) 60%, transparent); stroke-width: 1.6; }
 .eye .lash { fill: none; stroke: color-mix(in srgb, var(--act) 85%, white); stroke-width: 2.6; stroke-linecap: round; transition: transform .2s; }
 .eye .limbus { fill: none; stroke: rgba(10,2,8,.55); stroke-width: 3; }
-.eye .pupil { transition: rx .5s var(--spring); }
 .eye .shine { fill: #fff; opacity: .95; }
 .eye .shine.sm { opacity: .6; }
 .eye .look { transition: transform .45s var(--ease), opacity .07s; }

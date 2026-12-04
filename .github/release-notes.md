@@ -1,7 +1,12 @@
-## Cat Key 2.16.0: Cat Start finds everything
+## Cat Key 2.16.1: cat eyes and What's new
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **What's new** in About: every version of Cat Key, newest first, one tap to open each. After an update, Cat Key tells you once what changed.
+- **Cat Start's eyes are proper cat eyes.** Round pupils that grow big when you point at something, go thin while you type, and glance left and right when you rest. On Windows and Mac.
+
+### Also in 2.16.0
 **New**
 - **Cat Start searches Windows itself.** Type "control panel", "device manager", "uninstall", "wifi", "drivers" or "env" and it finds the right page: every Settings page, the classic Control Panel items, and tools like Command Prompt, Registry Editor, Services and Disk Management. On a Mac it finds System Settings' pages, Activity Monitor and Terminal.
 - **Cat Start searches your files.** The files you opened lately show up straight away, then matches from the rest of your folders a moment later.

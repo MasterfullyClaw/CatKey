@@ -74,6 +74,7 @@ const I = {
   heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"/>',
   power: '<path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>',
   user: '<circle cx="12" cy="8.5" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
+  news: '<path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M14.5 3.5V7.5h4M9 11h6.5M9 14.5h6.5M9 18h4"/>',
   purr: '<path d="M4.5 10.5 4 4l4.5 3.2h7L20 4l-.5 6.5"/><path d="M4.5 10.5C4.5 16 7.8 19 12 19s7.5-3 7.5-8.5"/><path d="M9.5 12.5h.01M14.5 12.5h.01M11 15.2q1 .8 2 0"/>',
 };
 const FILLED = new Set(['paw', 'more', 'sparkle', 'star']);
@@ -551,7 +552,7 @@ const SETTINGS_NAV = [
   ['checkup', 'Checkup', 'stethoscope', 'Is everything working? Try a shortcut and see what Cat Key hears.'],
   ['about', 'About', 'info', 'Who makes Cat Key, support, and what’s coming.'],
 ];
-const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['support', 'Support Me', 'heart'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
+const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['whatsnew', 'What’s new', 'news'], ['support', 'Support Me', 'heart'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
 const PREFS = ['general', 'appearance', 'island', 'appdock', 'widgets', 'wallpaper', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
 /** Things the cat does for you (in the sidebar above the settings). */
 const TOOLS = ['island', 'appdock', 'widgets', 'wallpaper', 'ambience', 'switcher'];
@@ -729,7 +730,7 @@ function renderTabs() {
   }
 }
 
-const VIEW_BOX = { shortcuts: '#list', library: '#library', templates: '#templates', ai: '#aihelp', train: '#train', warrior: '#warrior', coach: '#coach-page', catgpt: '#catgpt-page', perms: '#perms-page', about: '#about-page', support: '#about-page', soon: '#soon-page', ...Object.fromEntries(PREFS.map((p) => [p, '#prefs-page'])) };
+const VIEW_BOX = { shortcuts: '#list', library: '#library', templates: '#templates', ai: '#aihelp', train: '#train', warrior: '#warrior', coach: '#coach-page', catgpt: '#catgpt-page', perms: '#perms-page', about: '#about-page', support: '#about-page', whatsnew: '#about-page', soon: '#soon-page', ...Object.fromEntries(PREFS.map((p) => [p, '#prefs-page'])) };
 function applyView() {
   for (const v of Object.keys(VIEW_BOX)) $('#app').classList.toggle(`view-${v}`, S.view === v);
   if (S.view !== 'shortcuts' && SEL.on) setSelecting(false);
@@ -740,6 +741,7 @@ function applyView() {
   if (S.view === 'warrior') renderWarrior();
   if (S.view === 'about') renderAbout();
   if (S.view === 'support') renderSupport();
+  if (S.view === 'whatsnew') renderWhatsNew();
   if (S.view === 'coach') renderCoach();
   if (S.view === 'catgpt') renderCatGPT();
   if (S.view === 'perms') renderPerms();
@@ -3494,6 +3496,50 @@ function renderAbout() {
   ABOUT_CAT = new Mascot(holder, { size: 104, look: myLook() });
 }
 
+// ------------------------------------------------------------------ What's new: every version, a line or two each
+
+let NEWS = null;
+async function news() {
+  if (!NEWS) NEWS = await fetch('whatsnew.json').then((r) => r.json()).catch(() => []);
+  return NEWS;
+}
+const newsDate = (d) => { try { return new Date(`${d}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return d; } };
+async function renderWhatsNew() {
+  const box = $('#about-page');
+  if (!box) return;
+  const list = await news();
+  if (S.view !== 'whatsnew') return;
+  box.textContent = '';
+  const mine = String(S.status?.version || '');
+  box.append(h('div', { class: 'wn-head' },
+    h('h2', { class: 'display', text: 'What’s new' }),
+    h('p', { class: 'hint', text: 'Every version of Cat Key, newest first. Tap one to see what changed.' })));
+  const rows = h('div', { class: 'wn-list' });
+  list.forEach((v, i) => {
+    const here = v.version === mine;
+    const d = h('details', { class: `wn${here ? ' here' : ''}`, open: i === 0 || here ? true : null },
+      h('summary', {},
+        h('span', { class: 'wn-chev', html: icon('chev') }),
+        h('b', { text: `Cat Key ${v.version}` }),
+        here ? h('span', { class: 'wn-you', text: 'You have this' }) : null,
+        h('span', { class: 'wn-date', text: newsDate(v.date) })),
+      h('ul', {}, ...v.lines.map((l) => h('li', { text: l }))));
+    rows.append(d);
+  });
+  box.append(rows);
+}
+/** Once after an update: what changed, in a note with a way to the full list. */
+async function saidWhatsNew() {
+  const v = String(S.status?.version || '');
+  if (!v) return;
+  let seen = null;
+  try { seen = localStorage.getItem('catkey.seenVersion'); localStorage.setItem('catkey.seenVersion', v); } catch { return; }
+  if (!seen || seen === v) return;
+  const it = (await news()).find((x) => x.version === v);
+  const line = it?.lines?.[0];
+  toast(line ? `Updated to ${v}: ${line.length > 90 ? `${line.slice(0, 88)}…` : line}` : `Updated to ${v}.`, { ms: 12000, action: { label: 'What’s new', fn: () => { if (SETTINGS_OPEN) closeSettings(); setView('whatsnew'); } } });
+}
+
 // ------------------------------------------------------------------ Coming soon: the gadgets
 
 
@@ -3570,7 +3616,7 @@ async function setAdmin(on) {
   }
 }
 
-boot().catch((e) => {
+boot().then(() => setTimeout(() => saidWhatsNew().catch(() => {}), 1800)).catch((e) => {
   document.body.append(h('pre', { style: { color: '#fff', padding: '20px', whiteSpace: 'pre-wrap' }, text: `Cat Key UI failed to start:\n${e?.stack || e}` }));
   invoke('ui_ready').catch(() => {});
 });

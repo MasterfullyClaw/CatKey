@@ -938,8 +938,25 @@ select.field { padding: 0 10px; }
   opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; z-index: 60; }
 .tbtn[data-tip]:hover::after, .tbtn[data-tip]:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
 .about-page { display: none; flex-direction: column; gap: 14px; }
-.view-about .about-page, .view-support .about-page { display: flex; }
-.view-about :is(.toolbar, .list, .list-head, .suggest), .view-support :is(.toolbar, .list, .list-head, .suggest) { display: none; }
+.view-about .about-page, .view-support .about-page, .view-whatsnew .about-page { display: flex; }
+/* What's new: a version per row, opened with a tap */
+.wn-head h2 { margin: 0 0 4px; }
+.wn-list { display: flex; flex-direction: column; gap: 8px; }
+.wn { border-radius: 14px; background: var(--s1, rgba(255,255,255,.03)); box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow .2s, background .2s; }
+.wn[open] { background: var(--s2, rgba(255,255,255,.05)); }
+.wn.here { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 45%, transparent); }
+.wn summary { display: flex; align-items: center; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; border-radius: 14px; }
+.wn summary::-webkit-details-marker { display: none; }
+.wn summary:hover { background: color-mix(in srgb, var(--ac) 7%, transparent); }
+.wn summary b { font-weight: 650; font-size: 13.5px; }
+.wn-chev { display: inline-flex; color: var(--mu); transform: rotate(-90deg); transition: transform .2s var(--ease, ease); }
+.wn-chev svg { width: 15px; height: 15px; }
+.wn[open] .wn-chev { transform: none; color: var(--act); }
+.wn-you { padding: 2px 8px; border-radius: 9px; background: var(--acs); color: var(--act); font-size: 11px; font-weight: 600; }
+.wn-date { margin-left: auto; color: var(--mu); font-size: 12px; white-space: nowrap; }
+.wn ul { margin: 0; padding: 0 18px 14px 46px; display: flex; flex-direction: column; gap: 6px; color: var(--tx); font-size: 13px; line-height: 1.45; }
+.wn li::marker { color: var(--ac); }
+.view-about :is(.toolbar, .list, .list-head, .suggest), .view-support :is(.toolbar, .list, .list-head, .suggest), .view-whatsnew :is(.toolbar, .list, .list-head, .suggest) { display: none; }
 .about-hero { display: flex; align-items: center; gap: 18px; padding: 20px 22px; border-radius: 22px; background: var(--s1); border: 1px solid var(--line); }
 .about-hero .txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .about-hero h2 { margin: 0; font-size: 26px; }
