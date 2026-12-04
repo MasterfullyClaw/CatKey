@@ -801,6 +801,7 @@ pub fn run(args: Vec<String>) {
             crate::ambience::ambience_volume,
             crate::ambience::ambience_stop,
             crate::island::island_open_settings,
+            crate::island::island_keys,
             crate::island::island_open_profile,
             crate::island::island_body,
             crate::catgpt::catgpt_rec_state,

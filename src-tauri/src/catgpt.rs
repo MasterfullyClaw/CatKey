@@ -1966,6 +1966,16 @@ fn ci_clicks() {
         crate::log(&format!("catgpt: clicks: Windows' own Start 8 s later: in front {}", crate::win::front_window()));
         crate::win::tap_key(0x1B, false);
         std::thread::sleep(Duration::from_secs(1));
+        // A text box on the island takes the keyboard while another app is in front.
+        page("island", "(async () => { const I = window.__TAURI__.core.invoke; const i = document.createElement('input'); i.type = 'text'; i.id = 'ci-type'; document.body.append(i); i.focus(); await I('island_keys', { on: true }); })()");
+        std::thread::sleep(Duration::from_millis(1200));
+        crate::log(&format!("catgpt: clicks: island typing: in front {}", crate::win::front_window()));
+        for k in [0x43u16, 0x41, 0x54] {
+            crate::win::tap_key(k, false);
+        }
+        std::thread::sleep(Duration::from_millis(600));
+        page("island", "(() => { const i = document.getElementById('ci-type'); window.__TAURI__.core.invoke('page_log', { msg: 'catgpt: clicks: island typing got "' + (i ? i.value : '?') + '"' }); i?.remove(); window.__TAURI__.core.invoke('island_keys', { on: false }); })()");
+        std::thread::sleep(Duration::from_millis(800));
     }
     pulse("after Start");
     std::thread::sleep(Duration::from_secs(2));

@@ -1,7 +1,11 @@
-## Cat Key 2.16.1: cat eyes and What's new
+## Cat Key 2.16.2: typing on the island
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Fixed**
+- **Windows: you can always type on the island.** CatGPT's "Ask about it" box, the web address box and notes sometimes ignored the keyboard until Cat Key was restarted. Clicking any of them now gives the island the keyboard while you type, and gives it back to your app when you're done. The island also stays open while you're typing, even if the pointer wanders off.
+
+### Also in 2.16.1
 **New**
 - **What's new** in About: every version of Cat Key, newest first, one tap to open each. After an update, Cat Key tells you once what changed.
 - **Cat Start's eyes are proper cat eyes.** Round pupils that grow big when you point at something, go thin while you type, and glance left and right when you rest. On Windows and Mac.

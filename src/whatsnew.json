@@ -1,5 +1,13 @@
 [
  {
+  "version": "2.16.2",
+  "date": "2026-12-04",
+  "lines": [
+   "Windows: typing on the island always works (CatGPT's Ask box, the web address, notes)",
+   "The island stays open while you type"
+  ]
+ },
+ {
   "version": "2.16.1",
   "date": "2026-12-04",
   "lines": [

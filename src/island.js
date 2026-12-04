@@ -120,11 +120,21 @@ window.__TAURI__?.event.listen('ck://look', () => dress());
 
 let openTimer = 0;
 let closeTimer = 0;
+// Typing on the island: see below, where the text boxes ask for the keyboard.
+const TEXT = 'input[type="text"], input:not([type]), textarea, [contenteditable]';
+const typing = () => !!document.activeElement?.matches?.(TEXT);
+let keysOn = false;
+function keys(on) {
+  if (on === keysOn) return;
+  keysOn = on;
+  invoke('island_keys', { on }).then(() => { if (on && document.activeElement?.matches?.(TEXT)) document.activeElement.focus(); }).catch(() => {});
+}
 function setOpen(open, keepTab = false) {
   clearTimeout(openTimer);
   clearTimeout(closeTimer);
   if (S.open === open) return;
   S.open = open;
+  if (!open && keysOn) { document.activeElement?.blur?.(); keys(false); }
   if (open && !keepTab && S.settings.opensOn === 'music' && S.settings.music) S.tab = 'music';
   if (open && S.tab === 'music' && !S.settings.music) S.tab = 'shelf';
   isl.classList.toggle('open', open);
@@ -142,7 +152,7 @@ function openFromKeys(which) {
   if (tab) { S.tab = tab; try { localStorage.setItem('catkey.island.tab', tab); } catch { /* fine */ } }
   if (S.open) renderCard(); else setOpen(true, !!tab);
   clearTimeout(closeTimer);
-  closeTimer = setTimeout(() => { if (!S.hover && !S.holding) setOpen(false); }, 7000);
+  closeTimer = setTimeout(() => { if (!S.hover && !S.holding && !typing()) setOpen(false); }, 7000);
 }
 
 // The ears flick now and then, one at a time, like a cat listening.
@@ -165,8 +175,21 @@ isl.addEventListener('pointerenter', () => {
 isl.addEventListener('pointerleave', () => {
   S.hover = false;
   clearTimeout(openTimer);
-  if (S.open && !S.drag && !S.holding) closeTimer = setTimeout(() => setOpen(false), 420);
+  if (S.open && !S.drag && !S.holding && !typing()) closeTimer = setTimeout(() => setOpen(false), 420);
 });
+
+// Typing on the island (Ask about it, the web address, a note). The island normally can't
+// take the keyboard (so clicking its buttons never pulls you out of your app), so a text box
+// asks for it while it has the cursor, and gives it back after. While you type, the island
+// stays open even if the pointer wanders off.
+document.addEventListener('pointerdown', (e) => { if (e.target.closest?.(TEXT)) keys(true); }, true);
+document.addEventListener('focusin', (e) => { if (e.target.matches?.(TEXT)) keys(true); });
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (typing()) return;
+  keys(false);
+  if (S.open && !S.hover && !S.drag && !S.holding) { clearTimeout(closeTimer); closeTimer = setTimeout(() => setOpen(false), 420); }
+}, 0));
+window.addEventListener('blur', () => { if (keysOn) { keysOn = false; invoke('island_keys', { on: false }).catch(() => {}); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
 document.addEventListener('paste', (e) => {
   if (!S.open || S.tab !== 'shelf' || e.target.closest?.('input, textarea, [contenteditable]')) return;
@@ -950,7 +973,7 @@ function dragPhase(phase) {
       isl.classList.remove('caught'); void isl.offsetWidth; isl.classList.add('caught');
       note('drop', 'On the shelf');
     }
-    if (S.open && !S.hover && !S.holding) closeTimer = setTimeout(() => { if (!S.hover && !S.drag) setOpen(false); }, phase === 'drop' ? 2600 : 700);
+    if (S.open && !S.hover && !S.holding) closeTimer = setTimeout(() => { if (!S.hover && !S.drag && !typing()) setOpen(false); }, phase === 'drop' ? 2600 : 700);
   }
   shape.now(900);
 }

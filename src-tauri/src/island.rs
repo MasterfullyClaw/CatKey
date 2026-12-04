@@ -454,3 +454,34 @@ pub fn island_open_settings(app: AppHandle) {
     }
     let _ = app.emit_to("main", "ck://goto", "island");
 }
+
+/// A text box on the island was clicked (Ask about it, the web address, a note): let the
+/// island take the keyboard for a moment, or (`on` false) give it back. The island normally
+/// can't be the window you type into, so your app keeps the keyboard when you click its
+/// buttons; that also meant typing only reached its boxes while Cat Key was the app in front.
+#[tauri::command]
+pub fn island_keys(app: AppHandle, on: bool) {
+    let Some(w) = app.get_webview_window("island") else { return };
+    #[cfg(windows)]
+    {
+        let Ok(h) = w.hwnd() else { return };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE};
+        let hwnd = h.0 as windows_sys::Win32::Foundation::HWND;
+        unsafe {
+            let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let want = if on { ex & !(WS_EX_NOACTIVATE as isize) } else { ex | WS_EX_NOACTIVATE as isize };
+            if want != ex {
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+            }
+        }
+        if on {
+            let front = crate::win::switch_to(&(hwnd as usize).to_string(), false);
+            let _ = w.set_focus();
+            crate::log(&format!("island: takes the keyboard for typing (in front: {front})"));
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (w, on);
+    }
+}
