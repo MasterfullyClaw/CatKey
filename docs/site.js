@@ -783,3 +783,16 @@ sw.addEventListener('pointerleave', () => { swTimer = setTimeout(() => sw.classL
   els.forEach((e) => e.addEventListener('input', calc));
   calc();
 })();
+
+// ---- The menu's links land on their section (pictures loading on the way can push it down,
+// so it checks once it gets there and finishes the trip).
+document.querySelectorAll('.top nav a[href^="#"], a.nav-sup').forEach((a) => a.addEventListener('click', (e) => {
+  const el = document.querySelector(a.getAttribute('href'));
+  if (!el) return;
+  e.preventDefault();
+  history.replaceState(null, '', a.getAttribute('href'));
+  const off = () => (document.querySelector('.top')?.offsetHeight || 64) + 8;
+  const go = (smooth) => window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - off(), behavior: smooth ? 'smooth' : 'auto' });
+  go(true);
+  for (const t of [700, 1300, 2000]) setTimeout(() => { if (Math.abs(el.getBoundingClientRect().top - off()) > 24) go(true); }, t);
+}));

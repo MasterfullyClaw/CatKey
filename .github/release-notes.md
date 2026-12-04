@@ -1,7 +1,11 @@
-## Cat Key 2.15.1: CatGPT one click away
+## Cat Key 2.15.2: Support Me
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Better**
+- The heart button at the top and the one in the sidebar now say **Support Me**, and so does the page they open.
+
+### Also in 2.15.1
 **New**
 - **CatGPT on the Cat Dock and the Cat Taskbar opens the CatGPT app** (Cat Terminal, chats and what you made) straight away, without opening the island. Right-click it for CatGPT on the island.
 - Mac: **Quit and reopen Cat Key**, a big button on the Permissions page and on the card that helps you allow Cat Key: macOS often only counts a permission you switched on once the app starts again.

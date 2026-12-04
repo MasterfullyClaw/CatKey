@@ -229,7 +229,7 @@ python3 tools/library/build.py     # after editing the built-in library
 
 The keyboard engine is a pure Rust crate (`crates/catkey-core`) with no operating-system code, so every timing case (Alt menus, key repeat, release order, missed releases) is covered by unit tests.
 
-## Support Cat Key
+## ♥ Support me
 
 Cat Key is free and open source. If it saves you time, buy the cat a coffee: [Ko-fi](https://ko-fi.com/masterfully) · [CryptoCoffee](https://cryptocoffee.dev/u/masterfully). Found a problem? [Report it](https://github.com/MasterfullyClaw/CatKey/issues/new) (or use **Report a problem** in the app, which fills it in for you).
 

@@ -551,7 +551,7 @@ const SETTINGS_NAV = [
   ['checkup', 'Checkup', 'stethoscope', 'Is everything working? Try a shortcut and see what Cat Key hears.'],
   ['about', 'About', 'info', 'Who makes Cat Key, support, and what’s coming.'],
 ];
-const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['support', 'Support', 'heart'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
+const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['support', 'Support Me', 'heart'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
 const PREFS = ['general', 'appearance', 'island', 'appdock', 'widgets', 'wallpaper', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
 /** Things the cat does for you (in the sidebar above the settings). */
 const TOOLS = ['island', 'appdock', 'widgets', 'wallpaper', 'ambience', 'switcher'];
@@ -617,7 +617,7 @@ function renderTitleBits(silent = S.config.settings.sounds === false) {
   const sp = $('#btn-support');
   if (sp && !sp.dataset.ready) {
     sp.dataset.ready = '1';
-    sp.innerHTML = `${icon('heart')}<span>Support</span>`;
+    sp.innerHTML = `${icon('heart')}<span>Support Me</span>`;
     sp.onclick = () => { supHide(true); FIND = ''; setView('support'); };
     supHover(sp, 'below');
   }
@@ -628,7 +628,7 @@ function renderTitleBits(silent = S.config.settings.sounds === false) {
  *  to support Cat Key; click it for the Support page (and who makes it). */
 function supportPin() {
   const pin = h('button', { class: 'sup-pin', type: 'button', 'aria-current': S.view === 'support' ? 'page' : null, title: 'Support Cat Key', onclick: () => { supHide(true); FIND = ''; setView('support'); } },
-    h('span', { class: 'ic', html: icon('heart') }), h('span', { text: 'Support' }), h('span', { class: 'by', text: `by ${AUTHOR.name}` }));
+    h('span', { class: 'ic', html: icon('heart') }), h('span', { text: 'Support Me' }), h('span', { class: 'by', text: `by ${AUTHOR.name}` }));
   supHover(pin, 'side');
   return h('div', { class: 'side-sup' }, pin);
 }

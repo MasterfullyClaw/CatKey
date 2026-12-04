@@ -653,3 +653,12 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px; justify-content: space
 .term-keys { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 18px 0 8px; color: var(--mu); font-size: 13.5px; }
 .term-keys kbd { display: inline-block; min-width: 22px; padding: 3px 7px; border-radius: 7px; background: var(--s2); box-shadow: inset 0 -1.5px 0 rgba(0,0,0,.4), inset 0 0 0 1px var(--line); color: var(--tx); font: 600 12.5px 'Geist Mono', ui-monospace, monospace; text-align: center; }
 @media (max-width: 900px) { .term-feats { grid-template-columns: 1fr; } }
+
+/* the menu's Support Me */
+.top nav a.nav-sup { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px 6px 10px; border-radius: 999px; color: #FF7A9C; background: color-mix(in srgb, #FF5C8A 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #FF5C8A 40%, transparent); }
+.top nav a.nav-sup svg { width: 15px; height: 15px; fill: currentColor; animation: beat 1.8s ease-in-out infinite; transform-origin: 50% 60%; }
+.top nav a.nav-sup:hover { color: #fff; background: #FF5C8A; }
+@keyframes beat { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.22); } 30% { transform: scale(.95); } 45% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .top nav a.nav-sup svg { animation: none; } }
+/* On a phone the menu folds away, but Support Me stays */
+@media (max-width: 860px) { .top nav { display: flex; margin-left: auto; } .top nav a:not(.nav-sup) { display: none; } .mute { margin-left: 10px; } }
