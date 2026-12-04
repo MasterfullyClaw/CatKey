@@ -476,6 +476,7 @@ main, header, footer { position: relative; z-index: 1; }
 .strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 30px 34px; }
 @media (max-width: 520px) { .strip { grid-template-columns: 1fr; } }
 .strip figure { margin: 0; }
+.strip figure.wide { grid-column: 1 / -1; width: min(100%, 920px); justify-self: center; }
 .strip img { width: 100%; display: block; aspect-ratio: 16 / 10; object-fit: cover; }
 .strip figcaption { color: var(--mu); font-size: 15px; margin-top: 8px; }
 .strip figcaption b { display: block; color: var(--tx); font-size: 17px; margin-bottom: 2px; }

@@ -72,13 +72,16 @@ Two things for your desk, on the drawing board: **the cat-tail ring** (touch the
 
 ## See it in the app
 
-<p align="center"><img src="docs/screens/dock.jpg" width="820" alt="The Cat Taskbar in the Windows taskbar's place, and the cat clock on the desktop"></p>
+<p align="center"><img src="docs/screens/cats.jpg" width="820" alt="Six cats, six desktops: Wa Wa Wa, Ya'qub, Judge, Khidir, Kuro and Neon, each with its painting behind and the taskbar in its colour"></p>
+<p align="center"><sub><b>Your cat dresses everything.</b> Each picture below is in the colours of the cat whose painting is behind it.</sub></p>
 
-<p align="center"><img src="docs/screens/start.jpg" width="820" alt="Cat Start: two cat eyes, search, pinned apps and recent files"></p>
+<p align="center"><img src="docs/screens/dock.jpg" width="820" alt="The Cat Taskbar and the cat clock in Wa Wa Wa's green, over his painting: singing under a UFO"></p>
 
-<p align="center"><img src="docs/screens/finder.jpg" width="820" alt="Cat Finder: your files in black, with cat-eared folders"></p>
+<p align="center"><img src="docs/screens/start.jpg" width="820" alt="Cat Start in Khidir's blue, over his painting at a glowing gate: two cat eyes, search, pinned apps and recent files"></p>
 
-<p align="center"><img src="docs/screens/wallpaper.jpg" width="820" alt="A live wallpaper: Sumbul in his helmet under an orange moon, one of the paintings that come with Cat Key"></p>
+<p align="center"><img src="docs/screens/finder.jpg" width="820" alt="Cat Finder in Judge's colours, beside Judge in his wig: your files in black, with cat-eared folders"></p>
+
+<p align="center"><img src="docs/screens/wallpaper.jpg" width="820" alt="A live wallpaper: Ya'qub in the desert under a full moon, with the taskbar in his orange; every one of the 42 cats has its own painting"></p>
 
 <p align="center"><img src="docs/screens/shortcuts.jpg" width="820" alt="Cat Key: every shortcut in one place"></p>
 
