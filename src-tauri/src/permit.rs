@@ -94,7 +94,7 @@ pub fn guide(app: &AppHandle, list: &'static str) {
         let url = format!("guide.html?l={}", list.replace(' ', "%20").replace('&', "%26"));
         let b = WebviewWindowBuilder::new(&app, GUIDE, WebviewUrl::App(url.into()))
             .title("Cat Key")
-            .inner_size(440.0, 228.0)
+            .inner_size(440.0, 284.0)
             .decorations(false)
             .see_through()
             .shadow(false)

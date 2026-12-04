@@ -5803,7 +5803,14 @@ function renderPerms() {
       ess.length ? h('h3', { text: 'Needed to work' }) : null, ...ess.map(permRow),
       opt.length ? h('h3', { text: 'For some parts' }) : null, ...opt.map(permRow),
       list.length ? null : h('p', { class: 'hint', text: 'Looking…' }),
-      h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn small', type: 'button', html: `${icon('refresh')}<span>Check again</span>`, onclick: () => permsLoad().then(() => { renderPerms(); renderSide(); }) }))));
+      h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn small', type: 'button', html: `${icon('refresh')}<span>Check again</span>`, onclick: () => permsLoad().then(() => { renderPerms(); renderSide(); }) }))),
+    // macOS only sees a permission switched on once the app starts again.
+    mac ? h('section', { class: 'wr-card perm-restart' },
+      h('div', { class: 'pr-txt' },
+        h('h3', { text: 'Switched it on, but it still says no?' }),
+        h('p', { class: 'hint', text: 'macOS often only lets Cat Key use a permission after Cat Key starts again. Quit and reopen it: everything comes back as it was, and the new permission counts.' })),
+      h('button', { class: 'btn big strong pr-btn', type: 'button', html: `${icon('refresh')}<span>Quit and reopen Cat Key</span>`,
+        onclick: () => invoke('app_relaunch').catch((e) => toast(String(e), { kind: 'err' })) })) : null);
 }
 
 /** The keys that open Cat Start on a Mac (⌘⌥Space unless you change them), as a shortcut of

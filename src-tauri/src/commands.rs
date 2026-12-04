@@ -527,6 +527,35 @@ pub fn quit_app(app: AppHandle) {
     app.exit(0);
 }
 
+/// Quit and open again (a Mac only sees a permission switched on in System Settings once the
+/// app starts again). Cat Key tidies up the way Quit does, and a moment later macOS opens it.
+#[tauri::command]
+pub fn app_relaunch(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        // …/Cat Key.app/Contents/MacOS/CatKey → …/Cat Key.app
+        let bundle = exe.ancestors().nth(3).filter(|p| p.extension().is_some_and(|e| e == "app")).map(|p| p.to_path_buf());
+        let target = bundle.unwrap_or(exe);
+        let quoted = target.to_string_lossy().replace('\'', "'\\''");
+        std::process::Command::new("/bin/sh")
+            .arg("-c")
+            .arg(format!("sleep 1.5; /usr/bin/open '{quoted}'"))
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        crate::log("app: quitting to open again (permissions)");
+        app.exit(0);
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        app.restart();
+    }
+}
+
 #[tauri::command]
 pub fn open_link(url: String) -> Result<(), String> {
     if !url.starts_with("https://") {

@@ -1,7 +1,16 @@
-## Cat Key 2.15.0: CatGPT, sharper
+## Cat Key 2.15.1: CatGPT one click away
 
 **⬇ [Download for Windows](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/MasterfullyClaw/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **CatGPT on the Cat Dock and the Cat Taskbar opens the CatGPT app** (Cat Terminal, chats and what you made) straight away, without opening the island. Right-click it for CatGPT on the island.
+- Mac: **Quit and reopen Cat Key**, a big button on the Permissions page and on the card that helps you allow Cat Key: macOS often only counts a permission you switched on once the app starts again.
+
+**Better**
+- The island's CatGPT card has room to breathe: even spacing, All / Copy / Clear in one row, and the bottom row off the edge.
+- In the CatGPT app, the look button (colours, font, size) shows only with the terminals, the only place it changes.
+
+### Also in 2.15.0
 **New**
 - **Area**: tick it and a screenshot or a recording takes just the part of the screen you drag around (the screen dims, you drag, let go; Esc calls it off). On the island, in the CatGPT app, on the CatGPT page and the wheel.
 - **Edit a capture**: the pencil on a screenshot, drawing or recording opens it to draw and write on it (and trim a video).

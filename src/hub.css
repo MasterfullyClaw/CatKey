@@ -208,3 +208,5 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round
 .connect b { font-size: 17px; }
 .connect p { margin: 0; color: var(--mu); font-size: 13.5px; line-height: 1.5; }
 .connect .cbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+
+#prefs[hidden] { display: none !important; }

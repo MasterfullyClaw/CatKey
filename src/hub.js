@@ -404,6 +404,8 @@ function show(v) {
   VIEW = v;
   P.view = v; saveP();
   for (const id of ['captures', 'chats', 'terminal']) $(`#v-${id}`).hidden = id !== v;
+  // The look (colours, font, size) is the terminals': its button shows only with them.
+  $('#prefs').hidden = v !== 'terminal';
   for (const b of document.querySelectorAll('.ni')) b.classList.toggle('on', b.dataset.view === v);
   if (v === 'captures') loadCaptures();
   if (v === 'chats') loadChats();
@@ -679,6 +681,7 @@ $('#t-add').addEventListener('click', async (e) => {
 for (const b of document.querySelectorAll('.st[data-kind]')) b.addEventListener('click', () => newTerm(b.dataset.kind));
 for (const b of document.querySelectorAll('.ni')) b.addEventListener('click', () => show(b.dataset.view));
 
+$('#prefs').title = 'The terminals’ look: colours, font, size, spacing, cursor';
 $('#prefs').addEventListener('click', async (e) => {
   if (!SHELLS.length) SHELLS = (await invoke('term_shells').catch(() => [])) || [];
   const r = e.currentTarget.getBoundingClientRect();

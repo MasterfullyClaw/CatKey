@@ -533,3 +533,14 @@ html.calm .isl .note-ic, html.calm .isl .r-mid, html.calm .isl .body::after { an
 .it.picked .sh-ck { background: var(--ac); box-shadow: none; }
 .it.picked .sh-ck svg { stroke: var(--aci, #000); }
 .shelf-bar .chip.strong { background: var(--ac); color: var(--aci, #000); }
+
+/* CatGPT card: room to breathe (the card grows a little on this tab; even spacing; the
+   foot sits off the bottom edge) */
+.isl.open.ai-on .body { height: 258px; }
+.isl.ai-on .card { padding-bottom: 18px; }
+.aip { justify-content: flex-start; gap: 12px; padding-top: 8px; }
+.ai-sbar { flex-direction: row; align-items: center; gap: 2px; }
+.ai-sb { height: 26px; padding: 0 10px; border-radius: 13px; }
+.ai-foot { margin-top: 2px; padding: 0 4px; }
+.ai-peek { bottom: 46px; }
+.ai-connect { bottom: 46px; }
