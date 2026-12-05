@@ -250,3 +250,5 @@ Cat keyboard sounds: public-domain (CC0) cat recordings from [BigSoundBank](http
 Some cheat-sheet entries were checked against [ShortcutMapper](https://github.com/waldobronchart/ShortcutMapper) (MIT) and each app's official documentation (linked in every pack).
 
 MIT licensed. App names belong to their owners; Cat Key isn't affiliated with them.
+
+Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md): contributions are made under the [Contributor License Agreement](CLA.md).
