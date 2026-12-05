@@ -845,15 +845,6 @@ pub fn top_window_of(pid: i32) -> Option<(f64, f64, f64, f64)> {
     }
 }
 
-/// Hide an app (its windows go away until it's brought back).
-pub fn hide_app(pid: i32) {
-    autoreleasepool(|_| {
-        if let Some(app) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) {
-            app.hide();
-        }
-    });
-}
-
 pub fn is_running(pid: i32) -> bool {
     autoreleasepool(|_| NSRunningApplication::runningApplicationWithProcessIdentifier(pid).map(|a| !a.isTerminated()).unwrap_or(false))
 }
