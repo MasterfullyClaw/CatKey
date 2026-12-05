@@ -355,7 +355,7 @@ fn open_inner(app: &AppHandle, how: How) {
         (_, Some(first)) => first.to_string(),
     };
     let work = work_area(app, &scr, px, py);
-    let items = crate::appdock::with_pins(crate::win::switch_windows());
+    let items = crate::appdock::with_pins(with_own(crate::win::switch_windows()));
     let k = scr.scale;
     let h = height_for(items.len(), how) * k;
     let rect = geo::panel_rect(&at, work, px, py, W * k, h, GAP * k);
@@ -405,7 +405,7 @@ fn refresh() {
     }
     let Some(scr) = crate::win::screen_at(panel.x + 1.0, panel.y + 1.0) else { return };
     let work = work_area(&app, &scr, px, py);
-    let items = crate::appdock::with_pins(crate::win::switch_windows());
+    let items = crate::appdock::with_pins(with_own(crate::win::switch_windows()));
     let k = scr.scale;
     let h = height_for(items.len(), how) * k;
     let rect = geo::panel_rect(&at, work, px, py, W * k, h, GAP * k);
@@ -581,7 +581,9 @@ fn fetch_icons(missing: Vec<(String, String, String)>) {
         let mut got = HashMap::new();
         for (key, path, id) in missing {
             #[cfg(windows)]
-            let icon = if path.is_empty() {
+            let icon = if path.starts_with("catkey:") {
+                own_icon(&path)
+            } else if path.is_empty() {
                 crate::win::window_icon(&id)
             } else if path.starts_with("shell:") {
                 crate::win::thumbnail(&path, 64)
@@ -589,7 +591,13 @@ fn fetch_icons(missing: Vec<(String, String, String)>) {
                 crate::win::icon_data_url(&path)
             };
             #[cfg(not(windows))]
-            let icon = if path.is_empty() { crate::win::window_icon(&id) } else { crate::win::icon_data_url(&path) };
+            let icon = if path.starts_with("catkey:") {
+                own_icon(&path)
+            } else if path.is_empty() {
+                crate::win::window_icon(&id)
+            } else {
+                crate::win::icon_data_url(&path)
+            };
             if let Ok(mut g) = ICONS.lock() {
                 let m = g.get_or_insert_with(HashMap::new);
                 if m.len() > 600 {
@@ -966,7 +974,7 @@ pub fn switch_ready(gen: u64) {
 /// Jump to a window (or app).
 #[tauri::command]
 pub async fn switch_to(id: String, reopen: bool) -> bool {
-    let ok = crate::win::switch_to(&id, reopen);
+    let ok = if id.starts_with("catkey:") { own_switch(&id, false) } else { crate::win::switch_to(&id, reopen) };
     hide_panel();
     ok
 }
@@ -974,7 +982,7 @@ pub async fn switch_to(id: String, reopen: bool) -> bool {
 /// Close a window (Mac: quit the app), then show the list again.
 #[tauri::command]
 pub async fn switch_close_window(id: String) -> bool {
-    let ok = crate::win::switch_close(&id);
+    let ok = if id.starts_with("catkey:") { own_switch(&id, true) } else { crate::win::switch_close(&id) };
     std::thread::sleep(Duration::from_millis(400));
     refresh();
     ok
@@ -1006,4 +1014,100 @@ pub fn self_test(app: &AppHandle) {
         let shown = app.get_webview_window("switch").and_then(|w| w.is_visible().ok()).unwrap_or(false);
         crate::log(&format!("switch: panel shown {shown}"));
     });
+}
+
+// ------------------------------------------------------------------ Cat Key's own apps
+
+/// Cat Key's own windows that are apps in their own right (Cat Finder, CatGPT): label, the
+/// path the switcher and the taskbar know them by, and their name.
+const OWN: &[(&str, &str, &str)] = &[("finder", "catkey:finder", "Cat Finder"), ("catgpt-hub", "catkey:catgpt", "CatGPT")];
+
+/// The ones open now, as the switcher lists windows (they can be switched to, closed and
+/// pinned like any app's).
+pub fn own_windows() -> Vec<SwitchItem> {
+    let Some(app) = app_handle() else { return Vec::new() };
+    let mut out = Vec::new();
+    for &(label, path, name) in OWN {
+        let Some(w) = app.get_webview_window(label) else { continue };
+        #[cfg(windows)]
+        let (shown, min, front) = {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic, IsWindowVisible};
+            let Ok(h) = w.hwnd() else { continue };
+            let hwnd = h.0 as windows_sys::Win32::Foundation::HWND;
+            unsafe { (IsWindowVisible(hwnd) != 0, IsIconic(hwnd) != 0, GetForegroundWindow() == hwnd) }
+        };
+        #[cfg(not(windows))]
+        let (shown, min, front) = (w.is_visible().unwrap_or(false), w.is_minimized().unwrap_or(false), w.is_focused().unwrap_or(false));
+        if !shown && !min {
+            continue;
+        }
+        out.push(SwitchItem {
+            id: path.into(),
+            title: name.into(),
+            app: name.into(),
+            exe: "catkey".into(),
+            path: path.into(),
+            front,
+            min,
+            can_close: true,
+            pinned: false,
+            closed: false,
+        });
+    }
+    out
+}
+
+/// The system's windows with Cat Key's own apps among them: in front if one is, otherwise
+/// just after the window in front (where a just-used window sits).
+pub fn with_own(mut items: Vec<SwitchItem>) -> Vec<SwitchItem> {
+    for it in own_windows() {
+        let at = if it.front { 0 } else { items.len().min(1) };
+        items.insert(at, it);
+    }
+    items
+}
+
+/// Bring one forward (or open it), or close it. `id` is its "catkey:…" path.
+pub fn own_switch(id: &str, close: bool) -> bool {
+    let Some(app) = app_handle() else { return false };
+    let Some(&(label, _, _)) = OWN.iter().find(|o| o.1 == id) else { return false };
+    if close {
+        return app.get_webview_window(label).map(|w| w.close().is_ok()).unwrap_or(false);
+    }
+    match app.get_webview_window(label) {
+        Some(w) => {
+            let _ = w.unminimize();
+            let _ = w.show();
+            let _ = w.set_focus();
+            #[cfg(windows)]
+            if let Ok(h) = w.hwnd() {
+                crate::win::switch_to(&(h.0 as usize).to_string(), false);
+            }
+            true
+        }
+        None => own_open(id.trim_start_matches("catkey:")).is_ok(),
+    }
+}
+
+/// Open Cat Finder or CatGPT (a pinned one on the taskbar, a shortcut).
+pub fn own_open(what: &str) -> Result<(), String> {
+    let app = app_handle().ok_or("Cat Key isn't ready yet.")?;
+    match what {
+        "finder" => crate::finder::open(&app, None),
+        "catgpt" => crate::term::open_hub(&app, None),
+        _ => return Err("Unknown.".into()),
+    }
+    Ok(())
+}
+
+/// Their icons: drawn here, in Cat Key's look.
+pub fn own_icon(path: &str) -> Option<String> {
+    let glyph = match path {
+        "catkey:finder" => r##"<circle cx="29" cy="29" r="11" fill="none" stroke="#FF8CC6" stroke-width="5"/><path d="M37 37l9 9" stroke="#FF8CC6" stroke-width="6" stroke-linecap="round"/><path d="M21 20l2-7 5 4M37 20l-2-7-5 4" fill="none" stroke="#FF8CC6" stroke-width="3" stroke-linejoin="round"/>"##,
+        "catkey:catgpt" => r##"<path d="M32 12c1.6 8 4 10.4 12 12-8 1.6-10.4 4-12 12-1.6-8-4-10.4-12-12 8-1.6 10.4-4 12-12z" fill="#FF8CC6"/><path d="M46 36c.8 4 2 5.2 6 6-4 .8-5.2 2-6 6-.8-4-2-5.2-6-6 4-.8 5.2-2 6-6z" fill="#B79CFF"/>"##,
+        _ => return None,
+    };
+    let svg = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="16" fill="#17131A"/><rect x="2.5" y="2.5" width="59" height="59" rx="15.5" fill="none" stroke="#FF8CC6" stroke-opacity=".35"/>{glyph}</svg>"##);
+    let enc: String = svg.bytes().map(|b| if b.is_ascii_alphanumeric() || b" -_.,:;=/()".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+    Some(format!("data:image/svg+xml,{enc}"))
 }

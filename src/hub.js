@@ -349,9 +349,11 @@ function renderTitle() {
     tools.append(
       tb('Screenshot', I.camera, () => capture('catgpt_shot', { area }), '', area ? 'A screenshot of the area you drag around' : 'A screenshot of the whole screen'),
       tb(CAP.recording ? 'Stop' : 'Record', CAP.recording ? I.stop : I.rec, () => capture('catgpt_record', { on: !CAP.recording, area }), CAP.recording ? 'warn' : '', area ? 'A light video of the area you drag around' : 'A light video of the screen'),
-      h('button', { class: `tb chk${area ? ' on' : ''}`, type: 'button', role: 'checkbox', 'aria-checked': String(area), title: 'Area: screenshots and recordings take just the part of the screen you drag around',
-        onclick: () => { try { localStorage.setItem('catkey.catgpt.area', area ? '0' : '1'); } catch { /* fine */ } renderTitle(); } },
-      h('span', { class: 'box', html: area ? I.check : '' }), h('span', { text: 'Area' })),
+      // What the two take: the whole screen, or just the part you drag around.
+      h('span', { class: 'tb-seg', role: 'radiogroup', 'aria-label': 'What screenshots and recordings take' },
+        ...[[false, 'Screen', 'The whole screen'], [true, 'Area', 'Just the part of the screen you drag around']].map(([a, text, title]) =>
+          h('button', { class: area === a ? 'on' : '', type: 'button', role: 'radio', 'aria-checked': String(area === a), title, text,
+            onclick: () => { try { localStorage.setItem('catkey.catgpt.area', a ? '1' : '0'); } catch { /* fine */ } renderTitle(); } }))),
       tb('Note', I.note, (e) => peek(null, e.currentTarget), '', 'Words of your own: a note that goes with what you send'),
       tb('Files', I.plus, () => invoke('catgpt_pick_files').then(loadCaptures).catch((e) => toast(String(e))), '', 'Add files'),
       h('span', { class: 'tsep' }),

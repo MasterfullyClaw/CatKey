@@ -1,0 +1,51 @@
+/* Drift: a window as a bubble. Mostly black glass, an edge in your cat's accent, the app's
+   icon in the middle. It swims a little on its own. */
+:root { --ac: #FF8CC6; --d: 74px; --op: .94; color-scheme: dark; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; -webkit-user-select: none; }
+body { display: flex; align-items: center; justify-content: center; font-family: 'Geist', 'Segoe UI', system-ui, sans-serif; }
+
+.bub { position: relative; width: var(--d); height: var(--d); border-radius: 50%; cursor: grab; opacity: var(--op);
+  background:
+    radial-gradient(circle at 32% 26%, rgba(255,255,255,.16), transparent 34%),
+    radial-gradient(circle at 50% 120%, color-mix(in srgb, var(--ac) 34%, transparent), transparent 62%),
+    radial-gradient(circle at 50% 50%, #121015 0%, #08070a 70%, #040405 100%);
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--ac) 70%, transparent),
+    inset 0 -6px 14px -6px color-mix(in srgb, var(--ac) 45%, transparent),
+    inset 0 4px 10px -6px rgba(255,255,255,.35),
+    0 0 18px -4px color-mix(in srgb, var(--ac) 55%, transparent),
+    0 8px 18px -8px rgba(0,0,0,.9);
+  animation: swim 5.6s ease-in-out infinite, pop .52s cubic-bezier(.2, 1.5, .35, 1) both;
+  transition: transform .25s cubic-bezier(.2, 1.4, .4, 1), box-shadow .25s, opacity .2s; }
+.bub:hover { transform: scale(1.07); box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--ac) 90%, transparent),
+    inset 0 -6px 14px -6px color-mix(in srgb, var(--ac) 55%, transparent),
+    inset 0 4px 10px -6px rgba(255,255,255,.4),
+    0 0 26px -2px color-mix(in srgb, var(--ac) 70%, transparent),
+    0 8px 18px -8px rgba(0,0,0,.9); opacity: 1; }
+.bub:active { cursor: grabbing; transform: scale(.96); }
+.bub img { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; object-fit: contain; transform: translate(-50%, -50%); filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); pointer-events: none; animation: tilt 7.3s ease-in-out infinite; }
+.bub .ltr { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: calc(var(--d) * .38); pointer-events: none; }
+/* a thin sheen that turns slowly round the edge, like light on water */
+.bub::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from var(--a, 0deg), transparent 0 70%, color-mix(in srgb, var(--ac) 55%, transparent) 78%, transparent 86%);
+  -webkit-mask: radial-gradient(circle, transparent calc(50% - 2.5px), #000 calc(50% - 1.5px));
+  mask: radial-gradient(circle, transparent calc(50% - 2.5px), #000 calc(50% - 1.5px));
+  animation: sheen 9s linear infinite; opacity: .8; }
+@property --a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes sheen { to { --a: 360deg; } }
+@keyframes swim { 0%, 100% { translate: 0 0; } 25% { translate: 1.5px -2px; } 50% { translate: 0 -3px; } 75% { translate: -1.5px -1.5px; } }
+@keyframes tilt { 0%, 100% { rotate: -2deg; } 50% { rotate: 2deg; } }
+@keyframes pop { from { transform: scale(.3); opacity: 0; } }
+.bub.burst { animation: burst .2s ease-in both; }
+@keyframes burst { to { transform: scale(1.35); opacity: 0; } }
+
+/* the dots on the window in front: a click drifts it */
+body.dots { align-items: flex-start; }
+.dots-b { margin-top: 2px; width: 44px; height: 16px; border: 0; padding: 0; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+  background: rgba(10,10,12,.82); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ac) 45%, transparent), 0 4px 10px -4px rgba(0,0,0,.8);
+  animation: dots-in .25s cubic-bezier(.2, 1.4, .4, 1) both; transition: transform .2s cubic-bezier(.2, 1.4, .4, 1), background .15s; }
+.dots-b i { width: 4px; height: 4px; border-radius: 50%; background: color-mix(in srgb, var(--ac) 80%, white); transition: transform .2s; }
+.dots-b:hover { transform: scale(1.12); background: rgba(18,16,20,.95); }
+.dots-b:hover i:nth-child(2) { transform: scale(1.5); }
+@keyframes dots-in { from { transform: translateY(-6px) scale(.6); opacity: 0; } }

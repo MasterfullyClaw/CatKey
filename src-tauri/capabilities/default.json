@@ -26,7 +26,8 @@
     "islandweb",
     "wallpaper",
     "permit",
-    "guide"
+    "guide",
+    "drift-*"
   ],
   "permissions": [
     "core:default",

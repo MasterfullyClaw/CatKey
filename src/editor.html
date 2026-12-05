@@ -35,6 +35,9 @@ html, body { margin: 0; height: 100%; }
 .note { color: var(--mu); font-size: 13px; }
 .busy { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: var(--scrim); color: #fff; font: 800 16px Nunito, sans-serif; z-index: 3; }
 .busy.on { display: flex; }
+.cropbar { position: absolute; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 12px; border-radius: 14px; background: var(--s1); box-shadow: 0 10px 30px -8px rgba(0,0,0,.6), inset 0 0 0 1px var(--line); z-index: 2; }
+.cropbar[hidden] { display: none; }
+.cropbar span { font: 800 12px Nunito, sans-serif; color: var(--mu); font-variant-numeric: tabular-nums; margin-right: 4px; }
 #toast { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); background: var(--s3); color: var(--tx); padding: 10px 16px; border-radius: 14px; font-weight: 700; opacity: 0; transition: opacity .2s; pointer-events: none; }
 #toast.on { opacity: 1; }
 </style>
@@ -54,6 +57,7 @@ html, body { margin: 0; height: 100%; }
   </header>
   <div class="stage" id="stage">
     <div class="media" id="media"><canvas id="ink"></canvas></div>
+    <div class="cropbar" id="cropbar" hidden><span id="cropsize"></span><button class="btn small" type="button" id="cropno">Cancel</button><button class="btn small primary" type="button" id="cropgo">Crop</button></div>
     <div class="busy" id="busy">Saving…</div>
   </div>
   <footer class="bar" id="bar" hidden>

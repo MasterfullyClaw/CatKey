@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drift</title>
+<style>
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; pointer-events: none; }
+.fly { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: #08070a; will-change: transform, border-radius, opacity;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--ac, #FF8CC6) 60%, transparent), 0 24px 60px -20px rgba(0,0,0,.85); }
+.fly img.snap { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fly .ic { position: absolute; left: 50%; top: 50%; width: 34%; max-width: 120px; aspect-ratio: 1; transform: translate(-50%, -50%); }
+.fly .ic img { width: 100%; height: 100%; object-fit: contain; }
+.fly .tint { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #121015, #050506); }
+</style>
+</head>
+<body>
+<script src="driftfx.js" type="module"></script>
+</body>
+</html>

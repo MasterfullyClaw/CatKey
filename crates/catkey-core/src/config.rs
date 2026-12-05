@@ -141,6 +141,9 @@ pub struct Settings {
     /// The Cat Island at the top of the screen.
     #[serde(default)]
     pub island: IslandSettings,
+    /// Drift: any window as a bubble floating on the screen.
+    #[serde(default)]
+    pub drift: DriftSettings,
     /// Screen recordings: the microphone, and where the controls sit.
     #[serde(default)]
     pub rec: RecSettings,
@@ -545,6 +548,34 @@ impl Default for RecSettings {
     }
 }
 
+/// Drift: any window can become a bubble that floats on the screen (and back again).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DriftSettings {
+    #[serde(default = "yes")]
+    pub on: bool,
+    /// The little dots at the top of the window in front: a click drifts it.
+    #[serde(default = "yes")]
+    pub dots: bool,
+    /// How solid the bubbles are, 30–100.
+    #[serde(default = "drift_opacity")]
+    pub opacity: u32,
+    /// "s", "m" or "l".
+    #[serde(default = "drift_size")]
+    pub size: String,
+}
+fn drift_opacity() -> u32 {
+    94
+}
+fn drift_size() -> String {
+    "m".into()
+}
+impl Default for DriftSettings {
+    fn default() -> Self {
+        Self { on: true, dots: true, opacity: drift_opacity(), size: drift_size() }
+    }
+}
+
 /// The Cat Island: a little black island at the top of the screen.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -572,6 +603,9 @@ pub struct IslandSettings {
     /// The volume keys show the volume on the island, in place of Windows' own box.
     #[serde(default = "yes")]
     pub volume: bool,
+    /// Your notifications: a list on the island, and new ones pop up on it.
+    #[serde(default = "yes")]
+    pub notices: bool,
 }
 
 fn island_style() -> String {
@@ -583,7 +617,7 @@ fn island_first() -> String {
 
 impl Default for IslandSettings {
     fn default() -> Self {
-        Self { on: true, style: island_style(), slim: true, music: true, hide_fullscreen: true, ears: true, opens_on: island_first(), volume: true }
+        Self { on: true, style: island_style(), slim: true, music: true, hide_fullscreen: true, ears: true, opens_on: island_first(), volume: true, notices: true }
     }
 }
 
@@ -795,6 +829,7 @@ impl Default for Settings {
             switcher: SwitcherSettings::default(),
             look: LookSettings::default(),
             island: IslandSettings::default(),
+            drift: DriftSettings::default(),
             rec: RecSettings::default(),
             sleep: SleepSettings::default(),
             ambience: AmbienceSettings::default(),

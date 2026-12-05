@@ -870,3 +870,20 @@ pub fn claude_recent() -> Vec<(String, String)> {
     }
     out
 }
+
+/// A picture of part of the screen (x, y, w, h in physical pixels), no wider than `max_w`,
+/// as JPEG bytes: (bytes, width, height). Drift flies it in and out of a bubble.
+pub fn grab_jpeg(area: (i32, i32, i32, i32), max_w: i32, quality: u8) -> Option<(Vec<u8>, i32, i32)> {
+    let a = Area { x: area.0, y: area.1, w: area.2.max(2), h: area.3.max(2) };
+    let (tw, th) = fit(a, max_w);
+    unsafe {
+        let g = Grab::new(tw, th)?;
+        if !g.take(a) {
+            return None;
+        }
+        let mut out = Vec::new();
+        let enc = jpeg_encoder::Encoder::new(&mut out, quality);
+        enc.encode(g.pixels(), tw as u16, th as u16, jpeg_encoder::ColorType::Bgra).ok()?;
+        Some((out, tw, th))
+    }
+}

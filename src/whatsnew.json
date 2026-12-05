@@ -1,5 +1,18 @@
 [
  {
+  "version": "2.19.0",
+  "date": "2026-12-05",
+  "lines": [
+   "Drift: any window becomes a bubble floating on your screen (the dots at the top of a window, or your keys); drag it, throw it, click it to bring the window back",
+   "Notifications on the island: a list of what your apps told you, and new ones pop up on it",
+   "Crop in the screenshot editor",
+   "Screenshot and Record: Screen or Area, right on the card",
+   "Cat Finder and CatGPT in the app switcher and on the Cat Taskbar, like any app",
+   "The ambience rings are volume dials: drag round one to set that sound's volume",
+   "Fixed: the volume bar over maximized windows, and leftovers of the tray menu in the taskbar's tooltips"
+  ]
+ },
+ {
   "version": "2.18.2",
   "date": "2026-12-05",
   "lines": [

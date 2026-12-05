@@ -15,6 +15,7 @@ const invoke = (cmd, args) => backend.invoke(cmd, args);
 // ------------------------------------------------------------------ icons
 
 const I = {
+  drift: '<circle cx="9.5" cy="13" r="6"/><circle cx="18" cy="6.5" r="3"/><path d="M7.5 11.2a2.6 2.6 0 0 1 2.3-1.4"/>',
   island: '<rect x="4" y="7" width="16" height="7" rx="3.5"/><path d="M6.5 7 8 4.2 9.6 7M14.4 7 16 4.2 17.5 7"/><path d="M8 18h8" opacity=".5"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.9 1.4-1.8-.4-1.1.4-2.2 1.6-2.2H17a4 4 0 0 0 4-4c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
   sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
@@ -477,6 +478,7 @@ const CAT_TOOLS = {
   'catkey://finder': { name: 'Cat Finder', sub: 'Your files, the cat way' },
   'catkey://hub': { name: 'The CatGPT app', sub: 'Its own window: what you made, your terminals and your AI chats' },
   'catkey://hub/terminal': { name: 'CatGPT terminal', sub: 'The CatGPT app, on your terminals (Claude Code and Codex too)' },
+  'catkey://drift': { name: 'Drift', sub: 'The window in front becomes a bubble floating on the screen (click it to bring the window back)' },
   'catkey://catgpt': { name: 'CatGPT', sub: 'Opens CatGPT on the island: screenshot, draw, record, send to Claude or ChatGPT' },
   'catkey://catgpt/shot': { name: 'CatGPT screenshot', sub: 'Straight into the basket' },
   'catkey://catgpt/draw': { name: 'CatGPT canvas', sub: 'Draw and write on the screen' },
@@ -532,7 +534,7 @@ const SECTIONS = [
 const SIDE_GROUPS = [
   ['Shortcuts', ['shortcuts', 'library', 'train', 'coach']],
   ['AI', ['catgpt']],
-  ['Desktop', ['island', 'appdock', 'widgets', 'wallpaper', 'switcher']],
+  ['Desktop', ['island', 'appdock', 'drift', 'widgets', 'wallpaper', 'switcher']],
   ['Look & sound', ['appearance', 'pointer', 'sounds', 'ambience']],
   ['App', ['general', 'data', 'checkup', 'about']],
 ];
@@ -541,6 +543,7 @@ const SETTINGS_NAV = [
   ['appearance', 'Appearance', 'palette', 'Your cat, the background and the accent colour that every Cat Key window wears.'],
   ['island', 'Cat Island', 'island', 'A little black notch with cat ears, hanging from the top of your screen: what’s playing, ambience, your shelf, what you copied, the focus timer and how hard your computer works.'],
   ['appdock', 'Cat Taskbar', 'dockbar', 'In the Windows taskbar’s place: Start (a cat’s eye), your apps with a cat’s ears and tail, then the network, sound, battery and clock. Slide along it and the icons rise in a wave.'],
+  ['drift', 'Drift', 'drift', 'Turn any window into a bubble that floats on your screen, and back again with a click. Fling it anywhere: it swims.'],
   ['widgets', 'Widgets', 'widgets', 'On your desktop: the date and time in big letters, a calendar, how hard your computer works, the focus timer and a to-do list. Drag them anywhere.'],
   ['wallpaper', 'Live wallpaper', 'image', 'A living wallpaper behind your desktop icons: our paintings of the meme cats (one follows your cat), any picture brought to life with rain, glow and grain, or any video you like (Lively’s 4K cat videos, say).'],
   ['ambience', 'Ambience', 'waves', 'Sounds to work to: the purr, rain, a storm, a fire, wind, waves and a summer night. Mix as many as you like.'],
@@ -553,9 +556,9 @@ const SETTINGS_NAV = [
   ['about', 'About', 'info', 'Who makes Cat Key, support, and what’s coming.'],
 ];
 const SECTIONS_FOOT = SETTINGS_NAV.map(([id, label, ic]) => ({ id, label, ic, pages: id === 'about' ? [['about', 'About', 'info'], ['whatsnew', 'What’s new', 'news'], ['support', 'Support Me', 'heart'], ['soon', 'Coming soon', 'sparkle']] : [[id, label, ic]] }));
-const PREFS = ['general', 'appearance', 'island', 'appdock', 'widgets', 'wallpaper', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
+const PREFS = ['general', 'appearance', 'island', 'appdock', 'drift', 'widgets', 'wallpaper', 'ambience', 'switcher', 'pointer', 'sounds', 'data', 'checkup', 'search'];
 /** Things the cat does for you (in the sidebar above the settings). */
-const TOOLS = ['island', 'appdock', 'widgets', 'wallpaper', 'ambience', 'switcher'];
+const TOOLS = ['island', 'appdock', 'drift', 'widgets', 'wallpaper', 'ambience', 'switcher'];
 // Old page names (links, saved views) still land somewhere sensible.
 const VIEW_ALIAS = { settings: 'general', styling: 'appearance', features: 'island', dock: 'island', profile: 'warrior' };
 const sectionOf = (view) => [...SECTIONS, ...SECTIONS_FOOT].find((sec) => sec.pages.some(([id]) => id === view)) || (view === 'search' ? { id: 'search', pages: [['search']] } : SECTIONS[0]);
@@ -2899,6 +2902,7 @@ function renderSettings() {
     pointer: ['Pointer', 'Paws'],
     appdock: ['Cat Taskbar', 'Cat Dock', 'taskbar'],
     widgets: ['Widgets'],
+    drift: ['Drift'],
     wallpaper: ['Live wallpaper'],
     ambience: ['Ambience'],
     sounds: ['Sounds'],
@@ -2906,7 +2910,7 @@ function renderSettings() {
     checkup: ['Checkup', 'Try a shortcut'],
   };
   const body = $('.drawer-body', d);
-  body.append(updatesBlock('h2'), ...lookSections(), pointerSection(), islandSection(), appDockSection(), widgetsSection(), wallpaperSection(), ambienceSection());
+  body.append(updatesBlock('h2'), ...lookSections(), pointerSection(), islandSection(), appDockSection(), driftSection(), widgetsSection(), wallpaperSection(), ambienceSection());
   const pageOf = (title) => Object.keys(PAGES).find((k) => PAGES[k].includes(title));
   const q = FIND.trim().toLowerCase();
   // Each section in its page's order, so the pages read top to bottom the same way every time.
@@ -2946,8 +2950,32 @@ function renderSettings() {
 }
 
 // ---- The Cat Island
-const islandNow = () => ({ on: true, style: 'notch', slim: true, music: true, hideFullscreen: true, ears: true, opensOn: 'last', volume: true, ...(S.config.settings.island || {}) });
+const islandNow = () => ({ on: true, style: 'notch', slim: true, music: true, hideFullscreen: true, ears: true, opensOn: 'last', volume: true, notices: true, ...(S.config.settings.island || {}) });
 const setIsland = (p) => commitSettings({ island: { ...islandNow(), ...p } });
+const driftNow = () => ({ on: true, dots: true, opacity: 94, size: 'm', ...(S.config.settings.drift || {}) });
+const setDrift = (p) => commitSettings({ drift: { ...driftNow(), ...p } });
+function driftSection() {
+  const d = driftNow();
+  const mac = PLAT() === 'mac';
+  const seg = (label, cur, opts, fn) => h('div', { class: 'seg soft', role: 'group', 'aria-label': label },
+    ...opts.map(([v, l]) => h('button', { type: 'button', 'aria-pressed': String(cur === v), text: l, onclick: () => fn(v) })));
+  const keysRow = settingRow('Shortcut', 'Drifts the window in front.',
+    h('button', { class: 'btn small', type: 'button', html: `${icon('keyboard')}<span>Give it keys</span>`, onclick: () => invoke('tool_keys_set', { tool: 'drift', name: 'Drift the window in front' }).catch(() => {}) }));
+  invoke('tool_keys', { tool: 'drift' }).then((k) => { const t = keysRow.querySelector('.t2'); if (t) t.textContent = k?.length ? `${k.map((x) => K.plain(x)).join(' or ')} drifts the window in front.` : 'No keys yet: give it some, and they drift the window in front.'; }).catch(() => {});
+  const op = h('input', { type: 'range', class: 'range', min: '30', max: '100', step: '2', value: String(d.opacity), 'aria-label': 'How solid the bubbles are',
+    onchange: (e) => setDrift({ opacity: Number(e.target.value) }) });
+  return h('section', { style: { gap: '0' } }, h('h2', { text: 'Drift', style: { marginBottom: '4px' } }),
+    settingRow('Drift', mac ? 'Any app can become a bubble floating on your screen: it flies into the bubble, and its windows are tucked away (macOS hides the whole app). Click the bubble and it comes back. Drag it and it swims after the pointer; let go mid-throw and it glides on, slowing down like something in water.' : 'Any window can become a bubble floating on your screen: it flies into the bubble and is tucked away (gone from the taskbar too). Click the bubble and it flies back out. Drag it and it swims after the pointer; let go mid-throw and it glides on, slowing down like something in water.',
+      switchEl(d.on, 'Drift', () => setDrift({ on: !d.on }))),
+    settingRow('The dots on windows', mac ? 'Three little dots at the top of the window in front, while the pointer is near them. Click them to drift it.' : 'Three little dots at the top of the window in front, just left of its buttons, while the pointer is near them. Click them to drift it. Never over full-screen apps.',
+      switchEl(d.dots !== false, 'The dots on windows', () => setDrift({ dots: d.dots === false }))),
+    keysRow,
+    settingRow('Bubble size', 'They take your cat’s colour, on black glass.',
+      seg('Bubble size', d.size, [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], (v) => setDrift({ size: v }))),
+    settingRow('How solid', 'From see-through to solid. A bubble is solid while you point at it.', op),
+    settingRow('Bring them all back', 'Every window that’s a bubble now comes back. (They also come back when Cat Key quits, and if it ever stops by surprise, the next start brings them back.)',
+      h('button', { class: 'btn small', type: 'button', text: 'Bring all back', onclick: () => invoke('drift_all_back').catch(() => {}) })));
+}
 function islandSection() {
   const is = islandNow();
   const mac = PLAT() === 'mac';
@@ -2964,6 +2992,8 @@ function islandSection() {
       switchEl(is.ears !== false, 'Cat ears, paws and tail', () => setIsland({ ears: is.ears === false }))),
     settingRow('What’s playing', mac ? 'Music shows on Windows for now.' : 'The song from Spotify, a browser or any music app, with play, skip and scrub, read from Windows’ own media controls.',
       switchEl(is.music !== false, 'What’s playing', () => setIsland({ music: is.music === false }))),
+    settingRow('Notifications on the island', mac ? 'What your apps tell you, in a list on the island, and new ones pop up on it. macOS shows them to Cat Key once it has Full Disk Access.' : 'What your apps tell you, in a list on the island, and new ones pop up on it. To have them only here, turn on Do not disturb in Windows: they still reach the island.',
+      switchEl(is.notices !== false, 'Notifications on the island', () => setIsland({ notices: is.notices === false }))),
     mac ? null : settingRow('Volume on the island', 'The volume keys show the volume on the island, in your cat’s colour, instead of Windows’ own box. While the island is hidden (a game or a film), Windows shows its box as usual.',
       switchEl(is.volume !== false, 'Volume on the island', () => setIsland({ volume: is.volume === false }))),
     settingRow('Step aside for games and films', 'Hides while something fills the whole screen.',

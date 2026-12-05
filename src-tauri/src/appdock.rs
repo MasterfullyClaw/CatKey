@@ -334,7 +334,7 @@ fn apps(s: &AppDockSettings) -> Vec<DockApp> {
     #[cfg(target_os = "macos")]
     return mac_apps(s);
     #[cfg(windows)]
-    let wins = crate::win::switch_windows();
+    let wins = crate::switcher::with_own(crate::win::switch_windows());
     #[cfg(not(windows))]
     let wins: Vec<crate::switcher::SwitchItem> = Vec::new();
     let key_of = |path: &str, title: &str| if path.is_empty() { title.to_string() } else { path.to_lowercase() };
@@ -634,6 +634,9 @@ pub async fn appdock_icon(path: String, window: Option<String>) -> Option<String
         return Some(i);
     }
     let got = tauri::async_runtime::spawn_blocking(move || {
+        if path.starts_with("catkey:") {
+            return crate::switcher::own_icon(&path);
+        }
         #[cfg(windows)]
         {
             if path.starts_with("shell:") {

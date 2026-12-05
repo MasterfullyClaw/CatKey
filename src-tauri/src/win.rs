@@ -692,6 +692,9 @@ fn shell_execute(verb: Option<&str>, file: &str, params: &str, dir: Option<&str>
 
 /// Open a program, file, folder or URL.
 pub fn launch(target: &str, args: &str) -> Result<(), String> {
+    if let Some(own) = target.strip_prefix("catkey:") {
+        return crate::switcher::own_open(own);
+    }
     let target = expand_env(target.trim().trim_matches('"'));
     if target.is_empty() {
         return Err("nothing to open".into());
@@ -1652,6 +1655,9 @@ pub fn switch_windows() -> Vec<SwitchItem> {
 
 /// Bring a window to the front (back from the taskbar if it was minimised).
 pub fn switch_to(id: &str, _reopen: bool) -> bool {
+    if id.starts_with("catkey:") {
+        return crate::switcher::own_switch(id, false);
+    }
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_MOUSE};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         BringWindowToTop, GetForegroundWindow, IsIconic, IsWindow, SetForegroundWindow, ShowWindow, SW_RESTORE,
@@ -1677,6 +1683,9 @@ pub fn switch_to(id: &str, _reopen: bool) -> bool {
 
 /// Ask a window to close (it can still ask to save first).
 pub fn switch_close(id: &str) -> bool {
+    if id.starts_with("catkey:") {
+        return crate::switcher::own_switch(id, true);
+    }
     use windows_sys::Win32::UI::WindowsAndMessaging::{IsWindow, PostMessageW, WM_CLOSE};
     let Ok(h) = id.parse::<usize>() else { return false };
     let hwnd = h as HWND;

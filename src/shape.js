@@ -161,18 +161,31 @@ export function autoShape(parts, { follow = false, fps = 30 } = {}) {
   let raf = 0;
   let prev = 0;
   let before = [];
+  let cut = 0;
+  const inside = (n, p) => n.x >= p.x - 0.5 && n.y >= p.y - 0.5 && n.x + n.w <= p.x + p.w + 0.5 && n.y + n.h <= p.y + p.h + 0.5;
+  // Numbered: Cat Key puts them in side by side, so a late one must not undo a newer one.
+  const apply = (shapes) => T.core.invoke('shape_window', { shapes, seq: (SEQ = SEQ * 1 + 1) }).catch(() => {});
   const send = (shapes) => {
     const key = JSON.stringify(shapes);
     if (key === last) return;
     last = key;
     // Parts that weren't in the window's shape a moment ago get drawn again on the way in:
     // what WebView2 last drew there (a menu since closed) must never show through.
-    const fresh = shapes.filter((n) => !before.some((p) => n.x >= p.x - 0.5 && n.y >= p.y - 0.5 && n.x + n.w <= p.x + p.w + 0.5 && n.y + n.h <= p.y + p.h + 0.5));
+    const fresh = shapes.filter((n) => !before.some((p) => inside(n, p)));
     if (fresh.length && before.length && !MAC) redraw(fresh);
+    // Parts that are going (a menu just closed): Windows keeps whatever was last drawn in a
+    // part cut out of the window, and shows it again the moment that spot is let back in (a
+    // tooltip there showed the old menu through it). So the page first draws them empty,
+    // with the window still showing them, and they're cut out a few frames later.
+    const gone = MAC ? [] : before.filter((p) => !shapes.some((n) => inside(p, n)));
     before = shapes;
     window.__shapes = shapes;
-    // Numbered: Cat Key puts them in side by side, so a late one must not undo a newer one.
-    T.core.invoke('shape_window', { shapes, seq: (SEQ = SEQ * 1 + 1) }).catch(() => {});
+    clearTimeout(cut);
+    if (gone.length) {
+      redraw(gone);
+      apply([...shapes, ...gone]);
+      cut = setTimeout(() => apply(shapes), 110);
+    } else apply(shapes);
   };
   const frame = (t) => {
     raf = 0;

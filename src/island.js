@@ -63,6 +63,8 @@ const I = {
   chev: '<path d="M7 10l5 5 5-5"/>',
   warn: '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4.5M12 17.2v.1"/>',
   mic: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  screen: '<rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M9 20h6M12 16.5V20"/>',
+  area: '<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" stroke-dasharray="2 2"/>',
   phones: '<path d="M4 15.5v-3.5a8 8 0 0 1 16 0v3.5"/><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.8"/><rect x="16" y="14" width="4.5" height="6.5" rx="1.8"/>',
   spk: '<rect x="6" y="3.5" width="12" height="17" rx="2.5"/><circle cx="12" cy="14.5" r="3"/><circle cx="12" cy="8" r="1.1"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -294,7 +296,7 @@ function renderRest() {
   }
 }
 
-const NOTE_ICON = { drop: 'down', copy: 'clip', shot: 'camera', warn: 'warn', mic: 'mic', paw: 'paw' };
+const NOTE_ICON = { drop: 'down', copy: 'clip', shot: 'camera', warn: 'warn', mic: 'mic', paw: 'paw', bell: 'bell' };
 // How wide the note's words are, so the island grows just enough to say them.
 const measure = (() => { const c = document.createElement('canvas').getContext('2d'); return (t) => { c.font = '550 12.5px Geist, "Segoe UI", sans-serif'; return c.measureText(t).width; }; })();
 
@@ -321,14 +323,15 @@ function note(kind, text, ms) {
 
 // Your cat's face, in its own fur, for the profile button.
 const CAT_FACE = '<svg viewBox="0 0 32 32" aria-hidden="true"><path class="f" d="M6.5 13.5 5 4.5l7 4.2a12 12 0 0 1 8 0l7-4.2-1.5 9A11 11 0 1 1 6.5 13.5z"/><path class="in" d="M7.4 7.6l3.2 2M24.6 7.6l-3.2 2"/><ellipse class="e" cx="12" cy="17.5" rx="1.7" ry="2.2"/><ellipse class="e" cx="20" cy="17.5" rx="1.7" ry="2.2"/><path class="n" d="M14.6 21.4h2.8L16 23z"/></svg>';
-const TABS = [['ai', 'CatGPT', 'sparkle'], ['music', 'Music', 'music'], ['ctl', 'Control centre', 'sliders'], ['web', 'The web', 'globe'], ['amb', 'Ambience', 'rain'], ['shelf', 'Shelf', 'shelf'], ['clips', 'What you copied', 'clip'], ['timer', 'Focus timer', 'timer'], ['pc', 'How hard your computer works', 'chip']];
+const TABS = [['ai', 'CatGPT', 'sparkle'], ['music', 'Music', 'music'], ['ctl', 'Control centre', 'sliders'], ['bell', 'Notifications', 'bell'], ['web', 'The web', 'globe'], ['amb', 'Ambience', 'rain'], ['shelf', 'Shelf', 'shelf'], ['clips', 'What you copied', 'clip'], ['timer', 'Focus timer', 'timer'], ['pc', 'How hard your computer works', 'chip']];
 function renderCard() {
   const tabs = $('#tabs');
   tabs.textContent = '';
   for (const [id, label, ic] of TABS) {
     if (id === 'music' && !S.settings.music) continue;
-    const n = id === 'shelf' ? S.items.length : 0;
+    const n = id === 'shelf' ? S.items.length : id === 'bell' ? noticeUnseen() : 0;
     if (id === 'pc' && S.settings.vitals === false) continue;
+    if (id === 'bell' && S.settings.notices === false) continue;
     const ai = id === 'ai';
     tabs.append(h('button', { class: `tab${ai ? ' ai' : ''}`, type: 'button', role: 'tab', 'aria-selected': String(S.tab === id), title: label, 'aria-label': label, html: icon(ic) + (ai ? '<span class="ai-name">CatGPT</span>' : ''),
       onclick: () => { S.tab = id; try { localStorage.setItem('catkey.island.tab', id); } catch { /* fine */ } sounds.islandTab(); invoke('island_vitals', { open: id === 'pc' }).catch(() => {}); renderCard(); } },
@@ -341,9 +344,11 @@ function renderCard() {
   isl.classList.toggle('tall', false);
   isl.classList.toggle('ai-on', S.tab === 'ai');
   isl.classList.toggle('ctl-on', S.tab === 'ctl');
+  isl.classList.toggle('bell-on', S.tab === 'bell');
+  if (S.tab === 'bell') noticeSeen();
   if (S.tab !== 'ctl') S.ctlList = null;
   pane.append(S.tab === 'shelf' ? shelfPane() : S.tab === 'clips' ? clipsPane() : S.tab === 'timer' ? timerPane() : S.tab === 'amb' ? ambPane()
-    : S.tab === 'ai' ? aiPane() : S.tab === 'pc' ? pcPane() : S.tab === 'ctl' ? ctlPane() : S.tab === 'web' ? webPane() : musicPane());
+    : S.tab === 'ai' ? aiPane() : S.tab === 'pc' ? pcPane() : S.tab === 'ctl' ? ctlPane() : S.tab === 'bell' ? noticesPane() : S.tab === 'web' ? webPane() : musicPane());
 }
 
 // ---- control centre: volume, brightness, Wi-Fi, Bluetooth, and Windows' own switches
@@ -444,6 +449,86 @@ function paintCtl() {
     if (k === 'mic') t.querySelector('.cc-ti').innerHTML = icon(c.micMuted ? 'micOff' : 'mic');
     if (k === 'sound') t.querySelector('.cc-ti').innerHTML = icon(/speak|realtek|display|hdmi|monitor|nvidia|ultragear|digital|tv|built-in/i.test(c.output || '') && !/head|phone|buds|airpods/i.test(c.output || '') ? 'spk' : 'phones');
   }
+}
+
+// ---- notifications: what your apps told you, newest first (from the system's own list)
+const NK = { cleared: 'catkey.notices.cleared', after: 'catkey.notices.after', seen: 'catkey.notices.seen' };
+const nGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
+const nPut = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* fine */ } };
+function noticesShown() {
+  const gone = new Set(nGet(NK.cleared, []));
+  const after = nGet(NK.after, 0);
+  return (S.notices?.items || []).filter((n) => n.at > after && !gone.has(n.id));
+}
+const noticeUnseen = () => { const seen = nGet(NK.seen, 0); return noticesShown().filter((n) => n.at > seen).length; };
+function noticeSeen() { const top = Math.max(0, ...noticesShown().map((n) => n.at)); if (top > nGet(NK.seen, 0)) nPut(NK.seen, top); }
+async function noticesLoad() {
+  const got = await invoke('notices_list').catch(() => null);
+  if (!got) return;
+  S.notices = got;
+  if (S.open && S.tab === 'bell') { renderCard(); }
+}
+const agoShort = (ms) => { const s = Math.max(0, (Date.now() - ms) / 1000); return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`; };
+function noticeIcon(n) {
+  const box = h('span', { class: 'nt-ic', text: (n.app || '?').slice(0, 1).toUpperCase() });
+  const win = !isMac();
+  const path = win ? (/^[a-z]:\\.*\.exe$/i.test(n.open) ? n.open : n.open ? `shell:AppsFolder\\${n.open}` : '') : '';
+  if (!path) return box;
+  const key = `n:${path.toLowerCase()}`;
+  const known = S.nIcons?.get(key);
+  const put = (url) => { box.textContent = ''; box.classList.add('img'); box.append(h('img', { src: url, alt: '' })); };
+  if (known) put(known);
+  else if (known === undefined) {
+    S.nIcons = S.nIcons || new Map();
+    S.nIcons.set(key, null);
+    invoke('appdock_icon', { path, window: null }).then((url) => { if (url) { S.nIcons.set(key, url); for (const b of document.querySelectorAll(`.nt-ic[data-k="${CSS.escape(key)}"]`)) { b.textContent = ''; b.classList.add('img'); b.append(h('img', { src: url, alt: '' })); } } }).catch(() => {});
+  }
+  box.dataset.k = key;
+  return box;
+}
+function noticesPane() {
+  if (!S.notices) noticesLoad();
+  const list = noticesShown();
+  const wrap = h('div', { class: 'ntp' });
+  const rows = h('div', { class: 'nt-rows' });
+  if (!S.notices) rows.append(h('div', { class: 'nt-empty', text: 'One moment…' }));
+  else if (!list.length) {
+    rows.append(h('div', { class: 'nt-empty' }, h('span', { class: 'nt-big', html: icon('bell') }),
+      h('b', { text: S.notices.problem ? 'Notifications' : 'All caught up' }),
+      h('span', { text: S.notices.problem || 'New ones pop up on the island as they come.' }),
+      S.notices.fix ? h('button', { class: 'cl-done', type: 'button', text: 'Open the setting', onclick: () => invoke('notices_system', { fix: S.notices.fix }).catch(() => {}) }) : null));
+  }
+  // The same app's notifications go together: the newest shows, with how many more.
+  const groups = [];
+  for (const n of list) {
+    const g = groups.find((x) => x.app === n.app && x.items.length < 99);
+    if (g) g.items.push(n); else groups.push({ app: n.app, items: [n] });
+  }
+  for (const g of groups) {
+    const n = g.items[0];
+    const open = S.nOpen === g.app;
+    const shown = open ? g.items : [n];
+    for (const [i, m] of shown.entries()) {
+      rows.append(h('div', { class: `nt${i ? ' sub' : ''}`, role: 'button', tabindex: '0', title: `${m.app}: open it`,
+        onclick: () => invoke('notices_open', { open: m.open }).then(() => setOpen(false)).catch((e) => note('warn', String(e).slice(0, 60))) },
+        i ? h('span', { class: 'nt-ic ghost' }) : noticeIcon(m),
+        h('span', { class: 'nt-tx' },
+          h('b', { text: m.title || m.app }),
+          h('span', { text: [m.title ? m.app : '', m.body].filter(Boolean).join(' · ') })),
+        h('span', { class: 'nt-r' },
+          h('span', { class: 'nt-t', text: agoShort(m.at) }),
+          !i && g.items.length > 1 ? h('button', { class: 'nt-more', type: 'button', title: open ? 'Show fewer' : `${g.items.length - 1} more from ${g.app}`, text: open ? 'less' : `+${g.items.length - 1}`,
+            onclick: (e) => { e.stopPropagation(); S.nOpen = open ? null : g.app; renderCard(); } }) : null),
+        h('button', { class: 'nt-x', type: 'button', 'aria-label': 'Clear it', title: 'Clear it', html: icon('x'),
+          onclick: (e) => { e.stopPropagation(); const c = new Set(nGet(NK.cleared, [])); c.add(m.id); nPut(NK.cleared, [...c].slice(-400)); renderCard(); } })));
+    }
+  }
+  wrap.append(rows, h('div', { class: 'nt-foot' },
+    h('span', { text: list.length ? `${list.length} notification${list.length === 1 ? '' : 's'}` : '' }),
+    h('span', { class: 'sp' }),
+    h('button', { class: 'cl-link', type: 'button', text: isMac() ? 'Notification settings' : 'Windows’ list', title: isMac() ? 'macOS’s notification settings' : 'Windows’ own notification centre', onclick: () => invoke('notices_system', {}).catch(() => {}) }),
+    list.length ? h('button', { class: 'cl-done', type: 'button', text: 'Clear all', onclick: () => { nPut(NK.after, Math.max(...list.map((x) => x.at))); nPut(NK.cleared, []); sounds.islandTab(); renderCard(); } }) : null));
+  return wrap;
 }
 
 // ---- the lists behind the tiles
@@ -769,6 +854,20 @@ function aiPane() {
   const fresh = aiPicked(info).size;
   const act = (what, label, ic, sub) => h('button', { class: `ai-act${what === 'record' && info.recording ? ' live' : ''}`, type: 'button', onclick: () => aiDo(what) },
     h('span', { class: 'ai-ic', html: icon(ic) }), h('b', { text: label }), h('span', { text: sub }));
+  // Screenshot and Record: the card takes the last kind you picked; inside it, Screen and Area
+  // take that kind straight away (and the card remembers it).
+  const act2 = (what, label, ic) => {
+    const live = what === 'record' && info.recording;
+    const area = aiArea();
+    const go = (a) => (e) => { e.stopPropagation(); aiAreaSet(a); aiDo(what); };
+    return h('div', { class: `ai-act two${live ? ' live' : ''}`, role: 'group', 'aria-label': label },
+      h('button', { class: 'ai-main', type: 'button', title: live ? 'Stop recording' : `${label}: ${area ? 'drag around the part you want' : 'the whole screen'}`, onclick: () => aiDo(what) },
+        h('span', { class: 'ai-ic', html: icon(live ? 'stop' : ic) }), h('b', { text: live ? 'Stop' : label })),
+      live ? h('span', { class: 'ai-sub', text: 'The recording' })
+        : h('span', { class: 'ai-seg' },
+          h('button', { class: area ? '' : 'on', type: 'button', title: `${label} of the whole screen`, html: `${icon('screen')}<span>Screen</span>`, onclick: go(false) }),
+          h('button', { class: area ? 'on' : '', type: 'button', title: `${label} of just the part you drag around`, html: `${icon('area')}<span>Area</span>`, onclick: go(true) })));
+  };
   const choices = aiChoices(info, p);
   const def = choices.find((a) => a.id === p.app) || choices[0] || { id: 'claude', name: 'Claude' };
   const ask = h('input', { class: 'ai-ask', type: 'text', placeholder: fresh ? 'Ask about it (or leave it blank)' : 'Ask about your screen…', spellcheck: 'false',
@@ -779,19 +878,15 @@ function aiPane() {
       onclick: () => { S.aiMenu = !S.aiMenu; renderCard(); } }));
   return h('div', { class: 'aip' },
     h('div', { class: 'ai-acts' },
-      act('shot', 'Screenshot', 'camera', aiArea() ? 'An area' : 'Whole screen'),
+      act2('shot', 'Screenshot', 'camera'),
       act('draw', 'Draw', 'pen', 'On screen'),
-      act('record', info.recording ? 'Stop' : 'Record', info.recording ? 'stop' : 'rec', info.recording ? 'The recording' : aiArea() ? 'An area' : 'Light video'),
+      act2('record', 'Record', 'rec'),
       act('files', 'Files', 'files', 'Add some')),
     aiRecent(info),
     h('div', { class: 'ai-row' }, ask, split),
     S.aiMenu ? aiMenu(info, p, ask) : null,
     S.aiConnect ? aiConnectBox(info, p) : null,
     h('div', { class: 'ai-foot' }, h('span', { class: 'ai-n', text: fresh ? `Sends ${fresh === 1 ? 'the one' : `the ${fresh}`} you picked${ask.value ? '' : ', with your words if you type some'}` : 'Nothing picked: sending takes a screenshot' }),
-      h('button', { class: `ai-mic ai-area${aiArea() ? ' on' : ''}`, type: 'button', role: 'checkbox', 'aria-checked': String(aiArea()),
-        title: aiArea() ? 'Screenshots and recordings: just the part you drag around (press for the whole screen)' : 'Press to pick an area: screenshots and recordings take just the part you drag around',
-        html: `<span class="ai-box">${aiArea() ? '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}</span><span>Area</span>`,
-        onclick: () => { aiAreaSet(!aiArea()); renderCard(); } }),
       h('button', { class: `ai-mic${info.recMic ? ' on' : ''}`, type: 'button',
         title: info.recMic ? 'Recordings take the microphone too: press to record without it' : 'Press to record the microphone too (it comes in straight away if you’re recording)',
         html: `${icon(info.recMic ? 'mic' : 'micOff')}<span>${info.recMic ? 'Mic on' : 'Mic off'}</span>`,
@@ -861,9 +956,35 @@ const DIAL = 2 * Math.PI * 21;
 function ambPane() {
   const tiles = AMB.map(([id, label, ic]) => {
     const tile = h('button', { class: 'amb', type: 'button', 'data-id': id, 'aria-label': label,
-      onclick: () => ambSet(id, !ambLayer(id).on) },
-      h('span', { class: 'amb-dial', html: `<svg viewBox="0 0 48 48"><circle class="tr" cx="24" cy="24" r="21"/><circle class="lv" cx="24" cy="24" r="21" stroke-dasharray="${DIAL.toFixed(1)}"/></svg>${icon(ic)}` }),
+      onclick: () => { if (tile._turned) { tile._turned = false; return; } ambSet(id, !ambLayer(id).on); } },
+      h('span', { class: 'amb-dial', html: `<svg viewBox="0 0 48 48"><circle class="tr" cx="24" cy="24" r="21"/><circle class="lv" cx="24" cy="24" r="21" stroke-dasharray="${DIAL.toFixed(1)}"/><circle class="knob" r="3.4" cx="24" cy="3"/></svg>${icon(ic)}<b class="amb-pct"></b>` }),
       h('span', { class: 'amb-l', text: label }));
+    // The ring is the sound's own volume, a dial: drag round it (or scroll on it) to turn it.
+    // A tap still switches the sound on and off. Turning a sound that's off switches it on.
+    const dial = tile.querySelector('.amb-dial');
+    const turnTo = (e) => {
+      const r = dial.getBoundingClientRect();
+      let a = Math.atan2(e.clientX - (r.left + r.width / 2), -(e.clientY - (r.top + r.height / 2)));
+      if (a < 0) a += Math.PI * 2;
+      // Past the top, from either side, it stops at full or at nothing rather than jumping.
+      let v = (a / (Math.PI * 2)) * 100;
+      const was = ambLayer(id).level;
+      if (was > 80 && v < 20) v = 100;
+      if (was < 20 && v > 80) v = 0;
+      ambLevel(id, v);
+      if (!ambLayer(id).on && v > 0) ambSet(id, true);
+    };
+    let down = null;
+    dial.addEventListener('pointerdown', (e) => { if (e.button === 0) down = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+    dial.addEventListener('pointermove', (e) => {
+      if (!down) return;
+      if (!tile.classList.contains('turning') && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) return;
+      if (!tile.classList.contains('turning')) { dial.setPointerCapture(down.id); tile.classList.add('turning'); }
+      turnTo(e);
+    });
+    const done = () => { if (tile.classList.contains('turning')) { tile._turned = true; setTimeout(() => tile.classList.remove('turning'), 650); } down = null; };
+    dial.addEventListener('pointerup', done);
+    dial.addEventListener('pointercancel', done);
     // A mouse wheel moves one step a notch; a trackpad's many small nudges add up first.
     let acc = 0;
     tile.addEventListener('wheel', (e) => {
@@ -873,6 +994,9 @@ function ambPane() {
       if (Math.abs(acc) < 40) return;
       ambLevel(id, ambLayer(id).level + (acc < 0 ? 5 : -5));
       acc = 0;
+      tile.classList.add('turning');
+      clearTimeout(tile._wt);
+      tile._wt = setTimeout(() => tile.classList.remove('turning'), 900);
     }, { passive: false });
     return tile;
   });
@@ -893,11 +1017,17 @@ function paintAmb() {
     const l = ambLayer(t.dataset.id);
     t.classList.toggle('on', !!l.on);
     t.setAttribute('aria-pressed', String(!!l.on));
-    t.title = `${AMB_NAMES[t.dataset.id]}: ${l.on ? 'on' : 'off'}, volume ${l.level}. Scroll to change it.`;
+    t.title = `${AMB_NAMES[t.dataset.id]}: ${l.on ? 'on' : 'off'}, volume ${l.level}%. Drag round the ring (or scroll) to turn it.`;
     t.querySelector('.lv').setAttribute('stroke-dashoffset', (DIAL * (1 - l.level / 100)).toFixed(1));
+    // The knob at the end of the ring, where the volume is now.
+    const a = (l.level / 100) * Math.PI * 2;
+    const k = t.querySelector('.knob');
+    k.setAttribute('cx', (24 + 21 * Math.cos(a)).toFixed(2));
+    k.setAttribute('cy', (24 + 21 * Math.sin(a)).toFixed(2));
+    t.querySelector('.amb-pct').textContent = `${l.level}%`;
   }
   const any = ambOn().length > 0;
-  p.querySelector('.amb-hint').textContent = any ? 'Scroll on a sound to change its volume.' : 'Mix a sound or two. They keep playing when the island closes.';
+  p.querySelector('.amb-hint').textContent = any ? 'Drag round a ring to set that sound’s volume.' : 'Tap a sound to mix it in. Its ring is its volume.';
   p.querySelector('.amb-stop').disabled = !any;
   const v = p.querySelector('.amb-vol');
   if (document.activeElement !== v) v.value = String(S.amb?.volume ?? 80);
@@ -1199,6 +1329,15 @@ async function boot() {
     S.volT = setTimeout(() => { renderRest(); shape.now(900); }, 1730);
   });
   listen('ck://ambience', (e) => ambTake(e.payload));
+  // A new notification: it pops up on the island, and the list has it.
+  listen('ck://island-notice', (e) => {
+    const fresh = Array.isArray(e.payload) ? e.payload : [];
+    if (!fresh.length) return;
+    S.notices = { ...(S.notices || { items: [] }), items: [...fresh, ...(S.notices?.items || [])].filter((n, i, all) => all.findIndex((m) => m.id === n.id) === i) };
+    const n = fresh[0];
+    if (!(S.open && S.tab === 'bell')) note('bell', `${n.app}: ${n.title || n.body}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ''}`);
+    if (S.open) renderCard();
+  });
   listen('ck://island-open', (e) => openFromKeys(e.payload));
   listen('ck://catgpt', (e) => { if (S.ai) { S.ai = { ...S.ai, items: e.payload || [] }; if (S.open && S.tab === 'ai') renderCard(); } });
   listen('ck://vitals', (e) => {

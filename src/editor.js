@@ -16,10 +16,11 @@ const ICON = {
   arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 19L19 5M10 5h9v9"/></svg>',
   box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="2"/></svg>',
   text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6h14M12 6v13"/></svg>',
+  crop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></svg>',
 };
-const TOOLS = [['pen', 'Pen'], ['marker', 'Highlighter'], ['arrow', 'Arrow'], ['box', 'Box'], ['text', 'Text']];
+const TOOLS = [['pen', 'Pen'], ['marker', 'Highlighter'], ['arrow', 'Arrow'], ['box', 'Box'], ['text', 'Text'], ['crop', 'Crop']];
 
-const S = { item: null, tool: 'pen', color: COLORS[0], size: 1, items: [], cur: null, media: null, video: false, tin: 0, tout: 1, dur: 0, url: '' };
+const S = { item: null, tool: 'pen', color: COLORS[0], size: 1, items: [], cur: null, media: null, video: false, tin: 0, tout: 1, dur: 0, url: '', sel: null, crops: [] };
 const ink = $('ink');
 const ctx = ink.getContext('2d');
 
@@ -46,10 +47,11 @@ function bar() {
   const tools = $('tools');
   tools.textContent = '';
   for (const [t, label] of TOOLS) {
+    if (t === 'crop' && S.video) continue;
     const b = document.createElement('button');
     b.className = 'tool'; b.type = 'button'; b.innerHTML = ICON[t]; b.title = label; b.setAttribute('aria-label', label);
     b.setAttribute('aria-pressed', String(S.tool === t));
-    b.onclick = () => { S.tool = t; bar(); };
+    b.onclick = () => { S.tool = t; if (t !== 'crop') cropCancel(); bar(); };
     tools.append(b);
   }
   const colors = $('colors');
@@ -124,6 +126,88 @@ function paint() {
   const t = now();
   for (const it of S.items) if (visible(it, t)) drawItem(ctx, it, w, hh);
   if (S.cur) drawItem(ctx, S.cur, w, hh);
+  if (S.sel) drawCrop(ctx, S.sel, w, hh);
+}
+
+// ---- crop: drag the part to keep, then Crop (or Enter); Esc or Cancel drops it
+function norm(sel) {
+  const x = Math.min(sel.a[0], sel.b[0]), y = Math.min(sel.a[1], sel.b[1]);
+  return { x, y, w: Math.abs(sel.b[0] - sel.a[0]), h: Math.abs(sel.b[1] - sel.a[1]) };
+}
+function drawCrop(g, sel, w, h) {
+  const r = norm(sel);
+  const [x, y, cw, ch] = [r.x * w, r.y * h, r.w * w, r.h * h];
+  g.save();
+  g.fillStyle = 'rgba(0,0,0,.55)';
+  g.beginPath(); g.rect(0, 0, w, h); g.rect(x, y, cw, ch); g.fill('evenodd');
+  const ac = getComputedStyle($('ed')).getPropertyValue('--ac').trim() || '#ff8cc6';
+  g.strokeStyle = ac; g.lineWidth = Math.max(2, (devicePixelRatio || 1) * 1.5); g.strokeRect(x, y, cw, ch);
+  // thirds, to frame it
+  g.globalAlpha = 0.35; g.lineWidth = 1; g.strokeStyle = '#fff';
+  g.beginPath();
+  for (const k of [1 / 3, 2 / 3]) { g.moveTo(x + cw * k, y); g.lineTo(x + cw * k, y + ch); g.moveTo(x, y + ch * k); g.lineTo(x + cw, y + ch * k); }
+  g.stroke();
+  // corners
+  g.globalAlpha = 1; g.fillStyle = ac;
+  const c = Math.max(8, 7 * (devicePixelRatio || 1));
+  for (const [px, py] of [[x, y], [x + cw, y], [x, y + ch], [x + cw, y + ch]]) g.fillRect(px - c / 2, py - c / 2, c, c);
+  g.restore();
+}
+function cropBar() {
+  const b = $('cropbar');
+  const on = !!(S.sel && !S.sel.drag && norm(S.sel).w > 0.01 && norm(S.sel).h > 0.01);
+  b.hidden = !on;
+  if (!on) return;
+  const r = norm(S.sel);
+  const m = $('media').getBoundingClientRect();
+  const st = $('stage').getBoundingClientRect();
+  const px = m.left - st.left + (r.x + r.w / 2) * m.width;
+  let py = m.top - st.top + (r.y + r.h) * m.height + 10;
+  if (py > st.height - 48) py = m.top - st.top + r.y * m.height - 46;
+  b.style.left = `${Math.max(90, Math.min(st.width - 90, px))}px`;
+  b.style.top = `${Math.max(8, py)}px`;
+  $('cropsize').textContent = `${Math.round(r.w * S.media.naturalWidth)} × ${Math.round(r.h * S.media.naturalHeight)}`;
+}
+function cropCancel() { S.sel = null; cropBar(); }
+async function cropApply() {
+  if (!S.sel) return;
+  const r = norm(S.sel);
+  const img = S.media;
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const sx = Math.round(r.x * W), sy = Math.round(r.y * H), sw = Math.max(1, Math.round(r.w * W)), sh = Math.max(1, Math.round(r.h * H));
+  const c = document.createElement('canvas');
+  c.width = sw; c.height = sh;
+  c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/png'));
+  // Undo puts it back: the picture, its size and the drawings as they were.
+  S.crops.push({ url: S.url, w: S.item.w, h: S.item.h, items: S.items.map((it) => ({ ...it, pts: it.pts.map((p) => [...p]) })), count: S.items.length });
+  // The drawings move with the picture (their places are fractions of it).
+  S.items = S.items.map((it) => ({ ...it, size: it.size * Math.max(W, H) / Math.max(sw, sh), pts: it.pts.map(([x, y]) => [(x - r.x) / r.w, (y - r.y) / r.h]) }));
+  S.url = URL.createObjectURL(blob);
+  S.item = { ...S.item, w: sw, h: sh };
+  S.sel = null;
+  await new Promise((ok) => { img.addEventListener('load', ok, { once: true }); img.src = S.url; });
+  fit();
+  cropBar();
+  S.tool = 'pen';
+  bar();
+  toast(`Cropped to ${sw} × ${sh}. Undo puts it back.`);
+}
+async function cropUndo() {
+  const last = S.crops.pop();
+  if (!last) return false;
+  S.url = last.url;
+  S.item = { ...S.item, w: last.w, h: last.h };
+  S.items = last.items;
+  await new Promise((ok) => { S.media.addEventListener('load', ok, { once: true }); S.media.src = last.url; });
+  fit();
+  return true;
+}
+// Undo: the last drawing, or the last crop when nothing was drawn since.
+async function undo() {
+  const last = S.crops[S.crops.length - 1];
+  if (last && S.items.length <= last.count) { await cropUndo(); return; }
+  S.items.pop();
 }
 function loop() {
   paint();
@@ -143,6 +227,7 @@ const pos = (e) => {
 };
 ink.addEventListener('pointerdown', (e) => {
   ink.setPointerCapture(e.pointerId);
+  if (S.tool === 'crop' && !S.video) { const p = pos(e); S.sel = { a: p, b: p, drag: true }; cropBar(); return; }
   const t = now();
   const hold = holdSecs();
   const base = { tool: S.tool, color: S.color, size: SIZES[S.size][1], pts: [pos(e)], t0: t, t1: S.video && hold ? t + hold : 0 };
@@ -171,14 +256,22 @@ ink.addEventListener('pointerdown', (e) => {
   }
   S.cur = base;
 });
-ink.addEventListener('pointermove', (e) => { if (S.cur) S.cur.pts.push(pos(e)); });
-const finish = () => { if (S.cur) { S.items.push(S.cur); S.cur = null; } };
+ink.addEventListener('pointermove', (e) => { if (S.sel?.drag) { S.sel.b = pos(e); return; } if (S.cur) S.cur.pts.push(pos(e)); });
+const finish = () => {
+  if (S.sel?.drag) { S.sel.drag = false; const r = norm(S.sel); if (r.w < 0.01 || r.h < 0.01) S.sel = null; cropBar(); return; }
+  if (S.cur) { S.items.push(S.cur); S.cur = null; }
+};
 ink.addEventListener('pointerup', finish);
 ink.addEventListener('pointercancel', finish);
-$('undo').onclick = () => { S.items.pop(); };
+$('undo').onclick = () => { undo(); };
 $('clear').onclick = () => { S.items = []; };
+$('cropgo').onclick = () => cropApply();
+$('cropno').onclick = () => cropCancel();
+addEventListener('resize', () => cropBar());
 addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); S.items.pop(); }
+  if (S.sel && e.key === 'Enter') { e.preventDefault(); cropApply(); return; }
+  if (S.sel && e.key === 'Escape') { e.preventDefault(); cropCancel(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); }
   if (e.key === ' ' && S.video && document.activeElement?.tagName !== 'SELECT') { e.preventDefault(); togglePlay(); }
 });
 

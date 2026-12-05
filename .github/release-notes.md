@@ -1,7 +1,22 @@
-## Cat Key 2.18.2: by Obsessionist
+## Cat Key 2.19.0: Drift, and your notifications on the island
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**New**
+- **Drift: any window as a bubble.** Click the three little dots at the top of a window (or press the keys you give it) and the window flies into a black glass bubble with its app's icon, in your cat's colour, floating on your screen. Drag it and it swims after the pointer on a soft spring; throw it and it glides on, slowing down as if in water, and bounces softly off the edges. Click it and the window flies back out. Size, how solid the bubbles are, and the dots are in Settings › Drift. (On a Mac, the whole app tucks away, the only way macOS allows.)
+- **Notifications on the island.** A new tab with what your apps told you, newest first and grouped by app: click one to open its app, clear one or all. New ones pop up on the island as they come. (Windows: read from Windows' own list. Mac: once Cat Key has Full Disk Access.) Tip: turn on Do not disturb in Windows and they show only on the island.
+- **Crop in the editor.** The new crop tool: drag the part to keep, then Crop (or Enter). Your drawings move with the picture, and Undo puts it back.
+- **Screen or Area, right on the card.** Screenshot and Record each have two small buttons inside them: Screen or Area. Each takes it straight away, and the card remembers your pick. The CatGPT app has the same.
+- **Cat Finder and CatGPT in the app switcher and on the Cat Taskbar**, like any app: switch to them, close them, pin them.
+
+**Better**
+- **The ambience rings are volume dials.** Each ring is that sound's own volume: drag round it to turn it (the number shows while you do), or scroll on it. A tap still switches the sound on and off, and playing sounds breathe.
+
+**Fixed**
+- **The volume bar now shows on the island over maximized windows** (the slim strip was hiding it), and so do the island's other notes.
+- **The Cat Taskbar no longer shows bits of a closed menu** inside a tooltip (the tray menu's leftovers). Parts of the bar's window are now drawn empty before they're cut away.
+
+### Also in 2.18.2
 **Changed**
 - Cat Key's maker is now **Obsessionist**: [X @itsObsessionist](https://x.com/itsObsessionist) · [GitHub @itsObsessionist](https://github.com/itsObsessionist). The app's Support Me and About pages, the website and GitHub all say so, with the new links.
 - The website moved with the name: **[itsobsessionist.github.io/CatKey](https://itsobsessionist.github.io/CatKey/)**. Every link to it is fixed.

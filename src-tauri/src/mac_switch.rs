@@ -299,6 +299,9 @@ fn open_app(path: &str) -> bool {
 /// Bring an app to the front. `reopen`: it has no window on screen, so ask it the way the
 /// Dock does (which brings back a minimised window, or opens a new one).
 pub fn switch_to(id: &str, reopen: bool) -> bool {
+    if id.starts_with("catkey:") {
+        return crate::switcher::own_switch(id, false);
+    }
     let Ok(pid) = id.parse::<i32>() else { return false };
     let path = autoreleasepool(|_| {
         let app = NSRunningApplication::runningApplicationWithProcessIdentifier(pid)?;
@@ -327,6 +330,9 @@ pub fn switch_to(id: &str, reopen: bool) -> bool {
 /// On a Mac the switcher lists apps, so closing one means quitting it (it can still ask
 /// to save first).
 pub fn switch_close(id: &str) -> bool {
+    if id.starts_with("catkey:") {
+        return crate::switcher::own_switch(id, true);
+    }
     let Ok(pid) = id.parse::<i32>() else { return false };
     autoreleasepool(|_| NSRunningApplication::runningApplicationWithProcessIdentifier(pid).map(|a| a.terminate()).unwrap_or(false))
 }
@@ -810,4 +816,44 @@ pub fn prompt_to_front(wait_ms: u64) -> bool {
         std::thread::sleep(Duration::from_millis(120));
     }
     false
+}
+
+
+/// The front window of an app: (x, y, w, h) in points from the top left (Drift flies it).
+pub fn top_window_of(pid: i32) -> Option<(f64, f64, f64, f64)> {
+    unsafe {
+        let list = CGWindowListCopyWindowInfo(ON_SCREEN_ONLY | EXCLUDE_DESKTOP, 0);
+        if list.is_null() {
+            return None;
+        }
+        let mut found = None;
+        for i in 0..CFArrayGetCount(list) {
+            let d = CFArrayGetValueAtIndex(list, i);
+            if d.is_null() || number(d, kCGWindowLayer).unwrap_or(1) != 0 || number(d, kCGWindowOwnerPID).map(|p| p as i32) != Some(pid) {
+                continue;
+            }
+            let mut r = CGRect::default();
+            let b = CFDictionaryGetValue(d, kCGWindowBounds);
+            if b.is_null() || !CGRectMakeWithDictionaryRepresentation(b, &mut r) || r.size.width < 40.0 || r.size.height < 40.0 {
+                continue;
+            }
+            found = Some((r.origin.x, r.origin.y, r.size.width, r.size.height));
+            break;
+        }
+        CFRelease(list);
+        found
+    }
+}
+
+/// Hide an app (its windows go away until it's brought back).
+pub fn hide_app(pid: i32) {
+    autoreleasepool(|_| {
+        if let Some(app) = NSRunningApplication::runningApplicationWithProcessIdentifier(pid) {
+            app.hide();
+        }
+    });
+}
+
+pub fn is_running(pid: i32) -> bool {
+    autoreleasepool(|_| NSRunningApplication::runningApplicationWithProcessIdentifier(pid).map(|a| !a.isTerminated()).unwrap_or(false))
 }

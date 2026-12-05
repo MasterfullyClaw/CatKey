@@ -163,6 +163,7 @@ pub fn apply_config(app: &AppHandle, cfg: Config) -> Result<Config, String> {
     crate::paws::set_settings(&awake.paws);
     crate::switcher::set_settings(&awake.switcher);
     crate::island::set_settings(&awake.island);
+    crate::drift::set_settings(&awake.drift);
     crate::appdock::set_settings(&awake.app_dock);
     crate::widgets::set_settings(&awake.widgets);
     crate::wallpaper::set_settings(&awake.wallpaper);
@@ -421,6 +422,7 @@ fn cat_tool(app: &AppHandle, tool: &str) {
         "hub" | "catgpt-app" | "terminal" => crate::term::open_hub(app, if tool.contains("terminal") { Some("terminal") } else { None }),
         t if t.starts_with("hub/") => crate::term::open_hub(app, Some(&t[4..])),
         "catgpt" => crate::catgpt::from_shortcut(""),
+        "drift" | "bubble" => crate::drift::drift_now(),
         "island" => crate::island::open_from_shortcut(""),
         t if t.starts_with("island/") => crate::island::open_from_shortcut(&t[7..]),
         t if t.starts_with("catgpt/") => crate::catgpt::from_shortcut(&t[7..]),
@@ -807,6 +809,18 @@ pub fn run(args: Vec<String>) {
             crate::ctl_lists::control_wifi_list,
             crate::ctl_lists::control_wifi_join,
             crate::ctl_lists::control_bt_list,
+            crate::notify::notices_list,
+            crate::notify::notices_open,
+            crate::notify::notices_system,
+            crate::drift::drift_fx_ready,
+            crate::drift::drift_fx_done,
+            crate::drift::drift_grab,
+            crate::drift::drift_info,
+            crate::drift::drift_menu,
+            crate::drift::drift_now,
+            crate::drift::drift_all_back,
+            crate::drift::drift_count,
+            crate::drift::drift_dots_click,
             crate::island::island_open_profile,
             crate::island::island_body,
             crate::catgpt::catgpt_rec_state,
@@ -930,6 +944,8 @@ pub fn run(args: Vec<String>) {
             }
             crate::taskbar::recover();
             crate::catstart::start(&handle);
+            crate::notify::start(&handle);
+            crate::drift::start(&handle);
             crate::appdock::start(&handle, &settings.app_dock);
             crate::widgets::start(&handle, &settings.widgets);
             crate::wallpaper::start(&handle, &settings.wallpaper);
@@ -1057,6 +1073,7 @@ pub fn run(args: Vec<String>) {
             crate::wallpaper::stop();
             crate::appdock::stop();
             crate::term::close_all();
+            crate::drift::stop();
             std::thread::sleep(Duration::from_millis(60));
         }
         // Mac: clicking Cat Key in the Dock brings the window back.

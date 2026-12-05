@@ -276,6 +276,9 @@ fn looks_like_bundle_id(s: &str) -> bool {
 
 /// Open a program, file, folder or link.
 pub fn launch(target: &str, args: &str) -> Result<(), String> {
+    if let Some(own) = target.strip_prefix("catkey:") {
+        return crate::switcher::own_open(own);
+    }
     let target = target.trim().trim_matches('"');
     if target.is_empty() {
         return Err("nothing to open".into());

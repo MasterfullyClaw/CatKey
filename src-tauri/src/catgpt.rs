@@ -1985,6 +1985,25 @@ fn ci_clicks() {
         crate::log(&format!("catgpt: clicks: island volume: after a volume-up key {:?}", crate::control::volume(None, None)));
         crate::island::volume_key(0xAE);
         std::thread::sleep(Duration::from_millis(500));
+        // Notifications: Windows' list reads.
+        {
+            let n = tauri::async_runtime::block_on(crate::notify::notices_list());
+            crate::log(&format!("catgpt: clicks: notifications: {} read, problem {:?}", n.items.len(), n.problem));
+        }
+        // Drift: a window becomes a bubble, and comes back out of it.
+        if let Ok(mut np) = std::process::Command::new("notepad.exe").spawn() {
+            std::thread::sleep(Duration::from_millis(2500));
+            crate::log(&format!("catgpt: clicks: drift: in front {}", crate::win::front_window()));
+            crate::drift::drift_front();
+            std::thread::sleep(Duration::from_millis(1200));
+            crate::log(&format!("catgpt: clicks: drift: bubbles {}, bubble window {}", crate::drift::drift_count(), shown("drift-1")));
+            ci_picture("drift-bubble");
+            crate::drift::bring_all_back();
+            std::thread::sleep(Duration::from_millis(1200));
+            crate::log(&format!("catgpt: clicks: drift: back: bubbles {}, in front {}", crate::drift::drift_count(), crate::win::front_window()));
+            ci_picture("drift-back");
+            let _ = np.kill();
+        }
         // A Windows key the hook never saw: Windows' own Start opens, and Cat Start replaces it.
         if let Some(w) = a.get_webview_window("catstart") {
             let _ = w.hide();

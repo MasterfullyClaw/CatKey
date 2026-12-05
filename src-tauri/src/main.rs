@@ -20,6 +20,8 @@ mod finder;
 mod term;
 mod control;
 mod ctl_lists;
+mod notify;
+mod drift;
 mod islandweb;
 mod widgets;
 mod wallpaper;
