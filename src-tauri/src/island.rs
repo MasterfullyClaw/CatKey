@@ -307,7 +307,7 @@ pub fn island_slim() -> bool {
 pub async fn island_catgpt(app: AppHandle, what: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let w = app.get_webview_window("island");
-        let step_aside = what == "shot" || what == "draw" || what == "shot-area" || what == "record-area";
+        let step_aside = what == "shot" || what == "draw" || what == "draw-area" || what == "shot-area" || what == "record-area";
         CAPTURE.store(true, Ordering::SeqCst);
         if step_aside {
             if let Some(w) = &w {
@@ -319,7 +319,9 @@ pub async fn island_catgpt(app: AppHandle, what: String) -> Result<(), String> {
         let r = crate::catgpt::from_island(&what);
         CAPTURE.store(false, Ordering::SeqCst);
         // The canvas brings the island back when it closes (the watch above); a screenshot now.
-        if step_aside && (what != "draw" || r.is_err()) {
+        // (Drawing an area that was let go of with Esc opens no canvas: the island comes back.)
+        let drawing = what.starts_with("draw") && r.is_ok() && app.get_webview_window("canvas").map(|c| c.is_visible().unwrap_or(false)).unwrap_or(false);
+        if step_aside && !drawing {
             HIDDEN.store(false, Ordering::SeqCst);
             if let Some(w) = &w {
                 place(w);

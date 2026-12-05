@@ -50,6 +50,9 @@ struct Grab {
     bits: *mut u8,
     tw: i32,
     th: i32,
+    /// For a recording: no CAPTUREBLT (Windows' compositor already gives every window, and
+    /// CAPTUREBLT is slow) and no alpha pass (the video encoder doesn't read it).
+    live: bool,
 }
 
 impl Grab {
@@ -79,20 +82,24 @@ impl Grab {
         let old = SelectObject(mem, dib);
         SetStretchBltMode(mem, HALFTONE);
         SetBrushOrgEx(mem, 0, 0, std::ptr::null_mut());
-        Some(Grab { screen, mem, dib, old, bits: bits as *mut u8, tw, th })
+        Some(Grab { screen, mem, dib, old, bits: bits as *mut u8, tw, th, live: false })
     }
 
     /// Copy the area in (scaled when needed), with the pointer drawn on top.
     unsafe fn take(&self, a: Area) -> bool {
+        let rop = if self.live { SRCCOPY } else { SRCCOPY | CAPTUREBLT };
         let ok = if a.w == self.tw && a.h == self.th {
-            BitBlt(self.mem, 0, 0, self.tw, self.th, self.screen, a.x, a.y, SRCCOPY | CAPTUREBLT)
+            BitBlt(self.mem, 0, 0, self.tw, self.th, self.screen, a.x, a.y, rop)
         } else {
-            StretchBlt(self.mem, 0, 0, self.tw, self.th, self.screen, a.x, a.y, a.w, a.h, SRCCOPY | CAPTUREBLT)
+            StretchBlt(self.mem, 0, 0, self.tw, self.th, self.screen, a.x, a.y, a.w, a.h, rop)
         };
         if ok == 0 {
             return false;
         }
         self.cursor(a);
+        if self.live {
+            return true;
+        }
         // GDI leaves the alpha byte at 0: make every pixel opaque.
         let px = std::slice::from_raw_parts_mut(self.bits, (self.tw * self.th * 4) as usize);
         for p in px.chunks_exact_mut(4) {
@@ -373,7 +380,11 @@ pub struct RecDone {
     pub frames: Vec<String>,
 }
 
-pub const FPS: u32 = 8;
+/// Frames a second in a recording: smooth enough to follow the pointer and a scroll.
+pub const FPS: u32 = 30;
+/// A recording keeps the screen's own size up to this wide (shrinking every frame costs
+/// more than encoding it).
+const REC_MAX_W: i32 = 2560;
 
 /// Start recording the screen under the pointer into `out` (an .mp4). Every few seconds a
 /// still is kept in `frames_dir` too: AI chats read pictures, not videos.
@@ -382,7 +393,7 @@ pub fn record_start(out: &Path, frames_dir: &Path, max_secs: u64, want_mic: bool
         Some((x, y, w, h)) => Area { x, y, w: (w / 2 * 2).max(16), h: (h / 2 * 2).max(16) },
         None => screen_under_pointer().ok_or("No screen found under the pointer.")?,
     };
-    let (tw, th) = fit(a, 1920);
+    let (tw, th) = fit(a, REC_MAX_W);
     // The microphone first: if Windows says no, the recording goes on without it, says why,
     // and the microphone can still come in part way (once it's allowed).
     let (m, mic_note, mic_blocked) = if want_mic {
@@ -513,12 +524,21 @@ fn record_loop(
         }
         let _mf = Mf;
         let pack = |hi: u32, lo: u32| ((hi as u64) << 32) | lo as u64;
-        // Low frame rate, modest bitrate: screens hardly change between frames, so text stays sharp.
-        let bitrate = ((tw as f64 * th as f64 * FPS as f64 * 0.055) as u32).clamp(350_000, 1_800_000);
+        // Enough for text to stay sharp while things move (a scroll, a window flying in).
+        let bitrate = ((tw as f64 * th as f64 * FPS as f64 * 0.075) as u32).clamp(1_500_000, 9_000_000);
         let arate = ARATE;
         let with_audio = sound.audio.load(Ordering::SeqCst);
-        let setup = || -> windows::core::Result<(IMFSinkWriter, u32, Option<u32>)> {
-            let writer = MFCreateSinkWriterFromURL(&HSTRING::from(out.to_string_lossy().as_ref()), None, None)?;
+        let setup = |hw: bool| -> windows::core::Result<(IMFSinkWriter, u32, Option<u32>)> {
+            // The graphics card's video encoder when there is one (the processor stays free).
+            let writer = if hw {
+                let mut attrs: Option<IMFAttributes> = None;
+                MFCreateAttributes(&mut attrs, 2)?;
+                let attrs = attrs.ok_or_else(windows::core::Error::empty)?;
+                attrs.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1)?;
+                MFCreateSinkWriterFromURL(&HSTRING::from(out.to_string_lossy().as_ref()), None, &attrs)?
+            } else {
+                MFCreateSinkWriterFromURL(&HSTRING::from(out.to_string_lossy().as_ref()), None, None)?
+            };
             let ot = MFCreateMediaType()?;
             ot.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
             ot.SetGUID(&MF_MT_SUBTYPE, &MFVideoFormat_H264)?;
@@ -564,7 +584,15 @@ fn record_loop(
             writer.BeginWriting()?;
             Ok((writer, stream, astream))
         };
-        let (writer, stream, astream) = match setup() {
+        let made = match setup(true) {
+            Ok(x) => Ok(x),
+            Err(e) => {
+                crate::log(&format!("recording: the graphics card's encoder didn't take ({e}); the processor's instead"));
+                let _ = std::fs::remove_file(out);
+                setup(false)
+            }
+        };
+        let (writer, stream, astream) = match made {
             Ok(x) => x,
             Err(e) if with_audio => {
                 // The sound part didn't take: say so and record the picture alone.
@@ -576,7 +604,8 @@ fn record_loop(
             }
             Err(e) => return fail(format!("The video encoder didn't start ({e}).")),
         };
-        let Some(g) = Grab::new(tw, th) else { return fail("Windows didn't give Cat Key the screen.".into()) };
+        let Some(mut g) = Grab::new(tw, th) else { return fail("Windows didn't give Cat Key the screen.".into()) };
+        g.live = true;
         let _ = ready.send(Ok(()));
 
         let len = (tw * th * 4) as u32;
@@ -612,15 +641,23 @@ fn record_loop(
             s.SetSampleDuration((samples.len() as i64) * 10_000_000 / arate as i64)?;
             writer.WriteSample(a, &s)
         };
+        // Each frame carries the time it was taken: a slow one makes the next wait less (and a
+        // missed one is skipped), and the video never plays faster than it happened.
+        let mut slot: u64 = 0;
+        let mut last_t: i64 = -1;
         while !stop.load(Ordering::SeqCst) && start.elapsed() < Duration::from_secs(max_secs) {
-            let due = frame * n as u32;
+            let due = frame * slot as u32;
             let now = start.elapsed();
             if now < due {
                 std::thread::sleep(due - now);
             }
+            slot = (start.elapsed().as_nanos() / frame.as_nanos()) as u64 + 1;
+            let t = (start.elapsed().as_nanos() / 100) as i64;
             if !g.take(a) {
                 continue;
             }
+            let t = t.max(last_t + 1);
+            last_t = t;
             let write = || -> windows::core::Result<()> {
                 let buf = MFCreateMemoryBuffer(len)?;
                 let mut p: *mut u8 = std::ptr::null_mut();
@@ -630,7 +667,7 @@ fn record_loop(
                 buf.SetCurrentLength(len)?;
                 let s = MFCreateSample()?;
                 s.AddBuffer(&buf)?;
-                s.SetSampleTime((n as i64) * 10_000_000 / FPS as i64)?;
+                s.SetSampleTime(t)?;
                 s.SetSampleDuration(10_000_000 / FPS as i64)?;
                 writer.WriteSample(stream, &s)
             };
@@ -688,7 +725,7 @@ fn record_loop(
             }
             n += 1;
         }
-        let secs = n as f64 / FPS as f64;
+        let secs = start.elapsed().as_secs_f64();
         if astream.is_some() {
             if let Some(m) = sound.mic.take() {
                 while let Ok(v) = m.rx.try_recv() {

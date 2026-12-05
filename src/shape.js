@@ -135,21 +135,21 @@ function shapesOf(parts) {
 window.__shapesOf = shapesOf;
 
 // Make the page draw these parts again: a see-through sheet over them for two frames.
-function redraw(parts) {
+function redraw(parts, id = '__redraw') {
   let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
   for (const p of parts) { l = Math.min(l, p.x); t = Math.min(t, p.y); r = Math.max(r, p.x + p.w); b = Math.max(b, p.y + p.h); }
   if (!(r > l && b > t)) return;
-  let el = document.getElementById('__redraw');
+  let el = document.getElementById(id);
   if (!el) {
     el = document.createElement('div');
-    el.id = '__redraw';
+    el.id = id;
     el.setAttribute('aria-hidden', 'true');
     el.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;background:rgba(0,0,0,.004);contain:strict';
     document.documentElement.append(el);
   }
   Object.assign(el.style, { left: `${l - 1}px`, top: `${t - 1}px`, width: `${r - l + 2}px`, height: `${b - t + 2}px`, display: 'block' });
   clearTimeout(el._t);
-  el._t = setTimeout(() => { el.style.display = 'none'; }, 60);
+  el._t = setTimeout(() => { el.style.display = 'none'; }, 90);
 }
 
 // One count for the whole page (a page can shape itself from more than one place).
@@ -171,8 +171,13 @@ export function autoShape(parts, { follow = false, fps = 30 } = {}) {
     last = key;
     // Parts that weren't in the window's shape a moment ago get drawn again on the way in:
     // what WebView2 last drew there (a menu since closed) must never show through.
+    // Windows keeps no drawing for a part that's cut out, so the page draws it again only
+    // once the window takes it back in (before that, the drawing goes nowhere), and once more
+    // on the next frame.
     const fresh = shapes.filter((n) => !before.some((p) => inside(n, p)));
-    if (fresh.length && before.length && !MAC) redraw(fresh);
+    const again = fresh.length && before.length && !MAC
+      ? () => { redraw(fresh, '__redraw2'); requestAnimationFrame(() => requestAnimationFrame(() => redraw(fresh, '__redraw2'))); }
+      : null;
     // Parts that are going (a menu just closed): Windows keeps whatever was last drawn in a
     // part cut out of the window, and shows it again the moment that spot is let back in (a
     // tooltip there showed the old menu through it). So the page first draws them empty,
@@ -183,9 +188,9 @@ export function autoShape(parts, { follow = false, fps = 30 } = {}) {
     clearTimeout(cut);
     if (gone.length) {
       redraw(gone);
-      apply([...shapes, ...gone]);
+      apply([...shapes, ...gone]).then(again);
       cut = setTimeout(() => apply(shapes), 110);
-    } else apply(shapes);
+    } else apply(shapes).then(again);
   };
   const frame = (t) => {
     raf = 0;

@@ -1,7 +1,17 @@
-## Cat Key 2.19.0: Drift, and your notifications on the island
+## Cat Key 2.19.1: smooth recordings, and Draw on a part of the screen
 
 **⬇ [Download for Windows](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-Setup-x64.exe)** or the [portable exe](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-portable-x64.exe) · **[Download for Mac](https://github.com/itsObsessionist/CatKey/releases/download/updates/CatKey-mac.dmg)** (Apple Silicon and Intel, macOS 11+). Already have Cat Key? Check for updates gets it.
 
+**Better**
+- **Recordings are smooth now** (Windows): 30 frames a second instead of 8, at your screen's own size, sharp while things move, and timed by the clock, so a busy moment never makes the video run fast. The graphics card's video encoder does the work when your PC has one.
+- **Draw: Screen or Area.** The Draw card has the two buttons too: Area lets you drag out a part of the screen, dims the rest, and keeps only that part when you save.
+
+**Fixed**
+- **Stopping a recording takes one click.** The whole card is the Stop button while it records, and a second click just after it stops no longer starts a new recording.
+- **The cat's paws no longer show up in Alt+Tab** (Windows). When Windows drops the mark that keeps them out of it, they get it back straight away.
+- **The Cat Taskbar's tooltips no longer show leftovers of a closed menu**: the bar now redraws a spot after it's let back in, not before.
+
+### Also in 2.19.0: Drift, and your notifications on the island
 **New**
 - **Drift: any window as a bubble.** Click the three little dots at the top of a window (or press the keys you give it) and the window flies into a black glass bubble with its app's icon, in your cat's colour, floating on your screen. Drag it and it swims after the pointer on a soft spring; throw it and it glides on, slowing down as if in water, and bounces softly off the edges. Click it and the window flies back out. Size, how solid the bubbles are, the dots and your keys are in Settings › Drift. Quitting Cat Key brings every window back. (On a Mac, the whole app tucks away, the only way macOS allows.)
 - **Notifications on the island.** A new tab with what your apps told you, newest first and grouped by app: click one to open its app, clear one or all. New ones pop up on the island as they come. (Windows: read from Windows' own list. Mac: once Cat Key has Full Disk Access.) Tip: turn on Do not disturb in Windows and they show only on the island.

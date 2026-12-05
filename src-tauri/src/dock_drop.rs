@@ -212,3 +212,21 @@ pub fn tool_window(w: &tauri::WebviewWindow) {
         }
     }
 }
+
+/// Still a tool window? Windows (or the window library, when it sets its own styles again)
+/// can drop the mark, and then the window shows in Alt+Tab and Task View like an app. Puts
+/// it back when it's gone; true when it had to.
+pub fn keep_tool_window(w: &tauri::WebviewWindow) -> bool {
+    const APPWINDOW: isize = 0x0004_0000;
+    let Ok(h) = w.hwnd() else { return false };
+    let hwnd = HWND(h.0);
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let want = (ex | WS_EX_TOOLWINDOW.0 as isize) & !APPWINDOW;
+        if want == ex {
+            return false;
+        }
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, want);
+        true
+    }
+}

@@ -652,6 +652,7 @@ async function aiDo(what) {
   const area = aiArea();
   if (what === 'shot' && area) what = 'shot-area';
   if (what === 'record' && area && !S.ai?.recording) what = 'record-area';
+  if (what === 'draw' && area) what = 'draw-area';
   if (what === 'shot' || what === 'draw' || what.endsWith('-area')) setOpen(false);
   await new Promise((r) => setTimeout(r, what === 'record' ? 0 : 260));
   try {
@@ -854,19 +855,24 @@ function aiPane() {
   const fresh = aiPicked(info).size;
   const act = (what, label, ic, sub) => h('button', { class: `ai-act${what === 'record' && info.recording ? ' live' : ''}`, type: 'button', onclick: () => aiDo(what) },
     h('span', { class: 'ai-ic', html: icon(ic) }), h('b', { text: label }), h('span', { text: sub }));
-  // Screenshot and Record: the card takes the last kind you picked; inside it, Screen and Area
+  // Screenshot, Draw and Record: the card takes the last kind you picked; inside it, Screen and Area
   // take that kind straight away (and the card remembers it).
   const act2 = (what, label, ic) => {
     const live = what === 'record' && info.recording;
     const area = aiArea();
     const go = (a) => (e) => { e.stopPropagation(); aiAreaSet(a); aiDo(what); };
+    // Recording: the whole card is Stop (a click anywhere on it stops it).
+    if (live) {
+      return h('button', { class: 'ai-act live', type: 'button', title: 'Stop recording', onclick: () => aiDo(what) },
+        h('span', { class: 'ai-ic', html: icon('stop') }), h('b', { text: 'Stop' }), h('span', { text: 'Recording' }));
+    }
     return h('div', { class: `ai-act two${live ? ' live' : ''}`, role: 'group', 'aria-label': label },
       h('button', { class: 'ai-main', type: 'button', title: live ? 'Stop recording' : `${label}: ${area ? 'drag around the part you want' : 'the whole screen'}`, onclick: () => aiDo(what) },
         h('span', { class: 'ai-ic', html: icon(live ? 'stop' : ic) }), h('b', { text: live ? 'Stop' : label })),
       live ? h('span', { class: 'ai-sub', text: 'The recording' })
         : h('span', { class: 'ai-seg' },
-          h('button', { class: area ? '' : 'on', type: 'button', title: `${label} of the whole screen`, html: `${icon('screen')}<span>Screen</span>`, onclick: go(false) }),
-          h('button', { class: area ? 'on' : '', type: 'button', title: `${label} of just the part you drag around`, html: `${icon('area')}<span>Area</span>`, onclick: go(true) })));
+          h('button', { class: area ? '' : 'on', type: 'button', title: what === 'draw' ? 'Draw on the whole screen' : `${label} of the whole screen`, html: `${icon('screen')}<span>Screen</span>`, onclick: go(false) }),
+          h('button', { class: area ? 'on' : '', type: 'button', title: what === 'draw' ? 'Draw on just the part you drag around' : `${label} of just the part you drag around`, html: `${icon('area')}<span>Area</span>`, onclick: go(true) })));
   };
   const choices = aiChoices(info, p);
   const def = choices.find((a) => a.id === p.app) || choices[0] || { id: 'claude', name: 'Claude' };
@@ -879,7 +885,7 @@ function aiPane() {
   return h('div', { class: 'aip' },
     h('div', { class: 'ai-acts' },
       act2('shot', 'Screenshot', 'camera'),
-      act('draw', 'Draw', 'pen', 'On screen'),
+      act2('draw', 'Draw', 'pen'),
       act2('record', 'Record', 'rec'),
       act('files', 'Files', 'files', 'Add some')),
     aiRecent(info),

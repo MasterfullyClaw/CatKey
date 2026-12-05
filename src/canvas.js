@@ -252,7 +252,15 @@ function closeMenus() { for (const m of document.querySelectorAll('.cv-menu')) m
 
 // ------------------------------------------------------------------ keeping it
 
-/** The canvas as a picture: the screen at its own resolution, the drawing on top. */
+function areaShow() {
+  let el = document.getElementById('area');
+  if (!S.area) { el?.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'area'; el.setAttribute('aria-hidden', 'true'); document.getElementById('cv').append(el); }
+  Object.assign(el.style, { left: `${S.area.x}px`, top: `${S.area.y}px`, width: `${S.area.w}px`, height: `${S.area.h}px` });
+}
+
+/** The canvas as a picture: the screen at its own resolution, the drawing on top (just the
+ *  part you picked, when you picked one). */
 async function picture() {
   commitText();
   const W = S.bgSize?.w || Math.round(innerWidth * (devicePixelRatio || 1));
@@ -268,6 +276,16 @@ async function picture() {
   const l = layer.getContext('2d');
   for (const it of S.items) paint(l, it, k);
   x.drawImage(layer, 0, 0);
+  if (S.area) {
+    const a = { x: Math.max(0, Math.round(S.area.x * k)), y: Math.max(0, Math.round(S.area.y * k)) };
+    a.w = Math.min(W - a.x, Math.round(S.area.w * k)); a.h = Math.min(H - a.y, Math.round(S.area.h * k));
+    if (a.w > 2 && a.h > 2) {
+      const part = document.createElement('canvas');
+      part.width = a.w; part.height = a.h;
+      part.getContext('2d').drawImage(c, a.x, a.y, a.w, a.h, 0, 0, a.w, a.h);
+      return { data: part.toDataURL('image/jpeg', 0.86), w: a.w, h: a.h };
+    }
+  }
   return { data: c.toDataURL('image/jpeg', 0.86), w: W, h: H };
 }
 
@@ -336,6 +354,9 @@ async function load() {
   S.through = false;
   S.blank = !b?.image;
   S.bgSize = b?.image ? { w: b.w, h: b.h } : null;
+  // Drawing on just a part of the screen: the rest is dimmed, and only that part is kept.
+  S.area = b?.image && b?.area ? { x: b.area[0], y: b.area[1], w: b.area[2], h: b.area[3] } : null;
+  areaShow();
   if (b?.image) {
     bg.src = b.image;
     await bg.decode().catch(() => {});

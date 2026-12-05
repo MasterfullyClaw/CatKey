@@ -348,7 +348,7 @@ function renderTitle() {
     const area = areaOn();
     tools.append(
       tb('Screenshot', I.camera, () => capture('catgpt_shot', { area }), '', area ? 'A screenshot of the area you drag around' : 'A screenshot of the whole screen'),
-      tb(CAP.recording ? 'Stop' : 'Record', CAP.recording ? I.stop : I.rec, () => capture('catgpt_record', { on: !CAP.recording, area }), CAP.recording ? 'warn' : '', area ? 'A light video of the area you drag around' : 'A light video of the screen'),
+      tb(CAP.recording ? 'Stop' : 'Record', CAP.recording ? I.stop : I.rec, () => capture('catgpt_record', { on: !CAP.recording, area }), CAP.recording ? 'warn' : '', area ? 'A video of the area you drag around' : 'A video of the screen'),
       // What the two take: the whole screen, or just the part you drag around.
       h('span', { class: 'tb-seg', role: 'radiogroup', 'aria-label': 'What screenshots and recordings take' },
         ...[[false, 'Screen', 'The whole screen'], [true, 'Area', 'Just the part of the screen you drag around']].map(([a, text, title]) =>

@@ -119,7 +119,7 @@ function mainRing() {
   const list = [
     { em: '📸', lb: 'Screenshot', say: 'Into the basket', act: () => run('catgpt_shot', { area: areaOn() }, null) },
     { em: '✏️', lb: 'Draw', say: 'Turn the screen into a canvas', act: () => run('catgpt_draw', { blank: false }, null) },
-    { em: W.p?.recording ? '⏹️' : '🎥', lb: W.p?.recording ? 'Stop' : 'Record', cls: W.p?.recording ? 'rec' : '', say: 'A very light video of this screen',
+    { em: W.p?.recording ? '⏹️' : '🎥', lb: W.p?.recording ? 'Stop' : 'Record', cls: W.p?.recording ? 'rec' : '', say: 'A video of this screen',
       act: () => run('catgpt_record', { on: !W.p?.recording, area: areaOn() }, null) },
     { em: '📝', lb: 'Note', say: 'Type something for the AI', act: noteCard },
     { em: '📎', lb: 'Add a file', say: 'Pick files for the basket', act: addFiles },

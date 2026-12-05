@@ -4,6 +4,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; }
 #cv.blank { background: #FFFFFF; }
 #bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; user-select: none; -webkit-user-drag: none; pointer-events: none; }
 #cv.blank #bg { display: none; }
+/* Drawing on a part of the screen: the rest dimmed, the part outlined in your colour. */
+#area { position: absolute; pointer-events: none; z-index: 2; border-radius: 4px; box-shadow: 0 0 0 1.5px var(--ac), 0 0 0 9999px rgba(8,8,10,.55); }
+#cv.blank #area, #cv.live #area { display: none; }
 #ink { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
 #texts { position: absolute; inset: 0; pointer-events: none; }
 #texts textarea { position: absolute; pointer-events: auto; min-width: 140px; min-height: 34px; padding: 4px 6px; border: 2px dashed var(--ac); border-radius: 8px; background: rgba(255,255,255,.12);

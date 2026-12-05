@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.19.1",
+  "date": "2026-12-05",
+  "lines": [
+   "Smooth recordings on Windows: 30 frames a second at your screen's own size",
+   "Draw: Screen or Area, right on the card (Area keeps just the part you drag out)",
+   "Stop takes one click: the whole card is Stop while recording",
+   "Fixed: the cat's paws showing up in Alt+Tab",
+   "Fixed: leftovers of a closed menu in the Cat Taskbar's tooltips"
+  ]
+ },
+ {
   "version": "2.19.0",
   "date": "2026-12-05",
   "lines": [

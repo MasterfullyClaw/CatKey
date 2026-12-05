@@ -810,6 +810,8 @@ fn place_bow() {
             set_rect(&w, *rect);
             let _ = w.emit("ck://bow", *edge);
             show(&w, false);
+            #[cfg(windows)]
+            crate::dock_drop::keep_tool_window(&w);
             if !same {
                 crate::log(&format!("switcher: the {label} paw at {} ({:.0},{:.0} {:.0}x{:.0})", wanted[i].2, rect.x, rect.y, rect.w, rect.h));
             }
@@ -875,6 +877,11 @@ pub fn bow_alive(window: tauri::WebviewWindow) {
 /// video player), and ask its page now and then whether it's still drawing. A page that
 /// stopped answering (its web view crashed or went blank after sleep) is made again.
 fn keep_bow_alive(w: &WebviewWindow, label: &str) {
+    // Never one of the apps in Alt+Tab or Task View.
+    #[cfg(windows)]
+    if crate::dock_drop::keep_tool_window(w) {
+        crate::log(&format!("switcher: the {label} paw was showing in Alt+Tab; hidden from it again"));
+    }
     #[cfg(windows)]
     if let Ok(h) = w.hwnd() {
         use windows_sys::Win32::UI::WindowsAndMessaging::{SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE};

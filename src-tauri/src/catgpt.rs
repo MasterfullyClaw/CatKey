@@ -23,6 +23,9 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 static BEFORE: Mutex<Option<String>> = Mutex::new(None);
 /// The background picture for the canvas (a screenshot), and the screen it covers.
 static CANVAS_BG: Mutex<Option<(PathBuf, u32, u32)>> = Mutex::new(None);
+/// Drawing on just a part of the screen: that part (CSS pixels in the canvas), which is all
+/// that's kept.
+static CANVAS_AREA: Mutex<Option<[f64; 4]>> = Mutex::new(None);
 
 struct Rec {
     job: crate::cg::Recording,
@@ -33,6 +36,9 @@ struct Rec {
 static RECORDING: Mutex<Option<Rec>> = Mutex::new(None);
 static REC_GEN: AtomicU64 = AtomicU64::new(0);
 static REC_STARTING: AtomicBool = AtomicBool::new(false);
+/// When the last recording stopped: a click that comes just after (a second press of Stop)
+/// mustn't start a new one.
+static REC_STOPPED: Mutex<Option<Instant>> = Mutex::new(None);
 /// The screen being recorded (its corner and size, physical pixels).
 static REC_SCREEN: Mutex<Option<(PhysicalPosition<i32>, PhysicalSize<u32>, f64)>> = Mutex::new(None);
 /// Drawing over a recording: 0 no, 1 drawing (the pen takes the pointer), 2 the drawing
@@ -781,6 +787,7 @@ pub fn from_shortcut(what: &str) {
         }
         "draw" | "canvas" => {
             remember_front();
+            *CANVAS_AREA.lock().unwrap() = None;
             std::thread::spawn(|| {
                 let _ = canvas_open(false);
             });
@@ -805,6 +812,21 @@ pub fn from_island(what: &str) -> Result<(), String> {
         "shot" => shot_blocking().map(|_| notify_as("shot", "Screenshot in the basket")),
         "draw" => {
             remember_front();
+            *CANVAS_AREA.lock().unwrap() = None;
+            canvas_open(false)
+        }
+        // Draw on just a part of the screen: drag it out, then the canvas dims the rest and
+        // keeps only that part.
+        "draw-area" => {
+            remember_front();
+            let a = app().ok_or("not ready")?;
+            let Some((mp, _, scale)) = screen_here(&a) else { return Err("No screen under the pointer.".into()) };
+            let Some((x, y, w, h)) = pick_area()? else { return Ok(()) };
+            #[cfg(windows)]
+            let css = [(x - mp.x) as f64 / scale, (y - mp.y) as f64 / scale, w as f64 / scale, h as f64 / scale];
+            #[cfg(not(windows))]
+            let css = [x as f64 - mp.x as f64 / scale, y as f64 - mp.y as f64 / scale, w as f64, h as f64];
+            *CANVAS_AREA.lock().unwrap() = Some(css);
             canvas_open(false)
         }
         "record" => {
@@ -906,6 +928,8 @@ pub struct CanvasBg {
     h: u32,
     /// Drawing over the screen as it is (a recording is running): see-through, no picture.
     live: bool,
+    /// Just this part is kept (x, y, w, h in CSS pixels), the rest is dimmed.
+    area: Option<[f64; 4]>,
 }
 
 /// The canvas asks for its background (the screen as it was).
@@ -913,8 +937,8 @@ pub struct CanvasBg {
 pub fn catgpt_canvas_bg() -> CanvasBg {
     let live = LIVE.load(Ordering::SeqCst);
     match CANVAS_BG.lock().unwrap().clone() {
-        Some((p, w, h)) if !live => CanvasBg { image: data_url(&p).unwrap_or_default(), w, h, live },
-        _ => CanvasBg { image: String::new(), w: 0, h: 0, live },
+        Some((p, w, h)) if !live => CanvasBg { image: data_url(&p).unwrap_or_default(), w, h, live, area: *CANVAS_AREA.lock().unwrap() },
+        _ => CanvasBg { image: String::new(), w: 0, h: 0, live, area: None },
     }
 }
 
@@ -923,6 +947,7 @@ pub fn catgpt_canvas_bg() -> CanvasBg {
 pub async fn catgpt_canvas_new(blank: bool) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         hide_window("canvas");
+        *CANVAS_AREA.lock().unwrap() = None;
         std::thread::sleep(Duration::from_millis(220));
         canvas_open(blank)
     })
@@ -972,6 +997,10 @@ fn record_start() -> Result<(), String> {
 }
 
 fn record_start_in(area: Option<(i32, i32, i32, i32)>) -> Result<(), String> {
+    if REC_STOPPED.lock().unwrap().map(|t| t.elapsed() < Duration::from_millis(1500)).unwrap_or(false) {
+        crate::log("catgpt: a recording was asked for just after one stopped (a second press of Stop); not starting");
+        return Ok(());
+    }
     if RECORDING.lock().unwrap().is_some() || REC_STARTING.swap(true, Ordering::SeqCst) {
         return Ok(());
     }
@@ -1023,6 +1052,7 @@ fn record_start_in(area: Option<(i32, i32, i32, i32)>) -> Result<(), String> {
 
 fn record_stop() -> Result<Item, String> {
     let Some(r) = RECORDING.lock().unwrap().take() else { return Err("Nothing is recording.".into()) };
+    *REC_STOPPED.lock().unwrap() = Some(Instant::now());
     pill(false);
     annotate_end();
     let secs = r.started.elapsed().as_secs_f64();
